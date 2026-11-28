@@ -1,0 +1,110 @@
+# 模拟修仙（ElainaBot v2 迁移版）
+
+自 [astrbot_plugin_xiuxian_promax](https://github.com/uuapi/astrbot_plugin_xiuxian_promax) 完整迁移至 [ElainaBot_v2](https://github.com/ElainaCore/ElainaBot_v2) 框架的文字修仙放置游戏插件。
+
+- **版本**：v3.55.1
+- **规模**：272 条指令 · 87 个玩法管理器 · 31 个指令处理器
+- **许可证**：AGPL-3.0
+
+## 安装
+
+将本目录作为「包式插件」放入 ElainaBot 的 `plugins/` 下：
+
+```text
+ElainaBot_v2/
+└── plugins/
+    └── elainabot_xiuxian/      # 本目录（main.py 为唯一入口）
+        ├── main.py
+        ├── astrbot/            # 兼容适配层（shim）
+        ├── core/ managers/ data/ handlers/ utils/
+        ├── config/ resources/
+        ├── models.py models_extended.py config_manager.py
+        └── requirements.txt
+```
+
+依赖会自动安装（`aiosqlite`、`Pillow`）。启动后在群/私聊发送 `/我要修仙` 即可创建角色。
+
+## 迁移策略
+
+采用**适配层 Shim**：把 ElainaBot 的 `Event`/配置/生命周期包装为 AstrBot 兼容 API，使约 4 万行游戏逻辑（`core/`、`managers/`、`data/`、`handlers/`）**零改动复用**。
+
+| 原 AstrBot API | 迁移后（`astrbot/` shim） |
+|:---|:---|
+| `Star` / `Context` / `StarTools` | `astrbot/api/star.py`（透明基类 + 数据目录 + 广播） |
+| `AstrBotConfig` | `astrbot/api/__init__.py`（dict 语义，底层 YAML） |
+| `AstrMessageEvent` / `filter` / `MessageChain` | `astrbot/api/event.py`（事件包装 + 指令注册表） |
+| `At` / `Plain` | `astrbot/api/all.py` |
+
+### 关键改动点
+
+1. **导入改写**：`from astrbot.api import ...`（绝对）→ `from .astrbot.api import ...` / `from ..astrbot.api import ...`（相对，随插件自包含，避免与 ElainaBot 自带的 `core` 冲突）。共 89 个文件。
+2. **指令注册**：`@filter.command("指令","描述")` 由 shim 记录到注册表，`main.py` 底部统一转为 `@handler(regex, name=, desc=, ignore_at_check=True)`。
+3. **生命周期**：`initialize()` → `@on_load`，`terminate()` → `@on_unload`。
+4. **配置**：AstrBot JSON 配置 → `ctx.ensure_config()` 读取 `data/config.yaml`（仅第一层键，业务代码用内置默认值兜底）。
+
+## 已接线能力
+
+| 项 | 位置 | 实现 |
+|:---|:---|:---|
+| 图片卡片发送 | `main.py::_send_image` | 本地路径读 bytes → `event.reply_image(data, "修仙面板")` |
+| 全服广播（主动群消息） | `astrbot/api/star.py::Context.send_message` | `get_app().get_bot(appid).sender.send_to_group(group_id, text)`，AppID 由指令入口回填 |
+
+## 配置
+
+插件启动后在 `data/config.yaml` 生成配置，顶层键与默认值（可留空走默认）：
+
+```yaml
+FILES: { DATABASE_FILE: "" }            # 数据库文件名
+ACCESS_CONTROL: { WHITELIST_GROUPS: [], BOSS_ADMINS: [] }
+IMAGE_CARDS: { ENABLED: true }          # 可补充 CARD_* 项开关
+VALUES:
+  INITIAL_GOLD: 100
+  BASE_EXP_PER_MINUTE: 100
+  CHECK_IN_GOLD_MIN: 100
+  CHECK_IN_GOLD_MAX: 800
+  BREAKTHROUGH_DEATH_PROBABILITY: [0.01, 0.1]
+SPIRIT_ROOT_SPEEDS:                     # 16 项灵根速度倍率
+  PSEUDO_ROOT_SPEED: 1.0
+  # QUAD/TRI/DUAL/WUXING/THUNDER/ICE/WIND/DARK/LIGHT/
+  # HEAVENLY/YIN_YANG/FUSION/CHAOS/INNATE_BODY/DIVINE_BODY
+SPIRIT_ROOT_WEIGHTS:                    # 10 池抽取权重
+  PSEUDO_ROOT_WEIGHT: 1
+  QUAD_ROOT_WEIGHT: 10
+  TRI_ROOT_WEIGHT: 30
+  DUAL_ROOT_WEIGHT: 100
+  WUXING_ROOT_WEIGHT: 200
+  VARIANT_ROOT_WEIGHT: 20
+  HEAVENLY_ROOT_WEIGHT: 5
+  LEGENDARY_ROOT_WEIGHT: 2
+  MYTHIC_ROOT_WEIGHT: 1
+  DIVINE_BODY_WEIGHT: 1
+PILL_CODEX: {}                           # TIER_REWARDS
+BANK: {}                                 # 银行利率/贷款
+SHOP_REFRESH_HOURS: 6
+```
+
+> 完整配置项（图片卡片 21 项、镇妖塔、除妖、天劫、贡献商店等）可参照原 AstrBot WebUI 继续补全。
+
+## 测试
+
+迁移了原 11 个测试文件（`tests/`），`python3 -m unittest discover -s tests` 共 **226 项全部通过**。
+
+## 目录结构
+
+```
+elainabot_xiuxian/
+├── main.py               # 入口：XiuXianPlugin 类 + ElainaBot 引导
+├── __init__.py
+├── astrbot/              # ★ 兼容适配层（本迁移新增）
+│   ├── __init__.py
+│   └── api/  (__init__ / star / event / all)
+├── core/                 # 基础数值系统（6 Manager）
+├── managers/             # 玩法系统（87 Manager）
+├── handlers/             # 指令处理器（31 Handler）
+├── data/                 # 数据层（CRUD + 迁移 + 原子原语）
+├── utils/                # 图片渲染 / 配置加载
+├── config/               # 游戏数值 JSON（17 文件）
+├── resources/            # 字体 + 背景图
+├── models.py / models_extended.py / config_manager.py
+└── requirements.txt
+```
