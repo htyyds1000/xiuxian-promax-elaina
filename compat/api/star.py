@@ -103,8 +103,18 @@ class StarTools:
 
     @staticmethod
     def get_data_dir(name: str) -> Path:
+        """返回本插件的数据目录（ElainaBot 约定：插件目录下的 data/）。
+
+        修复：旧实现调用 `ctx.get_data_path()` 少传参数，BaseContext.get_data_path(filename)
+        要求必填文件名，必然抛 TypeError，随后被 except 吞掉退化成 `Path.cwd()/data`，
+        导致数据库被写到框架根目录 data/ 而不是插件自己的 data/。
+        这里优先用 ctx.data_dir，其次按本文件位置推导（compat/api/star.py → 插件根/data）。
+        """
         try:
             from core.plugin.context import ctx
-            return Path(ctx.get_data_path())
+
+            if ctx is not None and getattr(ctx, "data_dir", None):
+                return Path(ctx.data_dir)
         except Exception:
-            return Path.cwd() / "data"
+            pass
+        return Path(__file__).resolve().parents[2] / "data"

@@ -60,13 +60,35 @@ class _MessageObj:
         self.self_id = getattr(raw_event, "self_id", None) or ""
         self.message = self._build_components(raw_event)
 
+    @staticmethod
+    def _mention_uid(m):
+        """从一条 mention 里取被 @ 用户的 ID。
+
+        ElainaBot 的 event.mentions 是 **dict 列表**（见 core/message/parsers/group.py：
+        {id, is_you, bot, scope, ...}）；旧实现只用 getattr 读对象属性，
+        对 dict 永远取不到值，于是 @ 目标解析（踢人/传位/切磋/双修等）全部失效。
+        """
+        keys = ("member_openid", "user_openid", "id", "member_id", "uin")
+        if isinstance(m, dict):
+            for k in keys:
+                v = m.get(k)
+                if v:
+                    return v
+            return None
+        for k in keys:
+            v = getattr(m, k, None)
+            if v:
+                return v
+        return None
+
     def _build_components(self, raw):
         comps = []
         mentions = getattr(raw, "mentions", None) or []
         for m in mentions:
-            uid = (getattr(m, "member_openid", None)
-                   or getattr(m, "user_openid", None)
-                   or getattr(m, "id", None))
+            # 跳过"@机器人自己"，与 AstrBot 消息链只保留被 @ 的第三方一致
+            if isinstance(m, dict) and m.get("is_you") is True:
+                continue
+            uid = self._mention_uid(m)
             if uid:
                 comps.append(At(qq=uid))
         content = getattr(raw, "content", None) or getattr(raw, "raw_content", None) or ""
@@ -98,6 +120,32 @@ class MessageEvent:
 
     def get_message_str(self):
         return getattr(self._raw, "content", None) or getattr(self._raw, "raw_content", None) or ""
+
+    def get_plain_text(self):
+        """AstrBot 的纯文本提取；这里与 get_message_str 同源。"""
+        return self.get_message_str()
+
+    def get_sender_name(self):
+        """发送者显示名：群名片 > 昵称 > openid。
+
+        旧实现没有该方法，__getattr__ 透传到底层 Event 后抛
+        AttributeError: 'Event' has no attribute 'get_sender_name'，
+        导致「我的信息」「我的装备」「丹药背包」等卡片指令整体异常、零回复。
+        """
+        for attr in ("member_nickname", "username", "nickname", "card"):
+            value = getattr(self._raw, attr, None)
+            if value:
+                return str(value)
+        return self.get_sender_id()
+
+    def get_self_id(self):
+        """机器人自身标识：ElainaBot 无 self_id，用 appid 兜底。"""
+        value = getattr(self._raw, "self_id", None) or getattr(self._raw, "appid", None)
+        return str(value) if value else ""
+
+    @property
+    def message_str(self):
+        return self.get_message_str()
 
     def get_mentions(self):
         return list(getattr(self._raw, "mentions", None) or [])

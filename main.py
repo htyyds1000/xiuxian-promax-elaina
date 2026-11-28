@@ -1,4 +1,6 @@
 import asyncio
+import os as _os
+import sys as _sys
 import time
 import random
 import json
@@ -6,6 +8,54 @@ import re
 from datetime import datetime
 from functools import wraps
 from pathlib import Path
+
+
+def _release_virtual_subpackages():
+    """解除 ElainaBot v2 加载器对"直属子目录"的虚拟预注册。
+
+    框架的 core/plugin/_loader.py::_import_plugin 会把插件根目录下的每个子目录
+    都用 importlib.machinery.ModuleSpec(mod_name, loader=None) 预注册进 sys.modules。
+    这种"无 loader 的虚拟包"会遮蔽真实子包：`from .data import DataBase` 命中
+    sys.modules 里的虚拟对象，__init__.py 从未执行，于是报
+        ImportError: cannot import name 'DataBase' from 'plugins.<插件>.data' (unknown location)
+
+    这里在入口最初把这些"有 __init__.py 但尚未真实加载"的虚拟子包从 sys.modules 摘掉，
+    把导入交给正常的 PathFinder —— 之后相对导入会真正执行子包的 __init__.py。
+    对没有 __init__.py 的目录（框架自身的命名空间子包风格）保持不动。
+    """
+    pkg_name = __package__
+    if not pkg_name:
+        return
+    pkg = _sys.modules.get(pkg_name)
+    if pkg is None:
+        return
+    base = _os.path.dirname(_os.path.abspath(__file__))
+    try:
+        entries = sorted(_os.listdir(base))
+    except OSError:
+        return
+    for entry in entries:
+        if entry.startswith(('_', '.')):
+            continue
+        sub_dir = _os.path.join(base, entry)
+        if not _os.path.isdir(sub_dir):
+            continue
+        if not _os.path.isfile(_os.path.join(sub_dir, '__init__.py')):
+            continue  # 无 __init__.py：沿用框架的命名空间虚拟包
+        full = f'{pkg_name}.{entry}'
+        mod = _sys.modules.get(full)
+        if mod is None or getattr(mod, '__file__', None) is not None:
+            continue  # 未注册或已真实加载
+        _sys.modules.pop(full, None)
+        if getattr(pkg, entry, None) is mod:
+            try:
+                delattr(pkg, entry)
+            except AttributeError:
+                pass
+
+
+_release_virtual_subpackages()
+
 from .compat.api import logger, PluginConfig
 from .compat.api.star import Context, Star, StarTools
 from .compat.api.event import MessageEvent, filter
@@ -51,7 +101,7 @@ def require_whitelist(func):
         # v3.24.0 参与度埋点（v3.25.3 修复：main.py 是顶层模块，`..` 相对导入越界，改 `.managers`）
         try:
             from .managers.game_store import GameStore
-            GameStore(self.db).note_call(getattr(func, "_cmd_label", None) or func.__name__)
+            await GameStore(self.db).note_call(getattr(func, "_cmd_label", None) or func.__name__)
         except Exception:
             pass
         async for result in func(self, event, *args, **kwargs):

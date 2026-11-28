@@ -51,11 +51,15 @@ class GameStore:
     def __init__(self, db):
         self.db = db
 
-    def note_call(self, feature: str) -> int:
-        """记录某玩法/指令今日调用次数（stats_{feature}_{YYYYMMDD}，日键自动清理）"""
+    async def note_call(self, feature: str) -> int:
+        """记录某玩法/指令今日调用次数（stats_{feature}_{YYYYMMDD}，日键自动清理）
+
+        注意：db.ext.syscfg_adjust_number 是协程，必须 await；旧实现漏了 await，
+        协程从未执行，还留下 "coroutine was never awaited" 告警。
+        """
         try:
             key = f"stats_{feature}_{time.strftime('%Y%m%d')}"
-            return self.db.ext.syscfg_adjust_number(key, 1)
+            return await self.db.ext.syscfg_adjust_number(key, 1)
         except Exception:
             return 0
 
