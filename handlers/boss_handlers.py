@@ -1,6 +1,6 @@
 # handlers/boss_handlers.py
 from typing import Tuple, Optional, Dict, Any
-from ..astrbot.api.event import AstrMessageEvent
+from ..compat.api.event import MessageEvent
 from ..managers.boss_manager import BossManager
 from ..data.data_manager import DataBase
 
@@ -9,7 +9,7 @@ class BossHandlers:
         self.db = db
         self.boss_mgr = boss_mgr
 
-    async def handle_boss_info(self, event: AstrMessageEvent):
+    async def handle_boss_info(self, event: MessageEvent):
         """查询世界Boss"""
         success, msg, _ = await self.boss_mgr.get_boss_info()
         yield event.plain_result(msg)

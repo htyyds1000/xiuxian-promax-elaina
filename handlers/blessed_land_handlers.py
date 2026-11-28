@@ -1,6 +1,6 @@
 # handlers/blessed_land_handlers.py
 """洞天福地处理器"""
-from ..astrbot.api.event import AstrMessageEvent
+from ..compat.api.event import MessageEvent
 from ..data import DataBase
 from ..managers.blessed_land_manager import BlessedLandManager
 from ..models import Player
@@ -17,13 +17,13 @@ class BlessedLandHandlers:
         self.mgr = blessed_land_mgr
     
     @player_required
-    async def handle_blessed_land_info(self, player: Player, event: AstrMessageEvent):
+    async def handle_blessed_land_info(self, player: Player, event: MessageEvent):
         """查看洞天信息"""
         info = await self.mgr.get_blessed_land_info(player.user_id)
         yield event.plain_result(info)
     
     @player_required
-    async def handle_purchase(self, player: Player, event: AstrMessageEvent, land_type: int = 0):
+    async def handle_purchase(self, player: Player, event: MessageEvent, land_type: int = 0):
         """购买洞天"""
         if land_type <= 0:
             yield event.plain_result(
@@ -40,19 +40,19 @@ class BlessedLandHandlers:
         yield event.plain_result(msg)
     
     @player_required
-    async def handle_upgrade(self, player: Player, event: AstrMessageEvent):
+    async def handle_upgrade(self, player: Player, event: MessageEvent):
         """升级洞天"""
         success, msg = await self.mgr.upgrade_blessed_land(player)
         yield event.plain_result(msg)
     
     @player_required
-    async def handle_collect(self, player: Player, event: AstrMessageEvent):
+    async def handle_collect(self, player: Player, event: MessageEvent):
         """收取洞天产出"""
         success, msg = await self.mgr.collect_income(player)
         yield event.plain_result(msg)
     
     @player_required
-    async def handle_advance(self, player: Player, event: AstrMessageEvent, target_type: int = 0):
+    async def handle_advance(self, player: Player, event: MessageEvent, target_type: int = 0):
         """进阶洞天"""
         if target_type <= 0:
             yield event.plain_result(

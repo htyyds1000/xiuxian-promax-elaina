@@ -16,7 +16,7 @@ try:
 except ImportError:
     HAS_PIL = False
 
-from ..astrbot.api import logger
+from ..compat.api import logger
 
 # ===== 资源路径 =====
 RES_DIR = Path(__file__).resolve().parents[1] / "resources"
@@ -94,7 +94,7 @@ def _load_font(size: int, style: str = "text"):
         # 所有候选字体缺失：降级到点阵默认字体（中文大字会渲染成豆腐块），必须留痕便于排查
         f = ImageFont.load_default()
         try:
-            from ..astrbot.api import logger
+            from ..compat.api import logger
             logger.warning(f"字体加载失败，已降级为默认点阵字体（中文显示会异常）: style={style} size={size}")
         except Exception:
             pass

@@ -1,5 +1,5 @@
 # handlers/alchemy_handlers.py
-from ..astrbot.api.event import AstrMessageEvent
+from ..compat.api.event import MessageEvent
 from ..managers.alchemy_manager import AlchemyManager
 from ..data.data_manager import DataBase
 from ..models_extended import UserStatus
@@ -12,13 +12,13 @@ class AlchemyHandlers:
         self.last_craft_success = {}
         self.last_perfect = {}
 
-    async def handle_recipes(self, event: AstrMessageEvent):
+    async def handle_recipes(self, event: MessageEvent):
         """丹药配方"""
         user_id = event.get_sender_id()
         success, msg = await self.alchemy_mgr.get_available_recipes(user_id)
         yield event.plain_result(msg)
 
-    async def handle_craft(self, event: AstrMessageEvent, pill_id: str):
+    async def handle_craft(self, event: MessageEvent, pill_id: str):
         """炼丹"""
         user_id = event.get_sender_id()
         

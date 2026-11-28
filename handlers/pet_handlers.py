@@ -1,5 +1,5 @@
 # handlers/pet_handlers.py
-from ..astrbot.api.event import AstrMessageEvent
+from ..compat.api.event import MessageEvent
 from ..data import DataBase
 from ..managers.pet_manager import PetManager
 from ..models import Player
@@ -11,7 +11,7 @@ class PetHandlers:
         self.pet_mgr = pet_mgr
 
     @player_required
-    async def handle_my_pet(self, player: Player, event: AstrMessageEvent):
+    async def handle_my_pet(self, player: Player, event: MessageEvent):
         pet = await self.pet_mgr.get_pet(player.user_id)
         if not pet:
             yield event.plain_result("🐾 你当前没有携带任何灵兽。\n💡 发送 `/孵化灵兽 <名字>` 契约一只。")
@@ -55,7 +55,7 @@ class PetHandlers:
             yield event.plain_result(msg)
 
     @player_required
-    async def handle_adopt(self, player: Player, event: AstrMessageEvent, pet_name: str = ""):
+    async def handle_adopt(self, player: Player, event: MessageEvent, pet_name: str = ""):
         if not pet_name:
             available = "\n".join([f"· {k}：{v['desc']}" for k, v in self.pet_mgr.PET_TYPES.items()])
             yield event.plain_result(f"请指定你要契约的灵兽名称（消耗10万灵石）：\n{available}")
@@ -65,7 +65,7 @@ class PetHandlers:
         yield event.plain_result(msg)
 
     @player_required
-    async def handle_feed(self, player: Player, event: AstrMessageEvent):
+    async def handle_feed(self, player: Player, event: MessageEvent):
         # 灵兽窝：洞天家具，喂养消耗-20%
         cost_mult = 1.0
         try:
@@ -83,11 +83,11 @@ class PetHandlers:
         yield event.plain_result(msg)
 
     @player_required
-    async def handle_release(self, player: Player, event: AstrMessageEvent):
+    async def handle_release(self, player: Player, event: MessageEvent):
         success, msg = await self.pet_mgr.release_pet(player)
         yield event.plain_result(msg)
 
     @player_required
-    async def handle_devour(self, player: Player, event: AstrMessageEvent):
+    async def handle_devour(self, player: Player, event: MessageEvent):
         success, msg = await self.pet_mgr.devour_pet(player)
         yield event.plain_result(msg)

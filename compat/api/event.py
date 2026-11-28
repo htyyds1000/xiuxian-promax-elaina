@@ -1,15 +1,15 @@
-# astrbot.api.event 兼容层：AstrMessageEvent / filter / MessageChain / 结果对象
+# compat.api.event 兼容层：MessageEvent / filter / MessageChain / 结果对象
 #
 # 核心职责：
-# 1. 把 ElainaBot 的 core.message.event.Event 包装成 AstrMessageEvent，
+# 1. 把 ElainaBot 的 core.message.event.Event 包装成 MessageEvent，
 #    提供 get_sender_id / get_group_id / get_message_str / plain_result /
-#    image_result / send / message_obj 等 AstrBot 兼容方法。
+#    image_result / send / message_obj 等  兼容方法。
 # 2. filter.command 记录指令元数据，供 bootstrap 统一注册为 ElainaBot @handler。
 # 3. MessageChain 兼容全服广播的消息链。
 
 import re
 
-from .all import Plain, At  # noqa: F401  (供外部 `from astrbot.api.all import At` 使用)
+from .all import Plain, At  # noqa: F401  (供外部 `from compat.api.all import At` 使用)
 
 
 # ================= 结果对象 =================
@@ -33,7 +33,7 @@ class _ImageResult:
 # ================= 消息链 =================
 
 class MessageChain:
-    """AstrBot MessageChain 兼容实现。"""
+    """ MessageChain 兼容实现。"""
 
     def __init__(self, components=None):
         self.components = components or []
@@ -53,7 +53,7 @@ class MessageChain:
 # ================= message_obj =================
 
 class _MessageObj:
-    """包装 ElainaBot Event，合成 AstrBot 风格的 .message / .self_id。"""
+    """包装 ElainaBot Event，合成  风格的 .message / .self_id。"""
 
     def __init__(self, raw_event):
         self.raw = raw_event
@@ -75,10 +75,10 @@ class _MessageObj:
         return comps
 
 
-# ================= AstrMessageEvent =================
+# ================= MessageEvent =================
 
-class AstrMessageEvent:
-    """AstrBot 事件对象兼容包装。"""
+class MessageEvent:
+    """ 事件对象兼容包装。"""
 
     def __init__(self, raw_event):
         self._raw = raw_event
@@ -124,7 +124,7 @@ _COMMAND_REGISTRY = []
 
 
 class _Filter:
-    """AstrBot filter 兼容：command 装饰器仅记录元数据，不改变被装饰方法。"""
+    """ filter 兼容：command 装饰器仅记录元数据，不改变被装饰方法。"""
 
     def command(self, cmd, desc=""):
         def deco(fn):

@@ -1,5 +1,5 @@
 # handlers/daily_task_handlers.py
-from ..astrbot.api.event import AstrMessageEvent
+from ..compat.api.event import MessageEvent
 from ..data import DataBase
 from ..managers.daily_task_manager import DailyTaskManager
 from ..models import Player
@@ -12,13 +12,13 @@ class DailyTaskHandlers:
         self.storage_ring_mgr = storage_ring_mgr
 
     @player_required
-    async def handle_task_board(self, player: Player, event: AstrMessageEvent):
+    async def handle_task_board(self, player: Player, event: MessageEvent):
         """查看任务榜"""
         msg = await self.task_mgr.get_task_board(player)
         yield event.plain_result(msg)
 
     @player_required
-    async def handle_accept_task(self, player: Player, event: AstrMessageEvent, level: str = ""):
+    async def handle_accept_task(self, player: Player, event: MessageEvent, level: str = ""):
         """接取任务"""
         if not level:
             yield event.plain_result("❌ 请指定任务品阶，例如：/接取任务 黄")
@@ -28,7 +28,7 @@ class DailyTaskHandlers:
         yield event.plain_result(msg)
 
     @player_required
-    async def handle_claim_reward(self, player: Player, event: AstrMessageEvent):
+    async def handle_claim_reward(self, player: Player, event: MessageEvent):
         """领取奖励"""
         success, msg, items = await self.task_mgr.claim_rewards(player)
         if success and items:

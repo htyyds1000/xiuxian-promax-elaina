@@ -11,7 +11,7 @@ import json
 import time
 from typing import Optional
 
-from ..astrbot.api import logger
+from ..compat.api import logger
 
 from ..data.data_manager import DataBase
 

@@ -1,6 +1,6 @@
 # handlers/demon_invasion_handlers.py
-from ..astrbot.api.event import AstrMessageEvent
-from ..astrbot.api.all import At
+from ..compat.api.event import MessageEvent
+from ..compat.api.all import At
 from ..data import DataBase
 from ..managers.demon_invasion_manager import DemonInvasionManager
 from ..models import Player
@@ -13,7 +13,7 @@ class DemonInvasionHandlers:
         self.storage_ring_mgr = storage_ring_mgr
         self.context = None # 将在 main.py 中注入
 
-    async def handle_start(self, event: AstrMessageEvent, hours: str = "24"):
+    async def handle_start(self, event: MessageEvent, hours: str = "24"):
         """管理员开启活动"""
         try:
             h = int(hours)
@@ -28,7 +28,7 @@ class DemonInvasionHandlers:
             demon_ids = json.loads(demon_list_str) if demon_list_str else []
             
             if self.context:
-                from ..astrbot.api.event import MessageChain
+                from ..compat.api.event import MessageChain
                 platforms = self.context.platform_manager.get_insts()
                 platform_name = platforms[0].meta().name if platforms and hasattr(platforms[0], 'meta') and callable(platforms[0].meta) else "unknown"
 
@@ -46,7 +46,7 @@ class DemonInvasionHandlers:
         yield event.plain_result(msg)
 
     @player_required
-    async def handle_catch(self, player: Player, event: AstrMessageEvent, target: str = ""):
+    async def handle_catch(self, player: Player, event: MessageEvent, target: str = ""):
         target_id = None
         if hasattr(event, 'message_obj') and event.message_obj:
             for comp in event.message_obj.message:
@@ -63,7 +63,7 @@ class DemonInvasionHandlers:
         success, msg = await self.demon_mgr.catch_demon(player, target_id, self.storage_ring_mgr)
         yield event.plain_result(msg)
 
-    async def handle_status(self, event: AstrMessageEvent):
+    async def handle_status(self, event: MessageEvent):
         """查看天魔活动状态"""
         is_active = await self.db.ext.get_system_config("demon_invasion_active")
         if is_active != "1":

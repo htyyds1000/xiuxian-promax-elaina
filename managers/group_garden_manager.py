@@ -10,7 +10,7 @@ import json
 import time
 from typing import Optional, Tuple, Dict
 
-from ..astrbot.api import logger
+from ..compat.api import logger
 
 from ..data.data_manager import DataBase
 from ..models import Player

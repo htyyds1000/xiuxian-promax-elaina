@@ -15,7 +15,7 @@ import random
 import time
 from typing import List, Tuple
 
-from ..astrbot.api import logger
+from ..compat.api import logger
 
 from ..data.data_manager import DataBase
 from .combat_manager import CombatManager, CombatStats

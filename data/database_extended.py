@@ -751,7 +751,7 @@ class DatabaseExtended:
             await self.conn.commit()
             return n
         except Exception as e:
-            from ..astrbot.api import logger
+            from ..compat.api import logger
             logger.warning(f"清理日键异常: {e}")
             return 0
 

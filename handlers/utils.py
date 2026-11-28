@@ -5,7 +5,7 @@ import time
 from functools import wraps
 from typing import Callable, Coroutine, AsyncGenerator
 
-from ..astrbot.api.event import AstrMessageEvent
+from ..compat.api.event import MessageEvent
 from ..models import Player
 from ..models_extended import UserStatus
 
@@ -49,7 +49,7 @@ def player_required(func: Callable[..., Coroutine[any, any, AsyncGenerator[any, 
     同时检查贷款状态，如有贷款则显示还款提示。
     """
     @wraps(func)
-    async def wrapper(self, event: AstrMessageEvent, *args, **kwargs):
+    async def wrapper(self, event: MessageEvent, *args, **kwargs):
         # self 是 Handler 类的实例 (e.g., PlayerHandler)
         player = await self.db.get_player_by_id(event.get_sender_id())
 

@@ -1,6 +1,6 @@
 # handlers/pill_handler.py
 
-from ..astrbot.api.event import AstrMessageEvent
+from ..compat.api.event import MessageEvent
 from ..data import DataBase
 from ..core import PillManager
 from ..models import Player
@@ -38,7 +38,7 @@ class PillHandler:
         return " / ".join(names)
 
     @player_required
-    async def handle_use_pill(self, player: Player, event: AstrMessageEvent, pill_name: str = ""):
+    async def handle_use_pill(self, player: Player, event: MessageEvent, pill_name: str = ""):
         """处理服用丹药指令
 
         Args:
@@ -74,7 +74,7 @@ class PillHandler:
             yield event.plain_result(f"❌ {message}")
 
     @player_required
-    async def handle_pill_codex(self, player: Player, event: AstrMessageEvent):
+    async def handle_pill_codex(self, player: Player, event: MessageEvent):
         """丹药图鉴：服用的丹药自动收录，按收集比例自动发放档位奖励（v3.53.0）"""
         codex = getattr(self.pill_manager, "codex_mgr", None)
         if codex is None:
@@ -89,7 +89,7 @@ class PillHandler:
             claim_msg = await codex._claim_reached_tiers(player, data["pct"])
         except Exception as e:
             try:
-                from ..astrbot.api import logger as _logger
+                from ..compat.api import logger as _logger
                 _logger.warning(f"【丹药图鉴】档位发放失败: {e}")
             except Exception:
                 pass
@@ -132,7 +132,7 @@ class PillHandler:
             yield event.plain_result(text)
 
     @player_required
-    async def handle_show_pills(self, player: Player, event: AstrMessageEvent):
+    async def handle_show_pills(self, player: Player, event: MessageEvent):
         """处理查看丹药背包指令
 
         Args:
@@ -194,7 +194,7 @@ class PillHandler:
         yield event.plain_result(full_message)
 
     @player_required
-    async def handle_pill_info(self, player: Player, event: AstrMessageEvent, pill_name: str = ""):
+    async def handle_pill_info(self, player: Player, event: MessageEvent, pill_name: str = ""):
         """处理查看丹药信息指令
 
         Args:

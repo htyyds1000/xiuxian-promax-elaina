@@ -6,9 +6,9 @@ import re
 from datetime import datetime
 from functools import wraps
 from pathlib import Path
-from .astrbot.api import logger, AstrBotConfig
-from .astrbot.api.star import Context, Star, StarTools
-from .astrbot.api.event import AstrMessageEvent, filter
+from .compat.api import logger, PluginConfig
+from .compat.api.star import Context, Star, StarTools
+from .compat.api.event import MessageEvent, filter
 from .data import DataBase, MigrationManager
 from .config_manager import ConfigManager
 from .handlers import (
@@ -36,7 +36,7 @@ from .models_extended import UserStatus
 def require_whitelist(func):
     """装饰器：检查群聊白名单权限 + 强制指令前缀（/ 或 #）+ 指令参与度埋点"""
     @wraps(func)
-    async def wrapper(self, event: AstrMessageEvent, *args, **kwargs):
+    async def wrapper(self, event: MessageEvent, *args, **kwargs):
         if not self._check_access(event):
             await self._send_access_denied_message(event)
             return
@@ -159,7 +159,7 @@ CMD_REBIRTH = "弃道重修"
 class XiuXianPlugin(Star):
     """修仙插件 - 文字修仙游戏"""
 
-    def __init__(self, context: Context, config: AstrBotConfig):
+    def __init__(self, context: Context, config: PluginConfig):
         super().__init__(context)
         self.config = config
         _current_dir = Path(__file__).parent
@@ -168,20 +168,20 @@ class XiuXianPlugin(Star):
         files_config = self.config.get("FILES", {})
         db_filename = files_config.get("DATABASE_FILE", "")
         if not db_filename:
-            plugin_data_path = Path(StarTools.get_data_dir("astrbot_plugin_xiuxian_promax"))
+            plugin_data_path = Path(StarTools.get_data_dir("elainabot_xiuxian"))
             plugin_data_path.mkdir(parents=True, exist_ok=True)
             # 未配置时向后兼容：优先沿用旧默认库名（数据目录/插件目录/cwd 任一存在即视为老库），否则用 schema 默认
             if any((d / "xiuxian_data_v2.db").exists() for d in (plugin_data_path, _current_dir, Path("."))):
                 db_filename = "xiuxian_data_v2.db"
             else:
                 db_filename = "xiuxian_data_lite.db"
-        plugin_data_path = StarTools.get_data_dir("astrbot_plugin_xiuxian_promax")
+        plugin_data_path = StarTools.get_data_dir("elainabot_xiuxian")
         plugin_data_path.mkdir(parents=True, exist_ok=True)
 
         # 项目改名迁移：若历史旧目录有数据而新目录为空，自动整体迁移（按时间从新到旧尝试）
         try:
             import shutil as _shutil
-            for old_name in ("astrbot_plugin_xiuxian", "astrbot_plugin_monixiuxian2"):
+            for old_name in ("elainabot_xiuxian", "astrbot_plugin_monixiuxian2"):
                 old_data_path = plugin_data_path.parent / old_name
                 if old_data_path.exists() and not any(plugin_data_path.iterdir()):
                     _shutil.copytree(old_data_path, plugin_data_path, dirs_exist_ok=True)
@@ -478,19 +478,19 @@ class XiuXianPlugin(Star):
 
         logger.info(f"【修仙插件】XiuXianPlugin 初始化完成，数据库路径: {db_path}")
 
-    def _check_access(self, event: AstrMessageEvent) -> bool:
+    def _check_access(self, event: MessageEvent) -> bool:
         if not self.whitelist_groups: return True
         group_id = event.get_group_id()
         if not group_id: return True
         if str(group_id) in self.whitelist_groups: return True
         return False
 
-    def _check_boss_admin(self, event: AstrMessageEvent) -> bool:
+    def _check_boss_admin(self, event: MessageEvent) -> bool:
         if not self.boss_admins: return False
         sender_id = str(event.get_sender_id())
         return sender_id in self.boss_admins
 
-    async def _send_access_denied_message(self, event: AstrMessageEvent):
+    async def _send_access_denied_message(self, event: MessageEvent):
         try:
             await event.send("抱歉，此群聊未在修仙插件的白名单中，无法使用相关功能。")
         except Exception:
@@ -562,7 +562,7 @@ class XiuXianPlugin(Star):
 
     def _extract_at_target(self, event, arg: str = "") -> str:
         """统一的 @目标 解析：At组件 > CQ码文本 > 纯数字，排除发送者自己"""
-        from .astrbot.api.all import At
+        from .compat.api.all import At
         sender_id = str(event.get_sender_id())
         if hasattr(event, "message_obj") and event.message_obj:
             for comp in (event.message_obj.message or []):
@@ -912,7 +912,7 @@ class XiuXianPlugin(Star):
 
     async def _broadcast_world_boss_spawn(self, msg: str):
         """广播全服事件"""
-        from .astrbot.api.event import MessageChain
+        from .compat.api.event import MessageChain
         if not self.whitelist_groups:
             self._warn_no_whitelist("世界Boss/魔潮")
             return
@@ -931,7 +931,7 @@ class XiuXianPlugin(Star):
             logger.error(f"【修仙插件】广播异常: {e}")
 
     async def _broadcast_loan_death(self, loan_info: dict):
-        from .astrbot.api.event import MessageChain
+        from .compat.api.event import MessageChain
         if not self.whitelist_groups:
             self._warn_no_whitelist("贷款追杀")
             return
@@ -961,7 +961,7 @@ class XiuXianPlugin(Star):
             logger.error(f"【修仙插件】贷款追杀广播异常: {e}")
 
     async def _broadcast_spirit_eye_spawn(self, msg: str):
-        from .astrbot.api.event import MessageChain
+        from .compat.api.event import MessageChain
         if not self.whitelist_groups:
             self._warn_no_whitelist("灵眼降临")
             return
@@ -984,60 +984,60 @@ class XiuXianPlugin(Star):
 
     @filter.command(CMD_HELP, "显示帮助信息（可带关键字过滤：/修仙帮助 签到）")
     @require_whitelist
-    async def handle_help(self, event: AstrMessageEvent, keyword: str = ""):
+    async def handle_help(self, event: MessageEvent, keyword: str = ""):
         async for r in self.misc_handler.handle_help(event, keyword): yield r
 
     @filter.command(CMD_START_XIUXIAN, "开始你的修仙之路")
     @require_whitelist
-    async def handle_start_xiuxian(self, event: AstrMessageEvent, cultivation_type: str = ""):
+    async def handle_start_xiuxian(self, event: MessageEvent, cultivation_type: str = ""):
         async for r in self.player_handler.handle_start_xiuxian(event, cultivation_type): yield r
 
     @filter.command(CMD_PLAYER_INFO, "查看你的角色信息")
     @require_whitelist
-    async def handle_player_info(self, event: AstrMessageEvent):
+    async def handle_player_info(self, event: MessageEvent):
         async for r in self.player_handler.handle_player_info(event): yield r
 
     @filter.command(CMD_REBIRTH, "弃道重修（7天一次）")
     @require_whitelist
-    async def handle_rebirth(self, event: AstrMessageEvent, confirm: str = ""):
+    async def handle_rebirth(self, event: MessageEvent, confirm: str = ""):
         async for r in self.player_handler.handle_rebirth(event, confirm): yield r
 
     @filter.command(CMD_START_CULTIVATION, "开始闭关修炼")
     @require_whitelist
-    async def handle_start_cultivation(self, event: AstrMessageEvent):
+    async def handle_start_cultivation(self, event: MessageEvent):
         async for r in self.player_handler.handle_start_cultivation(event): yield r
 
     @filter.command(CMD_END_CULTIVATION, "结束闭关修炼")
     @require_whitelist
-    async def handle_end_cultivation(self, event: AstrMessageEvent):
+    async def handle_end_cultivation(self, event: MessageEvent):
         async for r in self.player_handler.handle_end_cultivation(event):
             yield r
 
     @filter.command(CMD_CHECK_IN, "每日签到领取灵石")
     @require_whitelist
-    async def handle_check_in(self, event: AstrMessageEvent):
+    async def handle_check_in(self, event: MessageEvent):
         async for r in self.player_handler.handle_check_in(event):
             yield r
 
     @filter.command(CMD_SHOW_EQUIPMENT, "查看已装备的物品")
     @require_whitelist
-    async def handle_show_equipment(self, event: AstrMessageEvent):
+    async def handle_show_equipment(self, event: MessageEvent):
         async for r in self.equipment_handler.handle_show_equipment(event): yield r
 
     @filter.command(CMD_EQUIP_ITEM, "装备物品")
     @require_whitelist
-    async def handle_equip_item(self, event: AstrMessageEvent, item_name: str = ""):
+    async def handle_equip_item(self, event: MessageEvent, item_name: str = ""):
         async for r in self.equipment_handler.handle_equip_item(event, item_name): yield r
 
     @filter.command(CMD_UNEQUIP_ITEM, "卸下装备")
     @require_whitelist
-    async def handle_unequip_item(self, event: AstrMessageEvent, slot_or_name: str = ""):
+    async def handle_unequip_item(self, event: MessageEvent, slot_or_name: str = ""):
         async for r in self.equipment_handler.handle_unequip_item(event, slot_or_name): yield r
 
     # ===== v3.49.0 修炼周报 =====
     @filter.command("修炼周报", "查看本周修炼数据总览")
     @require_whitelist
-    async def handle_weekly_report(self, event: AstrMessageEvent):
+    async def handle_weekly_report(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -1046,7 +1046,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("突破记录", "查看突破心得录（统计+近期50次）")
     @require_whitelist
-    async def handle_breakthrough_log(self, event: AstrMessageEvent):
+    async def handle_breakthrough_log(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -1055,12 +1055,12 @@ class XiuXianPlugin(Star):
 
     @filter.command(CMD_BREAKTHROUGH_INFO, "查看突破信息")
     @require_whitelist
-    async def handle_breakthrough_info(self, event: AstrMessageEvent):
+    async def handle_breakthrough_info(self, event: MessageEvent):
         async for r in self.breakthrough_handler.handle_breakthrough_info(event): yield r
 
     @filter.command(CMD_BREAKTHROUGH, "尝试突破境界")
     @require_whitelist
-    async def handle_breakthrough(self, event: AstrMessageEvent, pill_name: str = ""):
+    async def handle_breakthrough(self, event: MessageEvent, pill_name: str = ""):
         async for r in self.breakthrough_handler.handle_breakthrough(event, pill_name):
             yield r
         player = await self.db.get_player_by_id(event.get_sender_id())
@@ -1094,52 +1094,52 @@ class XiuXianPlugin(Star):
 
     @filter.command(CMD_USE_PILL, "服用丹药")
     @require_whitelist
-    async def handle_use_pill(self, event: AstrMessageEvent, pill_name: str = ""):
+    async def handle_use_pill(self, event: MessageEvent, pill_name: str = ""):
         async for r in self.pill_handler.handle_use_pill(event, pill_name): yield r
 
     @filter.command(CMD_SHOW_PILLS, "查看丹药背包")
     @require_whitelist
-    async def handle_show_pills(self, event: AstrMessageEvent):
+    async def handle_show_pills(self, event: MessageEvent):
         async for r in self.pill_handler.handle_show_pills(event): yield r
 
     @filter.command(CMD_PILL_INFO, "查看丹药信息")
     @require_whitelist
-    async def handle_pill_info(self, event: AstrMessageEvent, pill_name: str = ""):
+    async def handle_pill_info(self, event: MessageEvent, pill_name: str = ""):
         async for r in self.pill_handler.handle_pill_info(event, pill_name): yield r
 
     @filter.command("丹药图鉴", "查看丹药图鉴：服用过的丹药自动收录，按收集比例自动发放灵石修为档位奖励")
     @require_whitelist
-    async def handle_pill_codex(self, event: AstrMessageEvent):
+    async def handle_pill_codex(self, event: MessageEvent):
         async for r in self.pill_handler.handle_pill_codex(event): yield r
 
     @filter.command(CMD_PILL_PAVILION, "查看丹阁丹药")
     @require_whitelist
-    async def handle_pill_pavilion(self, event: AstrMessageEvent):
+    async def handle_pill_pavilion(self, event: MessageEvent):
         async for r in self.shop_handler.handle_pill_pavilion(event): yield r
 
     @filter.command(CMD_WEAPON_PAVILION, "查看器阁武器")
     @require_whitelist
-    async def handle_weapon_pavilion(self, event: AstrMessageEvent):
+    async def handle_weapon_pavilion(self, event: MessageEvent):
         async for r in self.shop_handler.handle_weapon_pavilion(event): yield r
 
     @filter.command(CMD_TREASURE_PAVILION, "查看百宝阁物品")
     @require_whitelist
-    async def handle_treasure_pavilion(self, event: AstrMessageEvent):
+    async def handle_treasure_pavilion(self, event: MessageEvent):
         async for r in self.shop_handler.handle_treasure_pavilion(event): yield r
 
     @filter.command(CMD_ITEM_INFO, "查看物品详细效果")
     @require_whitelist
-    async def handle_item_info(self, event: AstrMessageEvent, item_name: str = ""):
+    async def handle_item_info(self, event: MessageEvent, item_name: str = ""):
         async for r in self.shop_handler.handle_item_info(event, item_name): yield r
 
     @filter.command(CMD_BUY, "购买物品")
     @require_whitelist
-    async def handle_buy(self, event: AstrMessageEvent, item_name: str = ""):
+    async def handle_buy(self, event: MessageEvent, item_name: str = ""):
         async for r in self.shop_handler.handle_buy(event, item_name): yield r
 
     @filter.command("购买物品", "购买物品（无空格连写形式）")
     @require_whitelist
-    async def handle_buy_compact(self, event: AstrMessageEvent, item_name: str = ""):
+    async def handle_buy_compact(self, event: MessageEvent, item_name: str = ""):
         # 兼容 "购买物品玄铁 5" / "购买物品 玄铁"：剥离"购买物品"前缀后走同一逻辑
         try:
             raw = (event.get_message_str() or "").strip().lstrip('/').lstrip('#').strip()
@@ -1151,53 +1151,53 @@ class XiuXianPlugin(Star):
 
     @filter.command(CMD_STORAGE_RING, "查看储物戒信息")
     @require_whitelist
-    async def handle_storage_ring(self, event: AstrMessageEvent):
+    async def handle_storage_ring(self, event: MessageEvent):
         async for r in self.storage_ring_handler.handle_storage_ring(event): yield r
 
     @filter.command(CMD_RETRIEVE_ITEM, "从储物戒取出物品")
     @require_whitelist
-    async def handle_retrieve_item(self, event: AstrMessageEvent, args: str = ""):
+    async def handle_retrieve_item(self, event: MessageEvent, args: str = ""):
         async for r in self.storage_ring_handler.handle_retrieve_item(event, args): yield r
 
     @filter.command(CMD_UPGRADE_RING, "升级储物戒")
     @require_whitelist
-    async def handle_upgrade_ring(self, event: AstrMessageEvent, ring_name: str = ""):
+    async def handle_upgrade_ring(self, event: MessageEvent, ring_name: str = ""):
         async for r in self.storage_ring_handler.handle_upgrade_ring(event, ring_name): yield r
 
     @filter.command(CMD_DISCARD_ITEM, "丢弃储物戒中的物品")
     @require_whitelist
-    async def handle_discard_item(self, event: AstrMessageEvent, args: str = ""):
+    async def handle_discard_item(self, event: MessageEvent, args: str = ""):
         async for r in self.storage_ring_handler.handle_discard_item(event, args): yield r
 
     @filter.command(CMD_GIFT_ITEM, "赠予物品给其他玩家")
     @require_whitelist
-    async def handle_gift_item(self, event: AstrMessageEvent, args: str = ""):
+    async def handle_gift_item(self, event: MessageEvent, args: str = ""):
         async for r in self.storage_ring_handler.handle_gift_item(event, args): yield r
 
     @filter.command(CMD_ACCEPT_GIFT, "接收赠予的物品")
     @require_whitelist
-    async def handle_accept_gift(self, event: AstrMessageEvent):
+    async def handle_accept_gift(self, event: MessageEvent):
         async for r in self.storage_ring_handler.handle_accept_gift(event): yield r
 
     @filter.command(CMD_REJECT_GIFT, "拒绝赠予的物品")
     @require_whitelist
-    async def handle_reject_gift(self, event: AstrMessageEvent):
+    async def handle_reject_gift(self, event: MessageEvent):
         async for r in self.storage_ring_handler.handle_reject_gift(event): yield r
 
     @filter.command(CMD_SEARCH_ITEM, "搜索储物戒物品")
     @require_whitelist
-    async def handle_search_item(self, event: AstrMessageEvent, keyword: str = ""):
+    async def handle_search_item(self, event: MessageEvent, keyword: str = ""):
         async for r in self.storage_ring_handler.handle_search_item(event, keyword): yield r
 
     @filter.command(CMD_RETRIEVE_ALL, "批量取出物品")
     @require_whitelist
-    async def handle_retrieve_all(self, event: AstrMessageEvent, category: str = ""):
+    async def handle_retrieve_all(self, event: MessageEvent, category: str = ""):
         async for r in self.storage_ring_handler.handle_retrieve_all(event, category): yield r
 
     # ===== 宗门 =====
     @filter.command(CMD_CREATE_SECT, "创建宗门")
     @require_whitelist
-    async def handle_create_sect(self, event: AstrMessageEvent, name: str = ""):
+    async def handle_create_sect(self, event: MessageEvent, name: str = ""):
         if not name:
             yield event.plain_result(f"请输入宗门名称，例如：/{CMD_CREATE_SECT} 逍遥门")
             return
@@ -1205,7 +1205,7 @@ class XiuXianPlugin(Star):
 
     @filter.command(CMD_JOIN_SECT, "加入宗门")
     @require_whitelist
-    async def handle_join_sect(self, event: AstrMessageEvent, name: str = ""):
+    async def handle_join_sect(self, event: MessageEvent, name: str = ""):
         if not name:
             yield event.plain_result(f"请输入要加入的宗门名称，例如：/{CMD_JOIN_SECT} 逍遥门")
             return
@@ -1213,34 +1213,34 @@ class XiuXianPlugin(Star):
 
     @filter.command(CMD_LEAVE_SECT, "退出当前宗门")
     @require_whitelist
-    async def handle_leave_sect(self, event: AstrMessageEvent):
+    async def handle_leave_sect(self, event: MessageEvent):
         async for r in self.sect_handlers.handle_leave_sect(event): yield r
 
     @filter.command(CMD_MY_SECT, "查看我的宗门信息")
     @require_whitelist
-    async def handle_my_sect(self, event: AstrMessageEvent):
+    async def handle_my_sect(self, event: MessageEvent):
         async for r in self.sect_handlers.handle_my_sect(event): yield r
 
     @filter.command(CMD_SECT_TASK, "执行宗门任务")
     @require_whitelist
-    async def handle_sect_task(self, event: AstrMessageEvent):
+    async def handle_sect_task(self, event: MessageEvent):
         async for r in self.sect_handlers.handle_sect_task(event): yield r
 
     @filter.command(CMD_FINISH_SECT_TASK, "完成宗门任务")
     @require_whitelist
-    async def handle_finish_sect_task(self, event: AstrMessageEvent):
+    async def handle_finish_sect_task(self, event: MessageEvent):
         async for r in self.sect_handlers.handle_finish_sect_task(event): yield r
 
     @filter.command(CMD_SECT_LIST, "查看宗门列表")
     @require_whitelist
-    async def handle_sect_list(self, event: AstrMessageEvent):
+    async def handle_sect_list(self, event: MessageEvent):
         buf = []
         async for r in self.sect_handlers.handle_sect_list(event): buf.append(self._res_text(r))
         async for r in self.send_text_card(event, "\n".join(buf), "sect", "🏯 宗门列表", "仙盟林立 · 强者为尊"): yield r
 
     @filter.command(CMD_SECT_DONATE, "宗门捐献")
     @require_whitelist
-    async def handle_sect_donate(self, event: AstrMessageEvent, amount: str = "0"):
+    async def handle_sect_donate(self, event: MessageEvent, amount: str = "0"):
         try: amount_int = int(amount)
         except ValueError:
             yield event.plain_result("请输入正确的数字！")
@@ -1252,17 +1252,17 @@ class XiuXianPlugin(Star):
 
     @filter.command(CMD_SECT_KICK, "踢出宗门成员")
     @require_whitelist
-    async def handle_sect_kick(self, event: AstrMessageEvent, target: str = ""):
+    async def handle_sect_kick(self, event: MessageEvent, target: str = ""):
         async for r in self.sect_handlers.handle_kick_member(event, target): yield r
 
     @filter.command(CMD_SECT_TRANSFER, "宗主传位")
     @require_whitelist
-    async def handle_sect_transfer(self, event: AstrMessageEvent, target: str = ""):
+    async def handle_sect_transfer(self, event: MessageEvent, target: str = ""):
         async for r in self.sect_handlers.handle_transfer(event, target): yield r
 
     @filter.command(CMD_SECT_POSITION, "变更成员职位")
     @require_whitelist
-    async def handle_sect_position(self, event: AstrMessageEvent, target: str = "", position: str = "-1"):
+    async def handle_sect_position(self, event: MessageEvent, target: str = "", position: str = "-1"):
         try: pos_int = int(position)
         except ValueError:
             yield event.plain_result("职位必须是数字！")
@@ -1275,42 +1275,42 @@ class XiuXianPlugin(Star):
     # ===== 排行榜（v3.25.0 全部升级仙侠卡片）=====
     @filter.command(CMD_RANK_LEVEL, "境界排行")
     @require_whitelist
-    async def handle_rank_level(self, event: AstrMessageEvent):
+    async def handle_rank_level(self, event: MessageEvent):
         buf = []
         async for r in self.ranking_handlers.handle_rank_level(event): buf.append(self._res_text(r))
         async for r in self.send_text_card(event, "\n".join(buf), "rank", "🏔️ 境界排行", "修行界风云榜"): yield r
 
     @filter.command(CMD_RANK_POWER, "战力排行")
     @require_whitelist
-    async def handle_rank_power(self, event: AstrMessageEvent):
+    async def handle_rank_power(self, event: MessageEvent):
         buf = []
         async for r in self.ranking_handlers.handle_rank_power(event): buf.append(self._res_text(r))
         async for r in self.send_text_card(event, "\n".join(buf), "rank", "⚔️ 战力排行", "修行界风云榜"): yield r
 
     @filter.command(CMD_RANK_WEALTH, "财富排行")
     @require_whitelist
-    async def handle_rank_wealth(self, event: AstrMessageEvent):
+    async def handle_rank_wealth(self, event: MessageEvent):
         buf = []
         async for r in self.ranking_handlers.handle_rank_wealth(event): buf.append(self._res_text(r))
         async for r in self.send_text_card(event, "\n".join(buf), "rank", "💰 灵石排行", "修行界风云榜"): yield r
 
     @filter.command(CMD_RANK_SECT, "宗门排行")
     @require_whitelist
-    async def handle_rank_sect(self, event: AstrMessageEvent):
+    async def handle_rank_sect(self, event: MessageEvent):
         buf = []
         async for r in self.ranking_handlers.handle_rank_sect(event): buf.append(self._res_text(r))
         async for r in self.send_text_card(event, "\n".join(buf), "rank", "🏯 宗门排行", "修行界风云榜"): yield r
 
     @filter.command(CMD_RANK_DEPOSIT, "存款排行")
     @require_whitelist
-    async def handle_rank_deposit(self, event: AstrMessageEvent):
+    async def handle_rank_deposit(self, event: MessageEvent):
         buf = []
         async for r in self.ranking_handlers.handle_rank_deposit(event): buf.append(self._res_text(r))
         async for r in self.send_text_card(event, "\n".join(buf), "rank", "🏦 存款排行", "修行界风云榜"): yield r
 
     @filter.command(CMD_RANK_CONTRIBUTION, "贡献排行")
     @require_whitelist
-    async def handle_rank_contribution(self, event: AstrMessageEvent):
+    async def handle_rank_contribution(self, event: MessageEvent):
         buf = []
         async for r in self.ranking_handlers.handle_rank_sect_contribution(event): buf.append(self._res_text(r))
         async for r in self.send_text_card(event, "\n".join(buf), "rank", "✨ 贡献排行", "修行界风云榜"): yield r
@@ -1318,7 +1318,7 @@ class XiuXianPlugin(Star):
     # ===== 战斗 =====
     @filter.command(CMD_DUEL, "决斗")
     @require_whitelist
-    async def handle_duel(self, event: AstrMessageEvent, target: str = ""):
+    async def handle_duel(self, event: MessageEvent, target: str = ""):
         user_id = event.get_sender_id()
         async for r in self.combat_handlers.handle_duel(event, target):
             yield r
@@ -1329,7 +1329,7 @@ class XiuXianPlugin(Star):
 
     @filter.command(CMD_SPAR, "切磋")
     @require_whitelist
-    async def handle_spar(self, event: AstrMessageEvent, target: str = ""):
+    async def handle_spar(self, event: MessageEvent, target: str = ""):
         user_id = event.get_sender_id()
         async for r in self.combat_handlers.handle_spar(event, target):
             yield r
@@ -1346,7 +1346,7 @@ class XiuXianPlugin(Star):
     # ===== 秘境 =====
     @filter.command(CMD_RIFT_LIST, "秘境列表")
     @require_whitelist
-    async def handle_rift_list(self, event: AstrMessageEvent):
+    async def handle_rift_list(self, event: MessageEvent):
         buf = []
         async for r in self.rift_handlers.handle_rift_list(event): buf.append(self._res_text(r))
         async for r in self.send_text_card(event, "\n".join(buf), "rift", "🌀 秘境列表", "天开异境 · 机缘所在",
@@ -1354,7 +1354,7 @@ class XiuXianPlugin(Star):
 
     @filter.command(CMD_RIFT_EXPLORE, "探索秘境")
     @require_whitelist
-    async def handle_rift_explore(self, event: AstrMessageEvent, rift_id: str = "0"):
+    async def handle_rift_explore(self, event: MessageEvent, rift_id: str = "0"):
         try: rift_id_int = int(rift_id)
         except ValueError:
             yield event.plain_result("请输入正确的秘境ID！")
@@ -1363,7 +1363,7 @@ class XiuXianPlugin(Star):
 
     @filter.command(CMD_RIFT_COMPLETE, "完成秘境探索")
     @require_whitelist
-    async def handle_rift_complete(self, event: AstrMessageEvent):
+    async def handle_rift_complete(self, event: MessageEvent):
         user_id = event.get_sender_id()
         success, msg, reward_data = await self.rift_mgr.finish_exploration(user_id)
         if success and reward_data:
@@ -1397,7 +1397,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("提前退出", "历练/秘境中途退出，按已进行时长比例结算")
     @require_whitelist
-    async def handle_early_exit(self, event: AstrMessageEvent):
+    async def handle_early_exit(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -1407,18 +1407,18 @@ class XiuXianPlugin(Star):
 
     @filter.command(CMD_RIFT_EXIT, "退出秘境")
     @require_whitelist
-    async def handle_rift_exit(self, event: AstrMessageEvent):
+    async def handle_rift_exit(self, event: MessageEvent):
         async for r in self.rift_handlers.handle_rift_exit(event): yield r
 
     # ===== 历练 =====
     @filter.command(CMD_ADVENTURE_START, "开始历练")
     @require_whitelist
-    async def handle_adventure_start(self, event: AstrMessageEvent, route: str = ""):
+    async def handle_adventure_start(self, event: MessageEvent, route: str = ""):
         async for r in self.adventure_handlers.handle_start_adventure(event, route): yield r
 
     @filter.command(CMD_ADVENTURE_COMPLETE, "完成历练")
     @require_whitelist
-    async def handle_adventure_complete(self, event: AstrMessageEvent):
+    async def handle_adventure_complete(self, event: MessageEvent):
         user_id = event.get_sender_id()
         success, msg, reward_data = await self.adventure_mgr.finish_adventure(user_id)
         if success and reward_data:
@@ -1466,23 +1466,23 @@ class XiuXianPlugin(Star):
 
     @filter.command(CMD_ADVENTURE_STATUS, "历练状态")
     @require_whitelist
-    async def handle_adventure_status(self, event: AstrMessageEvent):
+    async def handle_adventure_status(self, event: MessageEvent):
         async for r in self.adventure_handlers.handle_adventure_status(event): yield r
 
     @filter.command(CMD_ADVENTURE_INFO, "历练信息")
     @require_whitelist
-    async def handle_adventure_info(self, event: AstrMessageEvent):
+    async def handle_adventure_info(self, event: MessageEvent):
         async for r in self.adventure_handlers.handle_adventure_info(event): yield r
 
     # ===== 炼丹 =====
     @filter.command(CMD_ALCHEMY_RECIPES, "丹药配方")
     @require_whitelist
-    async def handle_alchemy_recipes(self, event: AstrMessageEvent):
+    async def handle_alchemy_recipes(self, event: MessageEvent):
         async for r in self.alchemy_handlers.handle_recipes(event): yield r
 
     @filter.command(CMD_ALCHEMY_CRAFT, "炼制丹药")
     @require_whitelist
-    async def handle_alchemy_craft(self, event: AstrMessageEvent, pill_id: str = ""):
+    async def handle_alchemy_craft(self, event: MessageEvent, pill_id: str = ""):
         user_id = event.get_sender_id()
         async for r in self.alchemy_handlers.handle_craft(event, pill_id):
             yield r
@@ -1500,19 +1500,19 @@ class XiuXianPlugin(Star):
     # ===== 传承 =====
     @filter.command(CMD_IMPART_INFO, "传承信息")
     @require_whitelist
-    async def handle_impart_info(self, event: AstrMessageEvent):
+    async def handle_impart_info(self, event: MessageEvent):
         async for r in self.impart_handlers.handle_impart_info(event): yield r
 
     # ===== 道号 =====
     @filter.command(CMD_CHANGE_NICKNAME, "改道号")
     @require_whitelist
-    async def handle_change_nickname(self, event: AstrMessageEvent, new_name: str = ""):
+    async def handle_change_nickname(self, event: MessageEvent, new_name: str = ""):
         async for r in self.nickname_handler.handle_change_nickname(event, new_name): yield r
 
     # ===== 银行 =====
     @filter.command(CMD_BANK_INFO, "查看银行信息")
     @require_whitelist
-    async def handle_bank_info(self, event: AstrMessageEvent):
+    async def handle_bank_info(self, event: MessageEvent):
         buf = []
         async for r in self.bank_handlers.handle_bank_info(event): buf.append(self._res_text(r))
         async for r in self.send_text_card(event, "\n".join(buf), "bank", "🏦 灵石银行", "存取 · 复利 · 贷款",
@@ -1520,7 +1520,7 @@ class XiuXianPlugin(Star):
 
     @filter.command(CMD_BANK_DEPOSIT, "存入灵石")
     @require_whitelist
-    async def handle_bank_deposit(self, event: AstrMessageEvent, amount: str = "0"):
+    async def handle_bank_deposit(self, event: MessageEvent, amount: str = "0"):
         try: amount_int = int(amount)
         except ValueError:
             yield event.plain_result("❌ 请输入正确的数字！")
@@ -1529,7 +1529,7 @@ class XiuXianPlugin(Star):
 
     @filter.command(CMD_BANK_WITHDRAW, "取出灵石")
     @require_whitelist
-    async def handle_bank_withdraw(self, event: AstrMessageEvent, amount: str = "0"):
+    async def handle_bank_withdraw(self, event: MessageEvent, amount: str = "0"):
         try: amount_int = int(amount)
         except ValueError:
             yield event.plain_result("❌ 请输入正确的数字！")
@@ -1538,12 +1538,12 @@ class XiuXianPlugin(Star):
 
     @filter.command(CMD_BANK_INTEREST, "领取利息")
     @require_whitelist
-    async def handle_bank_interest(self, event: AstrMessageEvent):
+    async def handle_bank_interest(self, event: MessageEvent):
         async for r in self.bank_handlers.handle_claim_interest(event): yield r
 
     @filter.command(CMD_BANK_LOAN, "申请贷款")
     @require_whitelist
-    async def handle_bank_loan(self, event: AstrMessageEvent, amount: str = "0"):
+    async def handle_bank_loan(self, event: MessageEvent, amount: str = "0"):
         try: amount_int = int(amount)
         except ValueError:
             yield event.plain_result("❌ 请输入正确的数字！")
@@ -1552,17 +1552,17 @@ class XiuXianPlugin(Star):
 
     @filter.command(CMD_BANK_REPAY, "偿还贷款")
     @require_whitelist
-    async def handle_bank_repay(self, event: AstrMessageEvent):
+    async def handle_bank_repay(self, event: MessageEvent):
         async for r in self.bank_handlers.handle_repay(event): yield r
 
     @filter.command(CMD_BANK_TRANSACTIONS, "银行流水")
     @require_whitelist
-    async def handle_bank_transactions(self, event: AstrMessageEvent):
+    async def handle_bank_transactions(self, event: MessageEvent):
         async for r in self.bank_handlers.handle_transactions(event): yield r
 
     @filter.command(CMD_BANK_BREAKTHROUGH_LOAN, "申请突破贷款")
     @require_whitelist
-    async def handle_bank_breakthrough_loan(self, event: AstrMessageEvent, amount: str = "0"):
+    async def handle_bank_breakthrough_loan(self, event: MessageEvent, amount: str = "0"):
         try: amount_int = int(amount)
         except ValueError:
             yield event.plain_result("❌ 请输入正确的数字！")
@@ -1572,7 +1572,7 @@ class XiuXianPlugin(Star):
     # ===== 悬赏 =====
     @filter.command(CMD_BOUNTY_LIST, "查看悬赏任务")
     @require_whitelist
-    async def handle_bounty_list(self, event: AstrMessageEvent):
+    async def handle_bounty_list(self, event: MessageEvent):
         buf = []
         async for r in self.bounty_handlers.handle_bounty_list(event): buf.append(self._res_text(r))
         async for r in self.send_text_card(event, "\n".join(buf), "bounty", "📜 悬赏令", "今日悬赏 · 童叟无欺",
@@ -1580,7 +1580,7 @@ class XiuXianPlugin(Star):
 
     @filter.command(CMD_BOUNTY_ACCEPT, "接取悬赏任务")
     @require_whitelist
-    async def handle_bounty_accept(self, event: AstrMessageEvent, bounty_id: str = "0"):
+    async def handle_bounty_accept(self, event: MessageEvent, bounty_id: str = "0"):
         bounty_id_int = self._safe_int(bounty_id, 0, lo=0)
         if bounty_id_int <= 0:
             yield event.plain_result("❌ 请输入正确的悬赏编号！例如：/接取悬赏 1（编号见 /悬赏令）")
@@ -1589,39 +1589,39 @@ class XiuXianPlugin(Star):
 
     @filter.command(CMD_BOUNTY_STATUS, "查看悬赏状态")
     @require_whitelist
-    async def handle_bounty_status(self, event: AstrMessageEvent):
+    async def handle_bounty_status(self, event: MessageEvent):
         async for r in self.bounty_handlers.handle_bounty_status(event): yield r
 
     @filter.command(CMD_BOUNTY_COMPLETE, "完成悬赏任务")
     @require_whitelist
-    async def handle_bounty_complete(self, event: AstrMessageEvent):
+    async def handle_bounty_complete(self, event: MessageEvent):
         async for r in self.bounty_handlers.handle_complete_bounty(event): yield r
 
     @filter.command(CMD_BOUNTY_ABANDON, "放弃悬赏任务")
     @require_whitelist
-    async def handle_bounty_abandon(self, event: AstrMessageEvent):
+    async def handle_bounty_abandon(self, event: MessageEvent):
         async for r in self.bounty_handlers.handle_abandon_bounty(event): yield r
 
     # ===== 传承PK =====
     @filter.command(CMD_IMPART_CHALLENGE, "发起传承挑战")
     @require_whitelist
-    async def handle_impart_challenge(self, event: AstrMessageEvent, target: str = ""):
+    async def handle_impart_challenge(self, event: MessageEvent, target: str = ""):
         async for r in self.impart_pk_handlers.handle_impart_challenge(event, target): yield r
 
     @filter.command(CMD_IMPART_RANKING, "查看传承排行")
     @require_whitelist
-    async def handle_impart_ranking(self, event: AstrMessageEvent):
+    async def handle_impart_ranking(self, event: MessageEvent):
         async for r in self.impart_pk_handlers.handle_impart_ranking(event): yield r
 
     # ===== 洞天福地 =====
     @filter.command(CMD_BLESSED_LAND_INFO, "查看洞天信息")
     @require_whitelist
-    async def handle_blessed_land_info(self, event: AstrMessageEvent):
+    async def handle_blessed_land_info(self, event: MessageEvent):
         async for r in self.blessed_land_handlers.handle_blessed_land_info(event): yield r
 
     @filter.command(CMD_BLESSED_LAND_BUY, "购买洞天")
     @require_whitelist
-    async def handle_blessed_land_buy(self, event: AstrMessageEvent, land_type: str = "0"):
+    async def handle_blessed_land_buy(self, event: MessageEvent, land_type: str = "0"):
         try: land_int = int(land_type)
         except ValueError:
             yield event.plain_result("❌ 请输入正确的数字！")
@@ -1630,7 +1630,7 @@ class XiuXianPlugin(Star):
 
     @filter.command(CMD_BLESSED_LAND_UPGRADE, "升级洞天")
     @require_whitelist
-    async def handle_blessed_land_upgrade(self, event: AstrMessageEvent):
+    async def handle_blessed_land_upgrade(self, event: MessageEvent):
         async for r in self.blessed_land_handlers.handle_upgrade(event): yield r
         # 称号：洞天等级
         try:
@@ -1646,12 +1646,12 @@ class XiuXianPlugin(Star):
 
     @filter.command(CMD_BLESSED_LAND_COLLECT, "收取洞天产出")
     @require_whitelist
-    async def handle_blessed_land_collect(self, event: AstrMessageEvent):
+    async def handle_blessed_land_collect(self, event: MessageEvent):
         async for r in self.blessed_land_handlers.handle_collect(event): yield r
 
     @filter.command(CMD_BLESSED_LAND_ADVANCE, "进阶洞天")
     @require_whitelist
-    async def handle_blessed_land_advance(self, event: AstrMessageEvent, target_type: str = "0"):
+    async def handle_blessed_land_advance(self, event: MessageEvent, target_type: str = "0"):
         try: target_int = int(target_type)
         except ValueError:
             yield event.plain_result("❌ 请输入正确的数字！")
@@ -1661,22 +1661,22 @@ class XiuXianPlugin(Star):
     # ===== 灵田 =====
     @filter.command(CMD_SPIRIT_FARM_INFO, "查看灵田")
     @require_whitelist
-    async def handle_spirit_farm_info(self, event: AstrMessageEvent):
+    async def handle_spirit_farm_info(self, event: MessageEvent):
         async for r in self.spirit_farm_handlers.handle_farm_info(event): yield r
 
     @filter.command(CMD_SPIRIT_FARM_CREATE, "开垦灵田")
     @require_whitelist
-    async def handle_spirit_farm_create(self, event: AstrMessageEvent):
+    async def handle_spirit_farm_create(self, event: MessageEvent):
         async for r in self.spirit_farm_handlers.handle_create_farm(event): yield r
 
     @filter.command(CMD_SPIRIT_FARM_PLANT, "种植灵草")
     @require_whitelist
-    async def handle_spirit_farm_plant(self, event: AstrMessageEvent, herb_name: str = ""):
+    async def handle_spirit_farm_plant(self, event: MessageEvent, herb_name: str = ""):
         async for r in self.spirit_farm_handlers.handle_plant(event, herb_name): yield r
 
     @filter.command(CMD_SPIRIT_FARM_HARVEST, "收获灵草")
     @require_whitelist
-    async def handle_spirit_farm_harvest(self, event: AstrMessageEvent):
+    async def handle_spirit_farm_harvest(self, event: MessageEvent):
         async for r in self.spirit_farm_handlers.handle_harvest(event):
             yield r
         # 真正收获成功（有成熟作物）才计任务进度
@@ -1686,34 +1686,34 @@ class XiuXianPlugin(Star):
 
     @filter.command(CMD_SPIRIT_FARM_UPGRADE, "升级灵田")
     @require_whitelist
-    async def handle_spirit_farm_upgrade(self, event: AstrMessageEvent):
+    async def handle_spirit_farm_upgrade(self, event: MessageEvent):
         async for r in self.spirit_farm_handlers.handle_upgrade_farm(event): yield r
 
     # ===== 双修 =====
     @filter.command(CMD_DUAL_CULT_REQUEST, "发起双修")
     @require_whitelist
-    async def handle_dual_cult_request(self, event: AstrMessageEvent, target: str = ""):
+    async def handle_dual_cult_request(self, event: MessageEvent, target: str = ""):
         async for r in self.dual_cult_handlers.handle_dual_request(event, target): yield r
 
     @filter.command(CMD_DUAL_CULT_ACCEPT, "接受双修")
     @require_whitelist
-    async def handle_dual_cult_accept(self, event: AstrMessageEvent):
+    async def handle_dual_cult_accept(self, event: MessageEvent):
         async for r in self.dual_cult_handlers.handle_accept(event): yield r
 
     @filter.command(CMD_DUAL_CULT_REJECT, "拒绝双修")
     @require_whitelist
-    async def handle_dual_cult_reject(self, event: AstrMessageEvent):
+    async def handle_dual_cult_reject(self, event: MessageEvent):
         async for r in self.dual_cult_handlers.handle_reject(event): yield r
 
     # ===== 灵眼 =====
     @filter.command(CMD_SPIRIT_EYE_INFO, "查看灵眼")
     @require_whitelist
-    async def handle_spirit_eye_info(self, event: AstrMessageEvent):
+    async def handle_spirit_eye_info(self, event: MessageEvent):
         async for r in self.spirit_eye_handlers.handle_spirit_eye_info(event): yield r
 
     @filter.command(CMD_SPIRIT_EYE_CLAIM, "抢占灵眼")
     @require_whitelist
-    async def handle_spirit_eye_claim(self, event: AstrMessageEvent, eye_id: str = "0"):
+    async def handle_spirit_eye_claim(self, event: MessageEvent, eye_id: str = "0"):
         eye_id_int = self._safe_int(eye_id, 0, lo=0)
         if eye_id_int <= 0:
             yield event.plain_result("❌ 请输入正确的灵眼编号！例如：/抢占灵眼 1（编号见 /灵眼信息）")
@@ -1722,18 +1722,18 @@ class XiuXianPlugin(Star):
 
     @filter.command(CMD_SPIRIT_EYE_COLLECT, "收取灵眼产出")
     @require_whitelist
-    async def handle_spirit_eye_collect(self, event: AstrMessageEvent):
+    async def handle_spirit_eye_collect(self, event: MessageEvent):
         async for r in self.spirit_eye_handlers.handle_collect(event): yield r
 
     @filter.command(CMD_SPIRIT_EYE_RELEASE, "释放灵眼")
     @require_whitelist
-    async def handle_spirit_eye_release(self, event: AstrMessageEvent):
+    async def handle_spirit_eye_release(self, event: MessageEvent):
         async for r in self.spirit_eye_handlers.handle_release(event): yield r
 
     # ===== v6.1 日常任务 =====
     @filter.command("任务榜", "查看日常任务")
     @require_whitelist
-    async def handle_task_board(self, event: AstrMessageEvent):
+    async def handle_task_board(self, event: MessageEvent):
         buf = []
         async for r in self.daily_task_handlers.handle_task_board(event): buf.append(self._res_text(r))
         async for r in self.send_text_card(event, "\n".join(buf), "task", "📋 任务榜", "今日随机任务",
@@ -1741,18 +1741,18 @@ class XiuXianPlugin(Star):
 
     @filter.command("接取任务", "接取日常任务")
     @require_whitelist
-    async def handle_accept_task(self, event: AstrMessageEvent, level: str = ""):
+    async def handle_accept_task(self, event: MessageEvent, level: str = ""):
         async for r in self.daily_task_handlers.handle_accept_task(event, level): yield r
 
     @filter.command("领取任务奖励", "领取日常任务奖励")
     @require_whitelist
-    async def handle_claim_reward(self, event: AstrMessageEvent):
+    async def handle_claim_reward(self, event: MessageEvent):
         async for r in self.daily_task_handlers.handle_claim_reward(event): yield r
 
     # ===== v6.1 动态世界Boss =====
     @filter.command("挑战世界Boss", "参与全服世界Boss讨伐")
     @require_whitelist
-    async def handle_challenge_world_boss(self, event: AstrMessageEvent):
+    async def handle_challenge_world_boss(self, event: MessageEvent):
         user_id = event.get_sender_id()
         async for r in self.world_boss_handlers.handle_challenge(event): yield r
         # 挑战成功（真正打出伤害）计入 boss_damage 任务进度（结果按 user_id 隔离）
@@ -1774,24 +1774,24 @@ class XiuXianPlugin(Star):
 
     @filter.command("世界Boss状态", "查看动态世界Boss信息")
     @require_whitelist
-    async def handle_query_world_boss(self, event: AstrMessageEvent):
+    async def handle_query_world_boss(self, event: MessageEvent):
         async for r in self.world_boss_handlers.handle_query(event): yield r
             
     # ===== v6.1 洞府掠夺 =====
     @filter.command("开启护府", "使用护府令保护洞天")
     @require_whitelist
-    async def handle_use_shield(self, event: AstrMessageEvent):
+    async def handle_use_shield(self, event: MessageEvent):
         async for r in self.robbery_handlers.handle_use_shield(event): yield r
 
     @filter.command("潜入洞府", "潜入他人洞府偷窃")
     @require_whitelist
-    async def handle_rob(self, event: AstrMessageEvent, target: str = ""):
+    async def handle_rob(self, event: MessageEvent, target: str = ""):
         async for r in self.robbery_handlers.handle_rob(event, target): yield r
 
     # ===== v6.1 飞升转生 =====
     @filter.command("飞升", "达到最高境界后飞升转生（可附加装备名封印为传家宝）")
     @require_whitelist
-    async def handle_reincarnate(self, event: AstrMessageEvent, heirloom_name: str = ""):
+    async def handle_reincarnate(self, event: MessageEvent, heirloom_name: str = ""):
         before = None
         p0 = await self.db.get_player_by_id(event.get_sender_id())
         if p0: before = p0.reincarnation_count
@@ -1808,26 +1808,26 @@ class XiuXianPlugin(Star):
 
     @filter.command("解封传家宝", "达到筑基期后解封转生前的装备")
     @require_whitelist
-    async def handle_unseal_heirloom(self, event: AstrMessageEvent):
+    async def handle_unseal_heirloom(self, event: MessageEvent):
         async for r in self.reinc_handlers.handle_unseal(event):
             yield r
 
     @filter.command("仙缘商店", "查看转生永久加成")
     @require_whitelist
-    async def handle_fate_shop(self, event: AstrMessageEvent):
+    async def handle_fate_shop(self, event: MessageEvent):
         async for r in self.reinc_handlers.handle_fate_shop(event): yield r
 
     # ===== 新增：仙缘兑换 =====
     @filter.command("仙缘兑换", "购买仙缘商店的永久加成")
     @require_whitelist
-    async def handle_fate_exchange(self, event: AstrMessageEvent, item_id: str = "0"):
+    async def handle_fate_exchange(self, event: MessageEvent, item_id: str = "0"):
         async for r in self.reinc_handlers.handle_fate_exchange(event, item_id):
             yield r
 
     # ===== v6.1 真·一键日常 =====
     @filter.command("一键日常", "自动完成签到/收菜等挂机操作")
     @require_whitelist
-    async def handle_daily_helper(self, event: AstrMessageEvent):
+    async def handle_daily_helper(self, event: MessageEvent):
         user_id = event.get_sender_id()
         player = await self.db.get_player_by_id(user_id)
         if not player:
@@ -1925,40 +1925,40 @@ class XiuXianPlugin(Star):
     # ===== v6.1 解卡 =====
     @filter.command("解卡", "强制重置卡死状态")
     @require_whitelist
-    async def handle_force_unlock(self, event: AstrMessageEvent):
+    async def handle_force_unlock(self, event: MessageEvent):
         async for r in self.misc_handler.handle_force_unlock(event): yield r
 
     # ===== v6.2 赌石与黑市 =====
     @filter.command("切原石", "花费灵石赌石")
     @require_whitelist
-    async def handle_cut_stone(self, event: AstrMessageEvent, count: str = "1"):
+    async def handle_cut_stone(self, event: MessageEvent, count: str = "1"):
         async for r in self.gamble_handlers.handle_cut_stone(event, count): yield r
 
     @filter.command("黑市", "查看今日黑市")
     @require_whitelist
-    async def handle_market(self, event: AstrMessageEvent):
+    async def handle_market(self, event: MessageEvent):
         async for r in self.gamble_handlers.handle_market(event): yield r
 
     @filter.command("黑市购买", "从黑市购买商品")
     @require_whitelist
-    async def handle_buy_market(self, event: AstrMessageEvent, index: str = "0"):
+    async def handle_buy_market(self, event: MessageEvent, index: str = "0"):
         async for r in self.gamble_handlers.handle_buy_market(event, index): yield r
 
     # ===== v6.3 炼器与洗练 =====
     @filter.command("强化", "消耗强化石提升炼器等级")
     @require_whitelist
-    async def handle_enhance(self, event: AstrMessageEvent):
+    async def handle_enhance(self, event: MessageEvent):
         async for r in self.forge_handlers.handle_enhance(event): yield r
 
     @filter.command("洗练", "消耗洗练石重置装备词条")
     @require_whitelist
-    async def handle_wash(self, event: AstrMessageEvent):
+    async def handle_wash(self, event: MessageEvent):
         async for r in self.forge_handlers.handle_wash(event): yield r
 
     # ===== v6.4 天魔入侵 =====
     @filter.command("开启天魔入侵", "管理员开启活动")
     @require_whitelist
-    async def handle_demon_start(self, event: AstrMessageEvent, hours: str = "24"):
+    async def handle_demon_start(self, event: MessageEvent, hours: str = "24"):
         if not self._check_boss_admin(event):
             yield event.plain_result("❌ 你没有权限！")
             return
@@ -1966,7 +1966,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("查验天魔", "查验某人是否为天魔")
     @require_whitelist
-    async def handle_demon_catch(self, event: AstrMessageEvent, target: str = ""):
+    async def handle_demon_catch(self, event: MessageEvent, target: str = ""):
         got_it = False
         async for r in self.demon_handlers.handle_catch(event, target):
             # v3.25.5 修复：yield 出的是 MessageEventResult 而非 str，原 isinstance 判断永假，
@@ -1985,23 +1985,23 @@ class XiuXianPlugin(Star):
 
     @filter.command("天魔状态", "查看当前活动状态")
     @require_whitelist
-    async def handle_demon_status(self, event: AstrMessageEvent):
+    async def handle_demon_status(self, event: MessageEvent):
         async for r in self.demon_handlers.handle_status(event): yield r
 
     # ===== v6.5 灵兽系统 =====
     @filter.command("我的灵兽", "查看当前携带的灵兽")
     @require_whitelist
-    async def handle_my_pet(self, event: AstrMessageEvent):
+    async def handle_my_pet(self, event: MessageEvent):
         async for r in self.pet_handlers.handle_my_pet(event): yield r
 
     @filter.command("孵化灵兽", "契约一只新灵兽")
     @require_whitelist
-    async def handle_adopt_pet(self, event: AstrMessageEvent, pet_name: str = ""):
+    async def handle_adopt_pet(self, event: MessageEvent, pet_name: str = ""):
         async for r in self.pet_handlers.handle_adopt(event, pet_name): yield r
 
     @filter.command("喂养灵兽", "消耗资源提升灵兽等级")
     @require_whitelist
-    async def handle_feed_pet(self, event: AstrMessageEvent):
+    async def handle_feed_pet(self, event: MessageEvent):
         before = None
         p0 = await self.db.get_player_by_id(event.get_sender_id())
         if p0:
@@ -2021,18 +2021,18 @@ class XiuXianPlugin(Star):
     # ===== v6.5.1 新增：放生与吞噬 =====
     @filter.command("放生灵兽", "清空当前灵兽，以便契约新的")
     @require_whitelist
-    async def handle_release_pet(self, event: AstrMessageEvent):
+    async def handle_release_pet(self, event: MessageEvent):
         async for r in self.pet_handlers.handle_release(event): yield r
 
     @filter.command("吞噬灵兽", "吞噬当前灵兽，返还部分资源")
     @require_whitelist
-    async def handle_devour_pet(self, event: AstrMessageEvent):
+    async def handle_devour_pet(self, event: MessageEvent):
         async for r in self.pet_handlers.handle_devour(event): yield r
 
     # ===== v6.6 宗门大比 =====
     @filter.command("开启宗门大比", "管理员开启活动")
     @require_whitelist
-    async def handle_start_sect_battle(self, event: AstrMessageEvent):
+    async def handle_start_sect_battle(self, event: MessageEvent):
         if not self._check_boss_admin(event):
             yield event.plain_result("❌ 你没有权限！")
             return
@@ -2041,7 +2041,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("结束宗门大比", "管理员结束活动")
     @require_whitelist
-    async def handle_end_sect_battle(self, event: AstrMessageEvent):
+    async def handle_end_sect_battle(self, event: MessageEvent):
         if not self._check_boss_admin(event):
             yield event.plain_result("❌ 你没有权限！")
             return
@@ -2050,34 +2050,34 @@ class XiuXianPlugin(Star):
 
     @filter.command("大比切磋", "受天道压制的宗门PVP")
     @require_whitelist
-    async def handle_sect_battle(self, event: AstrMessageEvent, target: str = ""):
+    async def handle_sect_battle(self, event: MessageEvent, target: str = ""):
         async for r in self.sect_handlers.handle_sect_battle(event, target): yield r
 
     # ===== v6.7 交易坊市 =====
     @filter.command("坊市", "查看玩家交易坊市")
     @require_whitelist
-    async def handle_market_list(self, event: AstrMessageEvent):
+    async def handle_market_list(self, event: MessageEvent):
         async for r in self.auction_handlers.handle_list(event): yield r
 
     @filter.command("坊市上架", "上架物品到坊市")
     @require_whitelist
-    async def handle_market_sell(self, event: AstrMessageEvent, args: str = ""):
+    async def handle_market_sell(self, event: MessageEvent, args: str = ""):
         async for r in self.auction_handlers.handle_list_item(event, args): yield r
 
     @filter.command("坊市购买", "购买坊市物品")
     @require_whitelist
-    async def handle_market_buy(self, event: AstrMessageEvent, auction_id: str = "0"):
+    async def handle_market_buy(self, event: MessageEvent, auction_id: str = "0"):
         async for r in self.auction_handlers.handle_buy(event, auction_id): yield r
 
     @filter.command("坊市下架", "下架坊市物品")
     @require_whitelist
-    async def handle_market_cancel(self, event: AstrMessageEvent, auction_id: str = "0"):
+    async def handle_market_cancel(self, event: MessageEvent, auction_id: str = "0"):
         async for r in self.auction_handlers.handle_cancel(event, auction_id): yield r
 
     # ===== v6.8 灵田扩展：施肥与杂交 =====
     @filter.command("施肥", "消耗灵石恢复灵田肥力")
     @require_whitelist
-    async def handle_fertilize(self, event: AstrMessageEvent):
+    async def handle_fertilize(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途，请先发送「我要修仙」。")
@@ -2087,7 +2087,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("杂交", "将两种灵草杂交出新品种")
     @require_whitelist
-    async def handle_hybridize(self, event: AstrMessageEvent, herb_a: str = "", herb_b: str = ""):
+    async def handle_hybridize(self, event: MessageEvent, herb_a: str = "", herb_b: str = ""):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途，请先发送「我要修仙」。")
@@ -2098,7 +2098,7 @@ class XiuXianPlugin(Star):
     # ===== v6.8 储物戒空间附魔 =====
     @filter.command("储物戒附魔", "消耗空间石永久扩充储物戒容量")
     @require_whitelist
-    async def handle_ring_enchant(self, event: AstrMessageEvent, stones: str = "1"):
+    async def handle_ring_enchant(self, event: MessageEvent, stones: str = "1"):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途，请先发送「我要修仙」。")
@@ -2114,7 +2114,7 @@ class XiuXianPlugin(Star):
     # ===== v6.8 押镖与劫道 =====
     @filter.command("押镖", "接一趟灵石镖（期间可被劫镖）")
     @require_whitelist
-    async def handle_start_escort(self, event: AstrMessageEvent):
+    async def handle_start_escort(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途，请先发送「我要修仙」。")
@@ -2135,7 +2135,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("完成押镖", "押镖时间结束后结算镖银")
     @require_whitelist
-    async def handle_finish_escort(self, event: AstrMessageEvent):
+    async def handle_finish_escort(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -2150,7 +2150,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("放弃押镖", "扔下镖车跑路（无收益）")
     @require_whitelist
-    async def handle_quit_escort(self, event: AstrMessageEvent):
+    async def handle_quit_escort(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -2160,7 +2160,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("劫镖", "消耗迷神香截取他人镖银（强制PVP）")
     @require_whitelist
-    async def handle_rob_escort(self, event: AstrMessageEvent, target: str = ""):
+    async def handle_rob_escort(self, event: MessageEvent, target: str = ""):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -2186,7 +2186,7 @@ class XiuXianPlugin(Star):
     # ===== v6.8 奇遇选择 =====
     @filter.command("奇遇选择", "对当前奇遇事件做出抉择")
     @require_whitelist
-    async def handle_encounter_choice(self, event: AstrMessageEvent, choice: str = "0"):
+    async def handle_encounter_choice(self, event: MessageEvent, choice: str = "0"):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -2202,7 +2202,7 @@ class XiuXianPlugin(Star):
     # ===== v6.10 功德因果 =====
     @filter.command("行善", "捐献灵石积累功德（每日一次）")
     @require_whitelist
-    async def handle_do_good(self, event: AstrMessageEvent):
+    async def handle_do_good(self, event: MessageEvent):
         import time as _time
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
@@ -2256,7 +2256,7 @@ class XiuXianPlugin(Star):
     # ===== v6.10 丹炉系统 =====
     @filter.command("升级丹炉", "消耗灵石升级丹炉（每级炼丹成功率+3%）")
     @require_whitelist
-    async def handle_upgrade_furnace(self, event: AstrMessageEvent):
+    async def handle_upgrade_furnace(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -2274,7 +2274,7 @@ class XiuXianPlugin(Star):
     # ===== v6.10 洞天装修 =====
     @filter.command("洞天装修", "购买家具布置洞天")
     @require_whitelist
-    async def handle_buy_furniture(self, event: AstrMessageEvent, name: str = ""):
+    async def handle_buy_furniture(self, event: MessageEvent, name: str = ""):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -2287,13 +2287,13 @@ class XiuXianPlugin(Star):
     # ===== v6.10 宗门建筑 =====
     @filter.command("宗门建筑", "查看宗门建筑")
     @require_whitelist
-    async def handle_sect_buildings(self, event: AstrMessageEvent):
+    async def handle_sect_buildings(self, event: MessageEvent):
         success, msg = await self.sect_mgr.show_buildings(event.get_sender_id())
         yield event.plain_result(msg)
 
     @filter.command("升级建筑", "升级宗门建筑（宗主/长老，消耗宗门资金）")
     @require_whitelist
-    async def handle_upgrade_building(self, event: AstrMessageEvent, name: str = ""):
+    async def handle_upgrade_building(self, event: MessageEvent, name: str = ""):
         if not name.strip():
             # 空参时先展示建筑面板
             success, msg = await self.sect_mgr.show_buildings(event.get_sender_id())
@@ -2308,7 +2308,7 @@ class XiuXianPlugin(Star):
     # ===== v6.10 生活职业 =====
     @filter.command("选择生活职业", "选择专精：炼器师/符箓师/阵法师")
     @require_whitelist
-    async def handle_choose_life_skill(self, event: AstrMessageEvent, skill: str = ""):
+    async def handle_choose_life_skill(self, event: MessageEvent, skill: str = ""):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -2317,7 +2317,7 @@ class XiuXianPlugin(Star):
         yield event.plain_result(msg)
     @filter.command("制符", "符箓师每日免费绘制一张引雷符")
     @require_whitelist
-    async def handle_draw_talisman(self, event: AstrMessageEvent):
+    async def handle_draw_talisman(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -2328,7 +2328,7 @@ class XiuXianPlugin(Star):
     # ===== v6.10 魔潮天灾 =====
     @filter.command("开启魔潮", "管理员开启全服天灾事件")
     @require_whitelist
-    async def handle_start_tide(self, event: AstrMessageEvent, hours: str = "12"):
+    async def handle_start_tide(self, event: MessageEvent, hours: str = "12"):
         if not self._check_boss_admin(event):
             yield event.plain_result("❌ 你没有权限！")
             return
@@ -2343,12 +2343,12 @@ class XiuXianPlugin(Star):
 
     @filter.command("魔潮状态", "查看魔潮抵御进度")
     @require_whitelist
-    async def handle_tide_status(self, event: AstrMessageEvent):
+    async def handle_tide_status(self, event: MessageEvent):
         yield event.plain_result(await self.calamity_mgr.get_status())
 
     @filter.command("抵御魔潮", "捐献灵石抵御魔潮")
     @require_whitelist
-    async def handle_resist_tide(self, event: AstrMessageEvent, amount: str = "0"):
+    async def handle_resist_tide(self, event: MessageEvent, amount: str = "0"):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -2374,7 +2374,7 @@ class XiuXianPlugin(Star):
     # ===== v6.14 季节系统 =====
     @filter.command("季节", "查看当前灵田季节与加成")
     @require_whitelist
-    async def handle_season_info(self, event: AstrMessageEvent):
+    async def handle_season_info(self, event: MessageEvent):
         from .managers.spirit_farm_manager import SEASON_EFFECTS, get_current_season_index
         season = SEASON_EFFECTS[get_current_season_index()]
         idx = get_current_season_index()
@@ -2398,7 +2398,7 @@ class XiuXianPlugin(Star):
     # ===== v6.13 化身托管 =====
     @filter.command("激活化身", "消耗化身傀儡，30天内闭关收益+20%")
     @require_whitelist
-    async def handle_activate_avatar(self, event: AstrMessageEvent):
+    async def handle_activate_avatar(self, event: MessageEvent):
         import json as _json
         import time as _time
         player = await self.db.get_player_by_id(event.get_sender_id())
@@ -2449,7 +2449,7 @@ class XiuXianPlugin(Star):
     # ===== v6.16 炼丹火候 =====
     @filter.command("火候", "炼丹时选择火候（猛火/文火/守中）")
     @require_whitelist
-    async def handle_fire_control(self, event: AstrMessageEvent, choice: str = ""):
+    async def handle_fire_control(self, event: MessageEvent, choice: str = ""):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -2471,13 +2471,13 @@ class XiuXianPlugin(Star):
     # ===== v6.16 仙界日历 =====
     @filter.command("仙界日历", "查看季节与全服事件预告")
     @require_whitelist
-    async def handle_calendar(self, event: AstrMessageEvent):
+    async def handle_calendar(self, event: MessageEvent):
         yield event.plain_result(await self.calamity_mgr.get_calendar())
 
     # ===== v6.16 NPC道侣（仙灵结缘）=====
     @filter.command("仙灵结缘", "查看仙灵名单或与仙灵结为道侣")
     @require_whitelist
-    async def handle_spirit_bond(self, event: AstrMessageEvent, name: str = ""):
+    async def handle_spirit_bond(self, event: MessageEvent, name: str = ""):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -2490,7 +2490,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("仙灵共修", "每日与仙灵道侣共修（修为+情缘）")
     @require_whitelist
-    async def handle_spirit_commune(self, event: AstrMessageEvent):
+    async def handle_spirit_commune(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -2500,7 +2500,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("仙灵解除", "与仙灵解除道侣关系（情缘清零）")
     @require_whitelist
-    async def handle_spirit_break(self, event: AstrMessageEvent):
+    async def handle_spirit_break(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -2510,7 +2510,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("仙灵代收", "仙灵道侣代收洞天闲置产出（消耗1情缘）")
     @require_whitelist
-    async def handle_spirit_collect(self, event: AstrMessageEvent):
+    async def handle_spirit_collect(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -2521,7 +2521,7 @@ class XiuXianPlugin(Star):
     # ===== v6.16 师徒系统 =====
     @filter.command("拜师", "拜高境界道友为师")
     @require_whitelist
-    async def handle_take_master(self, event: AstrMessageEvent, target: str = ""):
+    async def handle_take_master(self, event: MessageEvent, target: str = ""):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -2544,7 +2544,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("出师", "为达到筑基的弟子举办出师礼（师父操作）")
     @require_whitelist
-    async def handle_graduate(self, event: AstrMessageEvent, target: str = ""):
+    async def handle_graduate(self, event: MessageEvent, target: str = ""):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -2558,7 +2558,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("逐出师门", "将弟子逐出师门（师父操作）")
     @require_whitelist
-    async def handle_dismiss(self, event: AstrMessageEvent, target: str = ""):
+    async def handle_dismiss(self, event: MessageEvent, target: str = ""):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -2572,7 +2572,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("师徒", "查看我的师徒关系与师德点")
     @require_whitelist
-    async def handle_master_info(self, event: AstrMessageEvent):
+    async def handle_master_info(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -2581,7 +2581,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("师德兑换", "用师德点兑换奖励")
     @require_whitelist
-    async def handle_virtue_redeem(self, event: AstrMessageEvent, item_id: str = "0"):
+    async def handle_virtue_redeem(self, event: MessageEvent, item_id: str = "0"):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -2617,26 +2617,26 @@ class XiuXianPlugin(Star):
     # ===== v6.16 排行扩展 =====
     @filter.command("功德榜", "查看功德与业力排行")
     @require_whitelist
-    async def handle_karma_rank(self, event: AstrMessageEvent):
+    async def handle_karma_rank(self, event: MessageEvent):
         success, msg = await self.rank_mgr.get_karma_ranking()
         yield event.plain_result(msg)
 
     @filter.command("气运榜", "查看全服气运之子")
     @require_whitelist
-    async def handle_luck_rank(self, event: AstrMessageEvent):
+    async def handle_luck_rank(self, event: MessageEvent):
         success, msg = await self.rank_mgr.get_luck_ranking()
         yield event.plain_result(msg)
 
     @filter.command("师德榜", "查看传道真人排行")
     @require_whitelist
-    async def handle_virtue_rank(self, event: AstrMessageEvent):
+    async def handle_virtue_rank(self, event: MessageEvent):
         success, msg = await self.rank_mgr.get_virtue_ranking()
         yield event.plain_result(msg)
 
         # ===== v6.20 宗门协作 & 悬赏助力 =====
     @filter.command("仙谱", "查看你在全服修士中的位置")
     @require_whitelist
-    async def handle_xianpu(self, event: AstrMessageEvent):
+    async def handle_xianpu(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -2675,7 +2675,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("宗门丹会", "宗主开启丹会，全宗免费领丹（需炼丹房3级，每周一次）")
     @require_whitelist
-    async def handle_sect_pill_party(self, event: AstrMessageEvent):
+    async def handle_sect_pill_party(self, event: MessageEvent):
         import random as _random
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
@@ -2723,7 +2723,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("领丹会丹", "领取本宗丹会丹药（每周一次）")
     @require_whitelist
-    async def handle_claim_pill_party(self, event: AstrMessageEvent):
+    async def handle_claim_pill_party(self, event: MessageEvent):
         import random as _random
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
@@ -2757,7 +2757,7 @@ class XiuXianPlugin(Star):
     # ===== v3.26.0 镇妖塔 =====
     @filter.command("镇妖塔", "挑战镇妖塔下一层妖兽（每日3次，层数越高越强）")
     @require_whitelist
-    async def handle_tower_challenge(self, event: AstrMessageEvent):
+    async def handle_tower_challenge(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -2777,7 +2777,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("镇妖塔扫荡", "扫荡已通关最高层（每日2次，60%收益）")
     @require_whitelist
-    async def handle_tower_sweep(self, event: AstrMessageEvent):
+    async def handle_tower_sweep(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -2787,13 +2787,13 @@ class XiuXianPlugin(Star):
 
     @filter.command("镇妖塔榜", "查看全服登塔排行")
     @require_whitelist
-    async def handle_tower_rank(self, event: AstrMessageEvent):
+    async def handle_tower_rank(self, event: MessageEvent):
         yield event.plain_result(await self.tower_mgr.get_ranking())
 
     # ===== v3.26.0 功德善堂 =====
     @filter.command("功德善堂", "查看功德货架（行善积德的回报）")
     @require_whitelist
-    async def handle_merit_panel(self, event: AstrMessageEvent):
+    async def handle_merit_panel(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -2802,7 +2802,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("功德兑换", "功德善堂兑换 <编号>（消耗功德）")
     @require_whitelist
-    async def handle_merit_redeem(self, event: AstrMessageEvent, item_id: str = "0"):
+    async def handle_merit_redeem(self, event: MessageEvent, item_id: str = "0"):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -2817,7 +2817,7 @@ class XiuXianPlugin(Star):
     # ===== v3.26.0 灵兽探险 =====
     @filter.command("灵兽派遣", "派灵兽外出探险8小时（可选地点）")
     @require_whitelist
-    async def handle_pet_expedition(self, event: AstrMessageEvent, dest: str = ""):
+    async def handle_pet_expedition(self, event: MessageEvent, dest: str = ""):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -2827,7 +2827,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("灵兽归来", "收取灵兽探险成果")
     @require_whitelist
-    async def handle_pet_expedition_collect(self, event: AstrMessageEvent):
+    async def handle_pet_expedition_collect(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -2838,7 +2838,7 @@ class XiuXianPlugin(Star):
     # ===== v3.27.0 除妖 =====
     @filter.command("除妖", "猎杀一只与自身境界相当的野外妖兽（每日5次）")
     @require_whitelist
-    async def handle_hunt(self, event: AstrMessageEvent):
+    async def handle_hunt(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -2856,7 +2856,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("除妖信息", "查看除妖体力与累计战绩")
     @require_whitelist
-    async def handle_hunt_panel(self, event: AstrMessageEvent):
+    async def handle_hunt_panel(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -2866,7 +2866,7 @@ class XiuXianPlugin(Star):
     # ===== v3.43.0 妖兽图鉴 =====
     @filter.command("妖兽图鉴", "查看妖兽收集进度（集齐8种奖励2万灵石）")
     @require_whitelist
-    async def handle_bestiary(self, event: AstrMessageEvent):
+    async def handle_bestiary(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -2898,7 +2898,7 @@ class XiuXianPlugin(Star):
     # ===== v3.28.0 顿悟与道心 =====
     @filter.command("悟道", "查看道心与顿悟状态（出关可触发顿悟）")
     @require_whitelist
-    async def handle_enlighten_panel(self, event: AstrMessageEvent):
+    async def handle_enlighten_panel(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -2908,12 +2908,12 @@ class XiuXianPlugin(Star):
     # ===== v3.29.0 云游商人 =====
     @filter.command("云游商人", "查看限时特惠货品（每2小时刷新）")
     @require_whitelist
-    async def handle_wander_merchant(self, event: AstrMessageEvent):
+    async def handle_wander_merchant(self, event: MessageEvent):
         yield event.plain_result(await self.wmerch_mgr.get_board())
 
     @filter.command("云游购买", "购买云游商人特惠 <编号>（每件限购1份）")
     @require_whitelist
-    async def handle_wander_buy(self, event: AstrMessageEvent, item_id: str = "0"):
+    async def handle_wander_buy(self, event: MessageEvent, item_id: str = "0"):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -2928,7 +2928,7 @@ class XiuXianPlugin(Star):
     # ===== v3.30.0 段位天梯 =====
     @filter.command("天梯", "查看PVP段位天梯（决斗/切磋累积积分）")
     @require_whitelist
-    async def handle_ladder_panel(self, event: AstrMessageEvent):
+    async def handle_ladder_panel(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -2937,7 +2937,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("天梯领取", "领取已达段位的里程碑奖励")
     @require_whitelist
-    async def handle_ladder_claim(self, event: AstrMessageEvent):
+    async def handle_ladder_claim(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -2947,13 +2947,13 @@ class XiuXianPlugin(Star):
 
     @filter.command("天梯榜", "查看全服天梯高手")
     @require_whitelist
-    async def handle_ladder_rank(self, event: AstrMessageEvent):
+    async def handle_ladder_rank(self, event: MessageEvent):
         yield event.plain_result(await self.ladder_mgr.get_ranking())
 
     # ===== v3.31.0 轮回天赋 =====
     @filter.command("轮回天赋", "查看轮回天赋树（需至少转生1次）")
     @require_whitelist
-    async def handle_talent_panel(self, event: AstrMessageEvent):
+    async def handle_talent_panel(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -2962,7 +2962,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("轮回悟道", "参悟轮回天赋 <节点名>（消耗仙缘点）")
     @require_whitelist
-    async def handle_talent_upgrade(self, event: AstrMessageEvent, node: str = ""):
+    async def handle_talent_upgrade(self, event: MessageEvent, node: str = ""):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -2973,13 +2973,13 @@ class XiuXianPlugin(Star):
     # ===== v3.32.0 灵潮事件 =====
     @filter.command("灵潮", "查看全服灵潮状态（灵潮期间修炼收益+30%）")
     @require_whitelist
-    async def handle_spirit_tide(self, event: AstrMessageEvent):
+    async def handle_spirit_tide(self, event: MessageEvent):
         yield event.plain_result(await self.spirit_tide_mgr.get_status())
 
     # ===== v3.33.0 宗门秘境 =====
     @filter.command("宗门秘境", "查看本宗秘境与妖王状态")
     @require_whitelist
-    async def handle_sect_raid_panel(self, event: AstrMessageEvent):
+    async def handle_sect_raid_panel(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -2996,7 +2996,7 @@ class XiuXianPlugin(Star):
     # ===== v3.34.0 仙途回忆录 =====
     @filter.command("回忆录", "查看你的仙途生涯年报（战斗/积累/生活全览）")
     @require_whitelist
-    async def handle_memoir(self, event: AstrMessageEvent):
+    async def handle_memoir(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3014,7 +3014,7 @@ class XiuXianPlugin(Star):
     # ===== v3.35.0 妖兽巢穴入侵 =====
     @filter.command("开启巢穴入侵", "管理员开启全服妖兽巢穴防御战（30分钟）")
     @require_whitelist
-    async def handle_nest_start(self, event: AstrMessageEvent):
+    async def handle_nest_start(self, event: MessageEvent):
         if not self._check_boss_admin(event):
             yield event.plain_result("❌ 你没有权限！")
             return
@@ -3023,7 +3023,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("驰援巢穴", "迎战浪潮妖兽，镇压伤害计入全服目标（每日3次）")
     @require_whitelist
-    async def handle_nest_contribute(self, event: AstrMessageEvent):
+    async def handle_nest_contribute(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3033,13 +3033,13 @@ class XiuXianPlugin(Star):
 
     @filter.command("巢穴状态", "查看妖兽巢穴入侵进度")
     @require_whitelist
-    async def handle_nest_status(self, event: AstrMessageEvent):
+    async def handle_nest_status(self, event: MessageEvent):
         yield event.plain_result(await self.nest_mgr.get_status())
 
     # ===== v3.36.0 天道盘 =====
     @filter.command("天道盘", "查看全服每日赌盘（押注瓜分奖池）")
     @require_whitelist
-    async def handle_dao_board(self, event: AstrMessageEvent):
+    async def handle_dao_board(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3048,7 +3048,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("天道盘押", "天道盘押注 <红|玄> <灵石>（当日24点开奖）")
     @require_whitelist
-    async def handle_dao_bet(self, event: AstrMessageEvent, side: str = "", amount: str = "0"):
+    async def handle_dao_bet(self, event: MessageEvent, side: str = "", amount: str = "0"):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3060,7 +3060,7 @@ class XiuXianPlugin(Star):
     # ===== v3.41.0 心魔试炼（出师考）=====
     @filter.command("出师考", "弟子挑战心魔（每日1次，通过后出师奖励翻倍）")
     @require_whitelist
-    async def handle_graduation_trial(self, event: AstrMessageEvent):
+    async def handle_graduation_trial(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3071,7 +3071,7 @@ class XiuXianPlugin(Star):
     # ===== v3.44.0 师门威望 =====
     @filter.command("师门威望", "查看名师威望与里程碑（弟子出师+10）")
     @require_whitelist
-    async def handle_prestige_panel(self, event: AstrMessageEvent):
+    async def handle_prestige_panel(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3081,7 +3081,7 @@ class XiuXianPlugin(Star):
     # ===== v3.48.0 宗门捐献周榜 =====
     @filter.command("宗门捐献榜", "查看本周宗门捐献排行")
     @require_whitelist
-    async def handle_sect_donate_rank(self, event: AstrMessageEvent):
+    async def handle_sect_donate_rank(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3090,7 +3090,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("师门威望领取", "领取已达威望里程碑奖励")
     @require_whitelist
-    async def handle_prestige_claim(self, event: AstrMessageEvent):
+    async def handle_prestige_claim(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3100,7 +3100,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("传功", "传功 @后辈（境界≥15带≤8，后辈得修为你得功德）")
     @require_whitelist
-    async def handle_mentor_transfer(self, event: AstrMessageEvent, target: str = ""):
+    async def handle_mentor_transfer(self, event: MessageEvent, target: str = ""):
         mentor = await self.db.get_player_by_id(event.get_sender_id())
         if not mentor:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3122,7 +3122,7 @@ class XiuXianPlugin(Star):
     # ===== v3.50.0 天道封号台 + 仙缘突破卷 =====
     @filter.command("封号台", "查看本月可竞拍封号")
     @require_whitelist
-    async def handle_title_auction_board(self, event: AstrMessageEvent):
+    async def handle_title_auction_board(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3131,7 +3131,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("竞拍封号", "竞拍封号 <编号>（灵石扣款即得，每号限1人/月）")
     @require_whitelist
-    async def handle_title_auction_bid(self, event: AstrMessageEvent, idx: str = "0"):
+    async def handle_title_auction_bid(self, event: MessageEvent, idx: str = "0"):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3146,7 +3146,7 @@ class XiuXianPlugin(Star):
     # ===== v3.52.0 灵根品阶 =====
     @filter.command("洗髓灵根", "查看/提升灵根品阶（影响修炼速度倍率）")
     @require_whitelist
-    async def handle_root_grade(self, event: AstrMessageEvent, action: str = ""):
+    async def handle_root_grade(self, event: MessageEvent, action: str = ""):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3159,7 +3159,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("仙缘突破卷", "仙缘点兑突破成功率卷（150点/张,+8%）")
     @require_whitelist
-    async def handle_bt_charge(self, event: AstrMessageEvent):
+    async def handle_bt_charge(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3170,7 +3170,7 @@ class XiuXianPlugin(Star):
     # ===== v3.45.0 秘境藏宝图 =====
     @filter.command("藏宝图", "查看藏宝图碎片与完整图数量")
     @require_whitelist
-    async def handle_tmap_panel(self, event: AstrMessageEvent):
+    async def handle_tmap_panel(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3179,7 +3179,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("合成藏宝图", "5张碎片合成1张完整藏宝图")
     @require_whitelist
-    async def handle_tmap_synth(self, event: AstrMessageEvent):
+    async def handle_tmap_synth(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3189,7 +3189,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("探寻宝藏", "消耗1张藏宝图掘开上古秘藏")
     @require_whitelist
-    async def handle_tmap_explore(self, event: AstrMessageEvent):
+    async def handle_tmap_explore(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3200,7 +3200,7 @@ class XiuXianPlugin(Star):
     # ===== v3.39.0 丹药合成 =====
     @filter.command("丹药合成", "查看丹药合成配方（三丹归一）")
     @require_whitelist
-    async def handle_pill_synth_panel(self, event: AstrMessageEvent):
+    async def handle_pill_synth_panel(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3210,7 +3210,7 @@ class XiuXianPlugin(Star):
     # ===== v3.46.0 仙侣送礼 =====
     @filter.command("仙侣送礼", "仙侣送礼 <物品名> (结契道侣互赠,羁绊+2)")
     @require_whitelist
-    async def handle_marriage_gift(self, event: AstrMessageEvent, item_name: str = ""):
+    async def handle_marriage_gift(self, event: MessageEvent, item_name: str = ""):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3221,7 +3221,7 @@ class XiuXianPlugin(Star):
     # ===== v3.42.0 灵石红包 =====
     @filter.command("发红包", "发拼手气红包 <总额> <份数>（5分钟有效）")
     @require_whitelist
-    async def handle_redpacket_send(self, event: AstrMessageEvent, total: str = "0", count: str = "1"):
+    async def handle_redpacket_send(self, event: MessageEvent, total: str = "0", count: str = "1"):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3231,7 +3231,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("抢红包", "抢红包 <编号>（手气最佳有彩蛋）")
     @require_whitelist
-    async def handle_redpacket_grab(self, event: AstrMessageEvent, packet_id: str = ""):
+    async def handle_redpacket_grab(self, event: MessageEvent, packet_id: str = ""):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3241,12 +3241,12 @@ class XiuXianPlugin(Star):
 
     @filter.command("红包详情", "查看红包领取记录 <编号>")
     @require_whitelist
-    async def handle_redpacket_info(self, event: AstrMessageEvent, packet_id: str = ""):
+    async def handle_redpacket_info(self, event: MessageEvent, packet_id: str = ""):
         yield event.plain_result(await self.redpacket_mgr.get_info(packet_id))
 
     @filter.command("合成丹药", "合成丹药 <产物名>（3颗原料+1000炉费）")
     @require_whitelist
-    async def handle_pill_synth(self, event: AstrMessageEvent, product: str = ""):
+    async def handle_pill_synth(self, event: MessageEvent, product: str = ""):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3256,7 +3256,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("召唤宗门Boss", "宗主/长老消耗2000资材召唤秘境妖王")
     @require_whitelist
-    async def handle_sect_raid_summon(self, event: AstrMessageEvent):
+    async def handle_sect_raid_summon(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3276,7 +3276,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("讨伐宗门Boss", "讨伐本宗秘境妖王（每日2次，斩杀全宗发奖）")
     @require_whitelist
-    async def handle_sect_raid_challenge(self, event: AstrMessageEvent):
+    async def handle_sect_raid_challenge(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3289,7 +3289,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("宗门协作榜", "查看宗门协作周榜与本宗贡献")
     @require_whitelist
-    async def handle_sect_coop_board(self, event: AstrMessageEvent):
+    async def handle_sect_coop_board(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3298,7 +3298,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("悬赏助力", "助力他人悬赏，获得奖励分成")
     @require_whitelist
-    async def handle_bounty_assist(self, event: AstrMessageEvent, target: str = ""):
+    async def handle_bounty_assist(self, event: MessageEvent, target: str = ""):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3319,7 +3319,7 @@ class XiuXianPlugin(Star):
     # ===== v6.21 装备图鉴（套装鉴识）=====
     @filter.command("信箱", "查看离线期间的事件信件")
     @require_whitelist
-    async def handle_mailbox(self, event: AstrMessageEvent):
+    async def handle_mailbox(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3328,7 +3328,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("装备图鉴", "鉴识当前装备的套装效果与全部已知套装")
     @require_whitelist
-    async def handle_equip_set(self, event: AstrMessageEvent):
+    async def handle_equip_set(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3360,7 +3360,7 @@ class XiuXianPlugin(Star):
     # ===== v6.20 新手七日仙途 =====
     @filter.command("新手七日", "查看七日任务进度并一键领取奖励")
     @require_whitelist
-    async def handle_first_week(self, event: AstrMessageEvent):
+    async def handle_first_week(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3381,7 +3381,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("称号图鉴", "查看全部称号与收集进度")
     @require_whitelist
-    async def handle_title_collection(self, event: AstrMessageEvent):
+    async def handle_title_collection(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3431,7 +3431,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("佩戴称号", "更换展示的称号（加成自动按最高品阶生效）")
     @require_whitelist
-    async def handle_title_equip(self, event: AstrMessageEvent, name: str = ""):
+    async def handle_title_equip(self, event: MessageEvent, name: str = ""):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3445,7 +3445,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("我的称号", "查看当前拥有的所有称号")
     @require_whitelist
-    async def handle_my_title(self, event: AstrMessageEvent):
+    async def handle_my_title(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3485,7 +3485,7 @@ class XiuXianPlugin(Star):
             return "\n".join(p for p in parts if p)
         return str(r)
 
-    async def send_text_card(self, event: AstrMessageEvent, text: str, bg: str,
+    async def send_text_card(self, event: MessageEvent, text: str, bg: str,
                              title: str, subtitle: str = "", footer: str = "",
                              card_key: str = None):
         """把多行文本渲染成卡片发送；渲染失败/关闭时回退原文。
@@ -3525,7 +3525,7 @@ class XiuXianPlugin(Star):
                 return
         except Exception as e:
             # v3.25.3：卡片生成失败必须留痕（此前静默回退文本，线上无从排查）
-            from .astrbot.api import logger
+            from .compat.api import logger
             logger.error(f"【修仙插件】卡片生成失败（已回退文本）: {e}")
         yield event.plain_result(text)
 
@@ -3538,31 +3538,31 @@ class XiuXianPlugin(Star):
 
     @filter.command("修仙天气", "查看今日天象与加成")
     @require_whitelist
-    async def handle_weather_cmd(self, event: AstrMessageEvent):
+    async def handle_weather_cmd(self, event: MessageEvent):
         async for r in self.weather_mgr.handle_weather(event):
             yield r
 
     @filter.command("仙界黄历", "查看今日黄历：宜事收益乘1.1忌事打九折，全服同览")
     @require_whitelist
-    async def handle_almanac_cmd(self, event: AstrMessageEvent):
+    async def handle_almanac_cmd(self, event: MessageEvent):
         async for r in self.misc_handler.handle_almanac(event):
             yield r
 
     @filter.command("心魔挑战", "以自身面板生成心魔复制体：每日1次，胜得修为称号，败损修行")
     @require_whitelist
-    async def handle_xinmo_cmd(self, event: AstrMessageEvent):
+    async def handle_xinmo_cmd(self, event: MessageEvent):
         async for r in self.combat_handlers.handle_xinmo(event):
             yield r
 
     @filter.command("心魔榜", "查看全服降魔排行")
     @require_whitelist
-    async def handle_xinmo_board_cmd(self, event: AstrMessageEvent):
+    async def handle_xinmo_board_cmd(self, event: MessageEvent):
         async for r in self.combat_handlers.handle_xinmo_board(event):
             yield r
 
     @filter.command("收集图鉴", "查看称号图鉴收集进度与奖励")
     @require_whitelist
-    async def handle_collection_cmd(self, event: AstrMessageEvent):
+    async def handle_collection_cmd(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3598,7 +3598,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("签到里程碑", "查看本月签到进度与奖励")
     @require_whitelist
-    async def handle_ckms_cmd(self, event: AstrMessageEvent):
+    async def handle_ckms_cmd(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3608,7 +3608,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("天骄榜", "查看天骄榜赛季排行")
     @require_whitelist
-    async def handle_season_board(self, event: AstrMessageEvent):
+    async def handle_season_board(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3623,7 +3623,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("观礼", "查看渡劫观礼奖池")
     @require_whitelist
-    async def handle_trib_pool(self, event: AstrMessageEvent):
+    async def handle_trib_pool(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3633,7 +3633,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("观礼下注", "渡劫观礼下注：/观礼下注 <金额> [败]")
     @require_whitelist
-    async def handle_trib_bet(self, event: AstrMessageEvent, arg: str = ""):
+    async def handle_trib_bet(self, event: MessageEvent, arg: str = ""):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3648,7 +3648,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("轮回宝阁", "周目专属商店（轮回玉兑换）")
     @require_whitelist
-    async def handle_samsara_shop(self, event: AstrMessageEvent):
+    async def handle_samsara_shop(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3658,7 +3658,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("轮回兑换", "轮回宝阁兑换：/轮回兑换 <编号>")
     @require_whitelist
-    async def handle_samsara_buy(self, event: AstrMessageEvent, arg: str = ""):
+    async def handle_samsara_buy(self, event: MessageEvent, arg: str = ""):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3668,7 +3668,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("轮回信息", "查看轮回周目信息")
     @require_whitelist
-    async def handle_samsara_info(self, event: AstrMessageEvent):
+    async def handle_samsara_info(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3678,7 +3678,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("灵植园", "群聊灵植园：/灵植园 或 /灵植园 种下 <作物名>")
     @require_whitelist
-    async def handle_garden_cmd(self, event: AstrMessageEvent, arg: str = ""):
+    async def handle_garden_cmd(self, event: MessageEvent, arg: str = ""):
         group_id = str(event.get_group_id() or "")
         if not group_id:
             yield event.plain_result("❌ 灵植园仅在群聊中开放。")
@@ -3697,7 +3697,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("照料灵园", "照料群聊灵植园（每人每日2次）")
     @require_whitelist
-    async def handle_garden_tend(self, event: AstrMessageEvent):
+    async def handle_garden_tend(self, event: MessageEvent):
         group_id = str(event.get_group_id() or "")
         if not group_id:
             yield event.plain_result("❌ 灵植园仅在群聊中开放。")
@@ -3711,7 +3711,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("收取灵园", "收取成熟的灵植园产出")
     @require_whitelist
-    async def handle_garden_harvest(self, event: AstrMessageEvent):
+    async def handle_garden_harvest(self, event: MessageEvent):
         group_id = str(event.get_group_id() or "")
         if not group_id:
             yield event.plain_result("❌ 灵植园仅在群聊中开放。")
@@ -3725,7 +3725,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("道侣试炼", "与道侣的每周共同任务")
     @require_whitelist
-    async def handle_couple_quest(self, event: AstrMessageEvent):
+    async def handle_couple_quest(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3735,7 +3735,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("灵脉战", "查看仙盟灵脉据点战况")
     @require_whitelist
-    async def handle_stronghold_board(self, event: AstrMessageEvent):
+    async def handle_stronghold_board(self, event: MessageEvent):
         msg = await self.stronghold_mgr.handle_board(event)
         async for r in self._board_card(event, msg, "war", "⚔️ 灵脉据点战", "仙盟争霸 · 本周战况",
                                         footer="进攻灵脉 <编号> <灵石> · 1灵石=1分"):
@@ -3743,7 +3743,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("进攻灵脉", "为宗门进攻灵脉据点：/进攻灵脉 <编号1-5> <灵石>")
     @require_whitelist
-    async def handle_stronghold_attack(self, event: AstrMessageEvent, arg: str = ""):
+    async def handle_stronghold_attack(self, event: MessageEvent, arg: str = ""):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3757,7 +3757,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("扫荡秘境", "战力碾压的秘境可跳过探索直领收益：/扫荡秘境 <编号>")
     @require_whitelist
-    async def handle_rift_sweep(self, event: AstrMessageEvent, arg: str = ""):
+    async def handle_rift_sweep(self, event: MessageEvent, arg: str = ""):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3770,13 +3770,13 @@ class XiuXianPlugin(Star):
 
     @filter.command("秘境词缀", "查看今日全服秘境词缀")
     @require_whitelist
-    async def handle_rift_affix(self, event: AstrMessageEvent):
+    async def handle_rift_affix(self, event: MessageEvent):
         async for r in self.rift_enhance_mgr.handle_affix(event):
             yield r
 
     @filter.command("悬赏行会", "查看玩家悬赏池")
     @require_whitelist
-    async def handle_pblty_board(self, event: AstrMessageEvent):
+    async def handle_pblty_board(self, event: MessageEvent):
         buf = []
         async for r in self.pblty_mgr.handle_board(event):
             buf.append(self._res_text(r))
@@ -3786,7 +3786,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("发布悬赏", "发布玩家悬赏：/发布悬赏 <描述> <赏金>")
     @require_whitelist
-    async def handle_pblty_post(self, event: AstrMessageEvent, arg: str = ""):
+    async def handle_pblty_post(self, event: MessageEvent, arg: str = ""):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3800,7 +3800,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("接玩家悬赏", "接取玩家悬赏：/接玩家悬赏 <编号>")
     @require_whitelist
-    async def handle_pblty_take(self, event: AstrMessageEvent, arg: str = ""):
+    async def handle_pblty_take(self, event: MessageEvent, arg: str = ""):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3813,7 +3813,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("玩家悬赏完成", "提交玩家悬赏领取赏金：/玩家悬赏完成 <编号>")
     @require_whitelist
-    async def handle_pblty_done(self, event: AstrMessageEvent, arg: str = ""):
+    async def handle_pblty_done(self, event: MessageEvent, arg: str = ""):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3826,7 +3826,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("玩家悬赏取消", "取消自己发布的玩家悬赏：/玩家悬赏取消 <编号>")
     @require_whitelist
-    async def handle_pblty_cancel(self, event: AstrMessageEvent, arg: str = ""):
+    async def handle_pblty_cancel(self, event: MessageEvent, arg: str = ""):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3841,7 +3841,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("科举", "修仙科举答题：每日3次，答对得修为")
     @require_whitelist
-    async def handle_quiz(self, event: AstrMessageEvent):
+    async def handle_quiz(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3851,7 +3851,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("答题", "科举作答：/答题 <题号> <A/B/C/D>")
     @require_whitelist
-    async def handle_quiz_answer(self, event: AstrMessageEvent, arg: str = ""):
+    async def handle_quiz_answer(self, event: MessageEvent, arg: str = ""):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3865,7 +3865,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("罗盘", "幸运罗盘：每日免费1抽，/罗盘 抽 <N> 付费连抽")
     @require_whitelist
-    async def handle_wheel(self, event: AstrMessageEvent, arg: str = ""):
+    async def handle_wheel(self, event: MessageEvent, arg: str = ""):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3875,7 +3875,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("结契", "与另一位道友结为道侣：/结契 @道友")
     @require_whitelist
-    async def handle_marriage_propose(self, event: AstrMessageEvent):
+    async def handle_marriage_propose(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3896,7 +3896,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("接受结契", "接受道友的结契提议")
     @require_whitelist
-    async def handle_marriage_accept(self, event: AstrMessageEvent):
+    async def handle_marriage_accept(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3906,7 +3906,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("解除结契", "解除道侣契约（需 1 万灵石分手费）")
     @require_whitelist
-    async def handle_marriage_divorce(self, event: AstrMessageEvent):
+    async def handle_marriage_divorce(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3916,7 +3916,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("结契信息", "查看道侣结契信息与羁绊加成")
     @require_whitelist
-    async def handle_marriage_info(self, event: AstrMessageEvent):
+    async def handle_marriage_info(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3926,7 +3926,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("成就", "查看修仙成就与完成状态")
     @require_whitelist
-    async def handle_achievement(self, event: AstrMessageEvent):
+    async def handle_achievement(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3939,7 +3939,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("成就领取", "领取已达成的成就奖励：/成就领取 <编号>")
     @require_whitelist
-    async def handle_achievement_claim(self, event: AstrMessageEvent, arg: str = ""):
+    async def handle_achievement_claim(self, event: MessageEvent, arg: str = ""):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3952,7 +3952,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("灵兽出战", "让契约灵兽协修（修炼/历练加成）")
     @require_whitelist
-    async def handle_pet_battle(self, event: AstrMessageEvent):
+    async def handle_pet_battle(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3962,7 +3962,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("灵兽休战", "收回出战灵兽")
     @require_whitelist
-    async def handle_pet_unbattle(self, event: AstrMessageEvent):
+    async def handle_pet_unbattle(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3972,7 +3972,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("出战信息", "查看出战灵兽与协修加成")
     @require_whitelist
-    async def handle_pet_battle_info(self, event: AstrMessageEvent):
+    async def handle_pet_battle_info(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3982,7 +3982,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("夺宝", "抢夺现世的天材地宝（先到先得）")
     @require_whitelist
-    async def handle_treasure_grab(self, event: AstrMessageEvent):
+    async def handle_treasure_grab(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -3992,7 +3992,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("天材地宝", "查看天材地宝现世状态")
     @require_whitelist
-    async def handle_treasure_status(self, event: AstrMessageEvent):
+    async def handle_treasure_status(self, event: MessageEvent):
         async for r in self.treasure_mgr.handle_status(event):
             yield r
 
@@ -4000,7 +4000,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("宗门科技", "查看宗门科技等级")
     @require_whitelist
-    async def handle_sect_tech_board(self, event: AstrMessageEvent):
+    async def handle_sect_tech_board(self, event: MessageEvent):
         msg = await self.sect_tech_mgr.handle_board(event)
         async for r in self._board_card(event, msg, "sect", "🏛️ 宗门科技", "全宗被动加成",
                                         footer="宗门研科技 <名称> <灵石>"):
@@ -4008,7 +4008,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("宗门研科技", "宗主/副宗主捐资升级宗门科技：/宗门研科技 <名称> <灵石>")
     @require_whitelist
-    async def handle_sect_tech_research(self, event: AstrMessageEvent, arg: str = ""):
+    async def handle_sect_tech_research(self, event: MessageEvent, arg: str = ""):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -4022,7 +4022,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("斗法台", "斗法台锦标赛：/斗法台 查看，/斗法台 报名")
     @require_whitelist
-    async def handle_tournament(self, event: AstrMessageEvent, arg: str = ""):
+    async def handle_tournament(self, event: MessageEvent, arg: str = ""):
         if (arg or "").strip() == "报名":
             player = await self.db.get_player_by_id(event.get_sender_id())
             if not player:
@@ -4038,7 +4038,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("拍卖行", "查看世界Boss战利品拍卖")
     @require_whitelist
-    async def handle_loot_auction_board(self, event: AstrMessageEvent):
+    async def handle_loot_auction_board(self, event: MessageEvent):
         msg = await self.loot_auction_mgr.handle_board(event)
         async for r in self._board_card(event, msg, "market", "🔨 天机阁拍卖行", "世界Boss战利品竞拍",
                                         footer="竞拍 <金额> · 出价即托管"):
@@ -4046,7 +4046,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("竞拍", "竞拍战利品：/竞拍 <金额>（全额托管，价高者得）")
     @require_whitelist
-    async def handle_loot_auction_bid(self, event: AstrMessageEvent, arg: str = ""):
+    async def handle_loot_auction_bid(self, event: MessageEvent, arg: str = ""):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -4061,7 +4061,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("登仙台", "查看全服世界工程进度")
     @require_whitelist
-    async def handle_ascension_board(self, event: AstrMessageEvent):
+    async def handle_ascension_board(self, event: MessageEvent):
         msg = await self.ascension_mgr.handle_board(event)
         async for r in self._board_card(event, msg, "world", "⛩️ 登仙台", "全服世界工程",
                                         footer="助登仙台 <灵石> · 进阶全服有奖"):
@@ -4069,7 +4069,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("助登仙台", "为登仙台捐献灵石：/助登仙台 <金额>")
     @require_whitelist
-    async def handle_ascension_donate(self, event: AstrMessageEvent, arg: str = ""):
+    async def handle_ascension_donate(self, event: MessageEvent, arg: str = ""):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -4082,14 +4082,14 @@ class XiuXianPlugin(Star):
 
     @filter.command("修仙群史", "查看昨日修仙界大事记")
     @require_whitelist
-    async def handle_chronicle(self, event: AstrMessageEvent):
+    async def handle_chronicle(self, event: MessageEvent):
         msg = await self.chronicle_mgr.handle_history(event)
         async for r in self._board_card(event, msg, "info", "📜 修仙群史", "昨日大事记"):
             yield r
 
     @filter.command("称号熔炼", "3个同品阶称号熔炼高一品阶：/称号熔炼 <名1> <名2> <名3>")
     @require_whitelist
-    async def handle_title_forge(self, event: AstrMessageEvent, arg: str = ""):
+    async def handle_title_forge(self, event: MessageEvent, arg: str = ""):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -4107,7 +4107,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("求签", "每日求签，运势影响当日收益")
     @require_whitelist
-    async def handle_fortune_draw(self, event: AstrMessageEvent):
+    async def handle_fortune_draw(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -4117,7 +4117,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("今日运势", "查看今日所求之签")
     @require_whitelist
-    async def handle_fortune_today(self, event: AstrMessageEvent):
+    async def handle_fortune_today(self, event: MessageEvent):
         player = await self.db.get_player_by_id(event.get_sender_id())
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
@@ -4128,7 +4128,7 @@ class XiuXianPlugin(Star):
 
     @filter.command("仙界管理", "管理员工具：查玩家/发灵石/重置状态/公告")
     @require_whitelist
-    async def handle_admin_tool(self, event: AstrMessageEvent):
+    async def handle_admin_tool(self, event: MessageEvent):
         if not self._check_boss_admin(event):
             yield event.plain_result("❌ 你没有管理员权限！")
             return
@@ -4136,7 +4136,7 @@ class XiuXianPlugin(Star):
         # 1. 尝试获取被 @ 的玩家 ID
         at_id = None
         if hasattr(event, "message_obj") and event.message_obj:
-            from .astrbot.api.all import At
+            from .compat.api.all import At
             for comp in event.message_obj.message:
                 if isinstance(comp, At):
                     at_id = str(comp.qq)
@@ -4625,10 +4625,10 @@ __plugin_meta__ = {
 
 import inspect as _inspect
 
-from .astrbot.api import AstrBotConfig, logger as _logger
-from .astrbot.api.star import Context as _ShimContext
-from .astrbot.api.event import (
-    AstrMessageEvent as _ShimEvent,
+from .compat.api import PluginConfig, logger as _logger
+from .compat.api.star import Context as _ShimContext
+from .compat.api.event import (
+    MessageEvent as _ShimEvent,
     build_command_pattern as _build_pattern,
     get_command_registry as _get_registry,
 )
@@ -4775,7 +4775,7 @@ def _make_command(plugin, cmd, desc, func):
         shim = _ShimEvent(event)
         # 回填当前 AppID，供定时任务/广播定位机器人
         try:
-            from .astrbot.api.star import set_current_appid
+            from .compat.api.star import set_current_appid
             set_current_appid(getattr(event, "appid", None))
         except Exception:
             pass
@@ -4789,7 +4789,7 @@ def _make_command(plugin, cmd, desc, func):
 
 # ---- 单例与生命周期 ----
 
-_plugin = XiuXianPlugin(_ShimContext(), AstrBotConfig(_load_config()))
+_plugin = XiuXianPlugin(_ShimContext(), PluginConfig(_load_config()))
 
 
 @on_load

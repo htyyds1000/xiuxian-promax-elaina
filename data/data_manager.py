@@ -7,7 +7,7 @@ import json
 from dataclasses import fields
 from pathlib import Path
 from typing import Tuple, List, Optional
-from ..astrbot.api import logger
+from ..compat.api import logger
 from ..models import Player
 from .database_extended import DatabaseExtended
 

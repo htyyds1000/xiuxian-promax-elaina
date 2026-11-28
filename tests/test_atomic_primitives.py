@@ -14,29 +14,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT.parent))
 PKG = ROOT.name
 
-# stub astrbot（与 test_core_logic.py 同款约定）
-# v3.40.1 修复：统一 stub 属性集（AstrBotConfig/At/Plain/event/all），
-# 否则 discover 先加载本文件时 setdefault 抢占，导致 test_core_logic 的
-# handlers 导入（需要 AstrBotConfig）报 ImportError。
-import types
-_astrbot = types.ModuleType("astrbot")
-_api = types.ModuleType("astrbot.api")
-_api.logger = types.SimpleNamespace(
-    info=lambda *a: None, warning=lambda *a: None,
-    error=lambda *a: None, exception=lambda *a: None,
-)
-_api.AstrBotConfig = dict
-_event = types.ModuleType("astrbot.api.event")
-_event.AstrMessageEvent = object
-_api.event = _event
-_all = types.ModuleType("astrbot.api.all")
-_all.At = object
-_all.Plain = object
-_api.all = _all
-sys.modules["astrbot"] = _astrbot
-sys.modules["astrbot.api"] = _api
-sys.modules["astrbot.api.event"] = _event
-sys.modules["astrbot.api.all"] = _all
 
 _data_base = __import__(f"{PKG}.data.data_manager", fromlist=["x"])
 DataBase = _data_base.DataBase

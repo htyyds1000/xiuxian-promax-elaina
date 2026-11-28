@@ -1,6 +1,6 @@
 # handlers/breakthrough_handler.py
 
-from ..astrbot.api.event import AstrMessageEvent
+from ..compat.api.event import MessageEvent
 from ..data import DataBase
 from ..core import BreakthroughManager, PillManager
 from ..config_manager import ConfigManager
@@ -24,7 +24,7 @@ class BreakthroughHandler:
         self.pill_manager = PillManager(db, config_manager)
 
     @player_required
-    async def handle_breakthrough_info(self, player: Player, event: AstrMessageEvent):
+    async def handle_breakthrough_info(self, player: Player, event: MessageEvent):
         """查看突破信息"""
         display_name = event.get_sender_name()
 
@@ -199,7 +199,7 @@ class BreakthroughHandler:
                     footer="/突破 [破境丹名称] · 失败损失10%修为且有死亡风险",
                 )
         except Exception as e:
-            from ..astrbot.api import logger
+            from ..compat.api import logger
             logger.warning(f"突破信息卡片生成失败（已降级为文本）: {e}")
             card_path = None
 
@@ -209,7 +209,7 @@ class BreakthroughHandler:
             yield event.plain_result("".join(info_lines))
 
     @player_required
-    async def handle_breakthrough(self, player: Player, event: AstrMessageEvent, pill_name: str = None):
+    async def handle_breakthrough(self, player: Player, event: MessageEvent, pill_name: str = None):
         """执行突破"""
         await self.pill_manager.update_temporary_effects(player)
         modifiers = self.pill_manager.get_breakthrough_modifiers(player)

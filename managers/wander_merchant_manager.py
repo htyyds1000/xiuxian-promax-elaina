@@ -10,7 +10,7 @@ import random
 import time
 from typing import Tuple, List, Dict
 
-from ..astrbot.api import logger
+from ..compat.api import logger
 
 from ..data.data_manager import DataBase
 from ..models import Player

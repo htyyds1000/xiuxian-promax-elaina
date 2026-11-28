@@ -2,7 +2,7 @@
 
 import aiosqlite
 from typing import Dict, Callable, Awaitable
-from ..astrbot.api import logger
+from ..compat.api import logger
 
 # v3.52.7 修复(循环导入)：config_manager → data.default_configs → data/__init__ →
 # migration → config_manager 成环。本模块的 ConfigManager 仅用于类型注解，

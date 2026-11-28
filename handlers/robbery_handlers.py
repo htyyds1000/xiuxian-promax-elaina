@@ -1,6 +1,6 @@
 # handlers/robbery_handlers.py
-from ..astrbot.api.event import AstrMessageEvent
-from ..astrbot.api.all import At
+from ..compat.api.event import MessageEvent
+from ..compat.api.all import At
 from ..data import DataBase
 from ..managers.robbery_manager import RobberyManager
 from ..models import Player
@@ -12,12 +12,12 @@ class RobberyHandlers:
         self.robbery_mgr = robbery_mgr
 
     @player_required
-    async def handle_use_shield(self, player: Player, event: AstrMessageEvent):
+    async def handle_use_shield(self, player: Player, event: MessageEvent):
         success, msg = await self.robbery_mgr.use_shield(player)
         yield event.plain_result(msg)
 
     @player_required
-    async def handle_rob(self, player: Player, event: AstrMessageEvent, target: str = ""):
+    async def handle_rob(self, player: Player, event: MessageEvent, target: str = ""):
         # 解析目标（从 At 中提取）
         target_id = None
         if hasattr(event, 'message_obj') and event.message_obj:

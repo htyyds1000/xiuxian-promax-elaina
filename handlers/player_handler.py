@@ -2,8 +2,8 @@
 import time
 import random
 from datetime import datetime
-from ..astrbot.api.event import AstrMessageEvent
-from ..astrbot.api import AstrBotConfig
+from ..compat.api.event import MessageEvent
+from ..compat.api import PluginConfig
 from ..data import DataBase
 from ..core import CultivationManager, PillManager, StorageRingManager
 from ..models import Player
@@ -36,7 +36,7 @@ __all__ = ["PlayerHandler"]
 class PlayerHandler:
     """玩家基础信息处理器 - 支持七大职业（灵/体/魔/剑/鬼/佛/御兽，含单字别名）"""
 
-    def __init__(self, db: DataBase, config: AstrBotConfig, config_manager: ConfigManager, social_mgr=None):
+    def __init__(self, db: DataBase, config: PluginConfig, config_manager: ConfigManager, social_mgr=None):
         self.db = db
         self.config = config
         self.config_manager = config_manager
@@ -118,7 +118,7 @@ class PlayerHandler:
         today_md = datetime.now().strftime("%m-%d")
         return self.FESTIVALS.get(today_md)
 
-    async def handle_start_xiuxian(self, event: AstrMessageEvent, cultivation_type: str = ""):
+    async def handle_start_xiuxian(self, event: MessageEvent, cultivation_type: str = ""):
         """处理创建角色"""
         user_id = event.get_sender_id()
 
@@ -188,7 +188,7 @@ class PlayerHandler:
         yield event.plain_result(reply_msg)
 
     @player_required
-    async def handle_player_info(self, player: Player, event: AstrMessageEvent):
+    async def handle_player_info(self, player: Player, event: MessageEvent):
         """处理查看玩家信息"""
         display_name = event.get_sender_name()
         required_exp = player.get_required_exp(self.config_manager)
@@ -345,12 +345,12 @@ class PlayerHandler:
             else:
                 yield event.plain_result(reply_msg)
         except Exception as e:
-            from ..astrbot.api import logger
+            from ..compat.api import logger
             logger.warning(f"我的信息卡片生成失败（已降级为文本）: {e}")
             yield event.plain_result(reply_msg)
 
     @player_required
-    async def handle_start_cultivation(self, player: Player, event: AstrMessageEvent):
+    async def handle_start_cultivation(self, player: Player, event: MessageEvent):
         """处理闭关指令"""
         if player.state == "修炼中":
             yield event.plain_result("道友已在闭关中，请勿重复进入。")
@@ -370,7 +370,7 @@ class PlayerHandler:
         yield event.plain_result(f"🧘 道友已进入闭关状态\n💡 发送「{CMD_END_CULTIVATION}」结束闭关")
 
     @player_required
-    async def handle_end_cultivation(self, player: Player, event: AstrMessageEvent):
+    async def handle_end_cultivation(self, player: Player, event: MessageEvent):
         """处理出关指令"""
         if player.state != "修炼中":
             yield event.plain_result("道友当前并未闭关，无需出关。")
@@ -686,7 +686,7 @@ class PlayerHandler:
         yield event.plain_result(reply_msg)
 
     @player_required
-    async def handle_check_in(self, player: Player, event: AstrMessageEvent):
+    async def handle_check_in(self, player: Player, event: MessageEvent):
         """处理签到指令（包含修仙界节日特殊福利）"""
         today = datetime.now().strftime("%Y-%m-%d")
         if player.last_check_in_date == today:
@@ -762,7 +762,7 @@ class PlayerHandler:
             if getattr(self, "couple_quest_ref", None):
                 await self.couple_quest_ref.record_action(player, "checkin")
         except Exception as e:
-            from ..astrbot.api import logger
+            from ..compat.api import logger
             logger.warning(f"签到新玩法钩子异常: {e}")
 
         reply_msg = (
@@ -812,7 +812,7 @@ class PlayerHandler:
             pass
 
     @player_required
-    async def handle_rebirth(self, player: Player, event: AstrMessageEvent, confirm_text: str = ""):
+    async def handle_rebirth(self, player: Player, event: MessageEvent, confirm_text: str = ""):
         """弃道重修（7天冷却）"""
         user_cd = await self.db.ext.get_user_cd(player.user_id)
         if user_cd and user_cd.type != UserStatus.IDLE:

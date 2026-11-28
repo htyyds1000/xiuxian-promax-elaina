@@ -1,5 +1,5 @@
 # handlers/reincarnation_handlers.py
-from ..astrbot.api.event import AstrMessageEvent
+from ..compat.api.event import MessageEvent
 from ..data import DataBase
 from ..managers.reincarnation_manager import ReincarnationManager
 from ..models import Player
@@ -13,19 +13,19 @@ class ReincarnationHandlers:
         self.reinc_mgr = reinc_mgr
 
     @player_required
-    async def handle_reincarnate(self, player: Player, event: AstrMessageEvent, heirloom_name: str = ""):
+    async def handle_reincarnate(self, player: Player, event: MessageEvent, heirloom_name: str = ""):
         """处理飞升指令（支持指定传家宝）"""
         success, msg = await self.reinc_mgr.try_reincarnate(player, heirloom_name)
         yield event.plain_result(msg)
 
     @player_required
-    async def handle_unseal(self, player: Player, event: AstrMessageEvent):
+    async def handle_unseal(self, player: Player, event: MessageEvent):
         """处理解封传家宝指令"""
         success, msg = await self.reinc_mgr.unseal_heirloom(player)
         yield event.plain_result(msg)
 
     @player_required
-    async def handle_fate_shop(self, player: Player, event: AstrMessageEvent):
+    async def handle_fate_shop(self, player: Player, event: MessageEvent):
         """查看仙缘商店"""
         msg = (
             f"🌟 仙缘商店（当前仙缘点：{player.fate_points}）\n"
@@ -39,7 +39,7 @@ class ReincarnationHandlers:
         yield event.plain_result(msg)
 
     @player_required
-    async def handle_fate_exchange(self, player: Player, event: AstrMessageEvent, item_id: str = "0"):
+    async def handle_fate_exchange(self, player: Player, event: MessageEvent, item_id: str = "0"):
         """处理仙缘商店购买指令"""
         try:
             idx = int(item_id)

@@ -4,7 +4,7 @@ import asyncio
 import json
 import time
 from typing import Optional, Tuple
-from ..astrbot.api import logger
+from ..compat.api import logger
 
 from ..models import Player
 from ..data import DataBase

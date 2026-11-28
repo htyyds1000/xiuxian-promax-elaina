@@ -1,6 +1,6 @@
 # handlers/world_boss_handlers.py
 import time
-from ..astrbot.api.event import AstrMessageEvent
+from ..compat.api.event import MessageEvent
 from ..data import DataBase
 from ..managers.world_boss_manager import WorldBossManager
 from ..models import Player
@@ -12,12 +12,12 @@ class WorldBossHandlers:
         self.wb_mgr = wb_mgr
 
     @player_required
-    async def handle_challenge(self, player: Player, event: AstrMessageEvent):
+    async def handle_challenge(self, player: Player, event: MessageEvent):
         """挑战世界Boss"""
         success, msg = await self.wb_mgr.challenge_boss(player)
         yield event.plain_result(msg)
 
-    async def handle_query(self, event: AstrMessageEvent):
+    async def handle_query(self, event: MessageEvent):
         """查询世界Boss信息"""
         async with self.db.conn.execute("SELECT * FROM world_boss WHERE status = 1") as cursor:
             row = await cursor.fetchone()

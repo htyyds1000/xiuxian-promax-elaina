@@ -3,7 +3,7 @@ import random
 import json
 from typing import Dict, Optional
 
-from ..astrbot.api import AstrBotConfig, logger
+from ..compat.api import PluginConfig, logger
 from ..config_manager import ConfigManager
 from ..models import Player
 
@@ -12,7 +12,7 @@ __all__ = ["CultivationManager"]
 class CultivationManager:
     """修炼管理器，包含角色生成和闭关修炼功能"""
 
-    def __init__(self, config: AstrBotConfig, config_manager: ConfigManager):
+    def __init__(self, config: PluginConfig, config_manager: ConfigManager):
         self.config = config
         self.config_manager = config_manager
 

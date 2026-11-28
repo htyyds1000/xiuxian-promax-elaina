@@ -1,8 +1,8 @@
 # handlers/combat_handlers.py
 import re
 import time
-from ..astrbot.api.event import AstrMessageEvent
-from ..astrbot.api.all import At  # v3.52.7：星号导入改为显式导入（仅用到 At）
+from ..compat.api.event import MessageEvent
+from ..compat.api.all import At  # v3.52.7：星号导入改为显式导入（仅用到 At）
 from ..managers.combat_manager import CombatManager, CombatStats
 from ..data.data_manager import DataBase
 from ..core import EquipmentManager, PillManager
@@ -42,7 +42,7 @@ class CombatHandlers:
                 if row: return {"last_duel_time": row[0], "last_spar_time": row[1]}
         except Exception as e:
             # 冷却读取失败若静默按"无冷却"处理，防刷机制即失效；必须留痕
-            from ..astrbot.api import logger
+            from ..compat.api import logger
             logger.error(f"读取战斗冷却失败（按无冷却降级）: {e}")
         return {"last_duel_time": 0, "last_spar_time": 0}
 
@@ -55,10 +55,10 @@ class CombatHandlers:
                 await self.db.conn.execute("INSERT INTO combat_cooldowns (user_id, last_duel_time, last_spar_time) VALUES (?, 0, ?) ON CONFLICT(user_id) DO UPDATE SET last_spar_time = ?", (user_id, now, now))
             await self.db.conn.commit()
         except Exception as e:
-            from ..astrbot.api import logger
+            from ..compat.api import logger
             logger.error(f"写入战斗冷却失败: {e}")
 
-    async def _get_target_id(self, event: AstrMessageEvent, arg: str) -> str:
+    async def _get_target_id(self, event: MessageEvent, arg: str) -> str:
         """解析目标ID（终极修复）"""
         sender_id = str(event.get_sender_id())
         self_id = ""
@@ -183,7 +183,7 @@ class CombatHandlers:
             if explicit: return explicit
         return self.combat_mgr.get_element_from_name(item_name)
 
-    async def handle_duel(self, event: AstrMessageEvent, target: str):
+    async def handle_duel(self, event: MessageEvent, target: str):
         user_id = event.get_sender_id()
         target_id = await self._get_target_id(event, target)
         if not target_id:
@@ -258,7 +258,7 @@ class CombatHandlers:
 
         yield event.plain_result(final_log)
 
-    async def handle_spar(self, event: AstrMessageEvent, target: str):
+    async def handle_spar(self, event: MessageEvent, target: str):
         user_id = event.get_sender_id()
         target_id = await self._get_target_id(event, target)
         if not target_id:
@@ -319,7 +319,7 @@ class CombatHandlers:
         yield event.plain_result(final_log)
     # ===== v3.55.0 心魔挑战 =====
 
-    async def handle_xinmo(self, event: AstrMessageEvent):
+    async def handle_xinmo(self, event: MessageEvent):
         """/心魔挑战：以自身面板生成心魔复制体，每日 1 次，胜得修为败损修行"""
         user_id = event.get_sender_id()
         xinmo_mgr = getattr(self, "xinmo_mgr", None)
@@ -340,7 +340,7 @@ class CombatHandlers:
         ok, msg = await xinmo_mgr.challenge(player, stats)
         yield event.plain_result(msg)
 
-    async def handle_xinmo_board(self, event: AstrMessageEvent):
+    async def handle_xinmo_board(self, event: MessageEvent):
         """/心魔榜：全服降魔排行"""
         xinmo_mgr = getattr(self, "xinmo_mgr", None)
         if xinmo_mgr is None:

@@ -1,7 +1,7 @@
 # handlers/sect_handlers.py
 import time
-from ..astrbot.api.event import AstrMessageEvent
-from ..astrbot.api.all import At
+from ..compat.api.event import MessageEvent
+from ..compat.api.all import At
 from ..managers.sect_manager import SectManager
 from ..data.data_manager import DataBase
 from ..models_extended import UserStatus
@@ -14,7 +14,7 @@ class SectHandlers:
         # 传入后会因缺少 techniques_data 等属性导致装备玩家大比切磋必崩）
         self.config_manager = config_manager
 
-    async def handle_create_sect(self, event: AstrMessageEvent, name: str):
+    async def handle_create_sect(self, event: MessageEvent, name: str):
         """创建宗门"""
         user_id = event.get_sender_id()
         user_cd = await self.db.ext.get_user_cd(user_id)
@@ -25,7 +25,7 @@ class SectHandlers:
         success, msg = await self.sect_mgr.create_sect(user_id, name)
         yield event.plain_result(msg)
 
-    async def handle_join_sect(self, event: AstrMessageEvent, name: str):
+    async def handle_join_sect(self, event: MessageEvent, name: str):
         """加入宗门"""
         user_id = event.get_sender_id()
         user_cd = await self.db.ext.get_user_cd(user_id)
@@ -36,7 +36,7 @@ class SectHandlers:
         success, msg = await self.sect_mgr.join_sect(user_id, name)
         yield event.plain_result(msg)
     
-    async def handle_leave_sect(self, event: AstrMessageEvent):
+    async def handle_leave_sect(self, event: MessageEvent):
         """退出宗门"""
         user_id = event.get_sender_id()
         user_cd = await self.db.ext.get_user_cd(user_id)
@@ -47,7 +47,7 @@ class SectHandlers:
         success, msg = await self.sect_mgr.leave_sect(user_id)
         yield event.plain_result(msg)
 
-    async def handle_my_sect(self, event: AstrMessageEvent):
+    async def handle_my_sect(self, event: MessageEvent):
         """我的宗门"""
         user_id = event.get_sender_id()
         success, msg, info = await self.sect_mgr.get_sect_info(user_id)
@@ -85,7 +85,7 @@ class SectHandlers:
                         footer="模拟修仙 · /宗门捐献 提升建设度",
                     )
             except Exception as e:
-                from ..astrbot.api import logger
+                from ..compat.api import logger
                 logger.warning(f"我的宗门卡片生成失败（已降级为文本）: {e}")
                 card_path = None
 
@@ -94,12 +94,12 @@ class SectHandlers:
         else:
             yield event.plain_result(msg)
     
-    async def handle_sect_list(self, event: AstrMessageEvent):
+    async def handle_sect_list(self, event: MessageEvent):
         """宗门列表"""
         success, msg = await self.sect_mgr.list_all_sects()
         yield event.plain_result(msg)
     
-    async def handle_donate(self, event: AstrMessageEvent, amount: int):
+    async def handle_donate(self, event: MessageEvent, amount: int):
         """宗门捐献"""
         user_id = event.get_sender_id()
         user_cd = await self.db.ext.get_user_cd(user_id)
@@ -110,7 +110,7 @@ class SectHandlers:
         success, msg = await self.sect_mgr.donate_to_sect(user_id, amount)
         yield event.plain_result(msg)
         
-    async def handle_kick_member(self, event: AstrMessageEvent, target: str):
+    async def handle_kick_member(self, event: MessageEvent, target: str):
         """踢出宗门成员"""
         user_id = event.get_sender_id()
         target_id = None
@@ -129,7 +129,7 @@ class SectHandlers:
         success, msg = await self.sect_mgr.kick_member(user_id, target_id)
         yield event.plain_result(msg)
 
-    async def handle_transfer(self, event: AstrMessageEvent, target: str):
+    async def handle_transfer(self, event: MessageEvent, target: str):
         """宗主传位"""
         user_id = event.get_sender_id()
         target_id = None
@@ -148,7 +148,7 @@ class SectHandlers:
         success, msg = await self.sect_mgr.transfer_ownership(user_id, target_id)
         yield event.plain_result(msg)
 
-    async def handle_position_change(self, event: AstrMessageEvent, target: str, position: int):
+    async def handle_position_change(self, event: MessageEvent, target: str, position: int):
         """职位变更"""
         user_id = event.get_sender_id()
         target_id = None
@@ -172,19 +172,19 @@ class SectHandlers:
         success, msg = await self.sect_mgr.change_position(user_id, target_id, position)
         yield event.plain_result(msg)
 
-    async def handle_sect_task(self, event: AstrMessageEvent):
+    async def handle_sect_task(self, event: MessageEvent):
         """执行宗门任务"""
         user_id = event.get_sender_id()
         success, msg = await self.sect_mgr.perform_sect_task(user_id)
         yield event.plain_result(msg)
 
-    async def handle_finish_sect_task(self, event: AstrMessageEvent):
+    async def handle_finish_sect_task(self, event: MessageEvent):
         """完成宗门任务（解决卡住的情况）"""
         user_id = event.get_sender_id()
         success, msg = await self.sect_mgr.finish_sect_task(user_id)
         yield event.plain_result(msg)
 
-    async def handle_sect_battle(self, event: AstrMessageEvent, target: str = ""):
+    async def handle_sect_battle(self, event: MessageEvent, target: str = ""):
         """宗门大比切磋（受天道压制 + 限制次数与冷却）"""
         user_id = event.get_sender_id()
         is_active = await self.db.ext.get_system_config("sect_battle_active")

@@ -1,6 +1,6 @@
 # handlers/spirit_eye_handlers.py
 """天地灵眼处理器"""
-from ..astrbot.api.event import AstrMessageEvent
+from ..compat.api.event import MessageEvent
 from ..data import DataBase
 from ..managers.spirit_eye_manager import SpiritEyeManager
 from ..models import Player
@@ -17,13 +17,13 @@ class SpiritEyeHandlers:
         self.mgr = eye_mgr
     
     @player_required
-    async def handle_spirit_eye_info(self, player: Player, event: AstrMessageEvent):
+    async def handle_spirit_eye_info(self, player: Player, event: MessageEvent):
         """查看灵眼信息"""
         info = await self.mgr.get_spirit_eye_info(player.user_id)
         yield event.plain_result(info)
     
     @player_required
-    async def handle_claim(self, player: Player, event: AstrMessageEvent, eye_id: int = 0):
+    async def handle_claim(self, player: Player, event: MessageEvent, eye_id: int = 0):
         """抢占灵眼"""
         if eye_id <= 0:
             yield event.plain_result("❌ 请指定灵眼ID，例如：/抢占灵眼 1")
@@ -33,13 +33,13 @@ class SpiritEyeHandlers:
         yield event.plain_result(msg)
     
     @player_required
-    async def handle_collect(self, player: Player, event: AstrMessageEvent):
+    async def handle_collect(self, player: Player, event: MessageEvent):
         """收取灵眼收益"""
         success, msg = await self.mgr.collect_spirit_eye(player)
         yield event.plain_result(msg)
     
     @player_required
-    async def handle_release(self, player: Player, event: AstrMessageEvent):
+    async def handle_release(self, player: Player, event: MessageEvent):
         """释放灵眼"""
         success, msg = await self.mgr.release_spirit_eye(player.user_id)
         yield event.plain_result(msg)

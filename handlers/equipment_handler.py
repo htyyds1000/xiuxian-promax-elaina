@@ -1,6 +1,6 @@
 # handlers/equipment_handler.py
 
-from ..astrbot.api.event import AstrMessageEvent
+from ..compat.api.event import MessageEvent
 from ..data import DataBase
 from ..core import EquipmentManager, PillManager, StorageRingManager
 from ..config_manager import ConfigManager
@@ -24,7 +24,7 @@ class EquipmentHandler:
         self.pill_manager = PillManager(db, config_manager)
 
     @player_required
-    async def handle_show_equipment(self, player: Player, event: AstrMessageEvent):
+    async def handle_show_equipment(self, player: Player, event: MessageEvent):
         """显示玩家当前装备"""
         display_name = event.get_sender_name()
 
@@ -137,7 +137,7 @@ class EquipmentHandler:
             pass
 
     @player_required
-    async def handle_equip_item(self, player: Player, event: AstrMessageEvent, item_name: str):
+    async def handle_equip_item(self, player: Player, event: MessageEvent, item_name: str):
         """装备物品"""
         if not item_name or item_name.strip() == "":
             yield event.plain_result(f"请指定要装备的物品名称\n用法：{CMD_EQUIP_ITEM} 物品名称")
@@ -223,7 +223,7 @@ class EquipmentHandler:
             yield event.plain_result(f"❌ {message}")
 
     @player_required
-    async def handle_unequip_item(self, player: Player, event: AstrMessageEvent, slot_or_name: str):
+    async def handle_unequip_item(self, player: Player, event: MessageEvent, slot_or_name: str):
         """卸下装备"""
         if not slot_or_name or slot_or_name.strip() == "":
             yield event.plain_result(

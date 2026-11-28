@@ -1,7 +1,7 @@
 # handlers/impart_pk_handlers.py
 """传承PK处理器"""
 import re
-from ..astrbot.api.event import AstrMessageEvent
+from ..compat.api.event import MessageEvent
 from ..data import DataBase
 from ..managers.impart_pk_manager import ImpartPkManager
 from ..models import Player
@@ -18,7 +18,7 @@ class ImpartPkHandlers:
         self.impart_pk_mgr = impart_pk_mgr
     
     @player_required
-    async def handle_impart_challenge(self, player: Player, event: AstrMessageEvent, target_info: str = ""):
+    async def handle_impart_challenge(self, player: Player, event: MessageEvent, target_info: str = ""):
         """发起传承挑战"""
         # 解析目标（v3.25.5 修复：优先解析 @ 消息组件，原实现只匹配文本 CQ 码，
         # 而 AstrBot 下 @ 是独立消息段，导致 /传承挑战 @某人 永远解析失败）
@@ -77,7 +77,7 @@ class ImpartPkHandlers:
         yield event.plain_result(result_msg)
     
     @player_required
-    async def handle_impart_ranking(self, player: Player, event: AstrMessageEvent):
+    async def handle_impart_ranking(self, player: Player, event: MessageEvent):
         """传承排行榜"""
         rankings = await self.impart_pk_mgr.get_impart_ranking(10)
         

@@ -1,7 +1,7 @@
 # handlers/nickname_handler.py
 """道号系统处理器"""
 import re
-from ..astrbot.api.event import AstrMessageEvent
+from ..compat.api.event import MessageEvent
 from ..data import DataBase
 from ..models import Player
 from .utils import player_required
@@ -15,7 +15,7 @@ class NicknameHandler:
         self.db = db
     
     @player_required
-    async def handle_change_nickname(self, player: Player, event: AstrMessageEvent, new_name: str = ""):
+    async def handle_change_nickname(self, player: Player, event: MessageEvent, new_name: str = ""):
         """处理改道号指令"""
         if not new_name or new_name.strip() == "":
             yield event.plain_result(

@@ -1,4 +1,4 @@
-# astrbot.api.all 兼容层：消息组件 Plain / At
+# compat.api.all 兼容层：消息组件 Plain / At
 
 
 class Plain:

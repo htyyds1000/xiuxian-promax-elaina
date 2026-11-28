@@ -1,4 +1,4 @@
-# astrbot.api 兼容层：logger + AstrBotConfig
+# compat.api 兼容层：logger + PluginConfig
 
 import logging
 
@@ -6,8 +6,8 @@ import logging
 logger = logging.getLogger("elainabot.xiuxian")
 
 
-class AstrBotConfig:
-    """AstrBot 配置对象的兼容实现（dict 语义）。"""
+class PluginConfig:
+    """ 配置对象的兼容实现（dict 语义）。"""
 
     def __init__(self, data=None):
         self._data = data or {}

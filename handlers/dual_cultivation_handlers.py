@@ -1,8 +1,8 @@
 # handlers/dual_cultivation_handlers.py
 """双修处理器"""
 import re
-from ..astrbot.api.event import AstrMessageEvent
-from ..astrbot.api.all import At
+from ..compat.api.event import MessageEvent
+from ..compat.api.all import At
 from ..data import DataBase
 from ..managers.dual_cultivation_manager import DualCultivationManager
 from ..models import Player
@@ -19,7 +19,7 @@ class DualCultivationHandlers:
         self.mgr = dual_mgr
     
     @player_required
-    async def handle_dual_request(self, player: Player, event: AstrMessageEvent, target: str = ""):
+    async def handle_dual_request(self, player: Player, event: MessageEvent, target: str = ""):
         """发起双修"""
         # 尝试从 message chain 中获取 at
         target_id = None
@@ -47,13 +47,13 @@ class DualCultivationHandlers:
         yield event.plain_result(msg)
     
     @player_required
-    async def handle_accept(self, player: Player, event: AstrMessageEvent):
+    async def handle_accept(self, player: Player, event: MessageEvent):
         """接受双修"""
         success, msg = await self.mgr.accept_request(player)
         yield event.plain_result(msg)
     
     @player_required
-    async def handle_reject(self, player: Player, event: AstrMessageEvent):
+    async def handle_reject(self, player: Player, event: MessageEvent):
         """拒绝双修"""
         success, msg = await self.mgr.reject_request(player.user_id)
         yield event.plain_result(msg)

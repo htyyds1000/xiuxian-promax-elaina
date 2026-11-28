@@ -10,7 +10,7 @@
 import random
 from typing import Tuple
 
-from ..astrbot.api import logger
+from ..compat.api import logger
 
 from ..data.data_manager import DataBase
 from ..models import Player

@@ -1,6 +1,6 @@
 # handlers/bounty_handlers.py
 """悬赏令处理器"""
-from ..astrbot.api.event import AstrMessageEvent
+from ..compat.api.event import MessageEvent
 from ..data import DataBase
 from ..managers.bounty_manager import BountyManager
 from ..models import Player
@@ -16,7 +16,7 @@ class BountyHandlers:
         self.bounty_mgr = bounty_mgr
     
     @player_required
-    async def handle_bounty_list(self, player: Player, event: AstrMessageEvent):
+    async def handle_bounty_list(self, player: Player, event: MessageEvent):
         """显示悬赏列表"""
         bounties = await self.bounty_mgr.get_bounty_list(player)
         
@@ -35,7 +35,7 @@ class BountyHandlers:
         yield event.plain_result("\n".join(lines))
     
     @player_required
-    async def handle_accept_bounty(self, player: Player, event: AstrMessageEvent, bounty_id: int = 0):
+    async def handle_accept_bounty(self, player: Player, event: MessageEvent, bounty_id: int = 0):
         """接取悬赏"""
         if bounty_id <= 0:
             yield event.plain_result("❌ 请指定悬赏编号，例如：/接取悬赏 1")
@@ -46,20 +46,20 @@ class BountyHandlers:
         yield event.plain_result(f"{prefix} {msg}")
     
     @player_required
-    async def handle_bounty_status(self, player: Player, event: AstrMessageEvent):
+    async def handle_bounty_status(self, player: Player, event: MessageEvent):
         """查看悬赏状态"""
         success, msg = await self.bounty_mgr.check_bounty_status(player)
         yield event.plain_result(msg)
     
     @player_required
-    async def handle_complete_bounty(self, player: Player, event: AstrMessageEvent):
+    async def handle_complete_bounty(self, player: Player, event: MessageEvent):
         """完成悬赏"""
         success, msg = await self.bounty_mgr.complete_bounty(player)
         prefix = "✅" if success else "❌"
         yield event.plain_result(f"{prefix} {msg}")
     
     @player_required
-    async def handle_abandon_bounty(self, player: Player, event: AstrMessageEvent):
+    async def handle_abandon_bounty(self, player: Player, event: MessageEvent):
         """放弃悬赏"""
         success, msg = await self.bounty_mgr.abandon_bounty(player)
         prefix = "✅" if success else "❌"

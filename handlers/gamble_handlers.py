@@ -1,5 +1,5 @@
 # handlers/gamble_handlers.py
-from ..astrbot.api.event import AstrMessageEvent
+from ..compat.api.event import MessageEvent
 from ..data import DataBase
 from ..managers.gamble_manager import GambleManager
 from ..models import Player
@@ -11,7 +11,7 @@ class GambleHandlers:
         self.gamble_mgr = gamble_mgr
 
     @player_required
-    async def handle_cut_stone(self, player: Player, event: AstrMessageEvent, count: str = "1"):
+    async def handle_cut_stone(self, player: Player, event: MessageEvent, count: str = "1"):
         try:
             count_int = int(count)
         except ValueError:
@@ -20,12 +20,12 @@ class GambleHandlers:
         success, msg = await self.gamble_mgr.cut_stone(player, count_int)
         yield event.plain_result(msg)
 
-    async def handle_market(self, event: AstrMessageEvent):
+    async def handle_market(self, event: MessageEvent):
         success, msg = self.gamble_mgr.get_black_market()
         yield event.plain_result(msg)
 
     @player_required
-    async def handle_buy_market(self, player: Player, event: AstrMessageEvent, index: str = "0"):
+    async def handle_buy_market(self, player: Player, event: MessageEvent, index: str = "0"):
         try:
             idx_int = int(index)
         except ValueError:

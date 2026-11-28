@@ -1,8 +1,8 @@
 # handlers/storage_ring_handler.py
 
-from ..astrbot.api.event import AstrMessageEvent
-from ..astrbot.api import logger
-from ..astrbot.api.all import At, Plain
+from ..compat.api.event import MessageEvent
+from ..compat.api import logger
+from ..compat.api.all import At, Plain
 from ..data import DataBase
 from ..core import StorageRingManager
 from ..config_manager import ConfigManager
@@ -44,7 +44,7 @@ class StorageRingHandler:
         self.storage_ring_manager = StorageRingManager(db, config_manager)
 
     @player_required
-    async def handle_storage_ring(self, player: Player, event: AstrMessageEvent):
+    async def handle_storage_ring(self, player: Player, event: MessageEvent):
         """显示储物戒信息"""
         display_name = event.get_sender_name()
 
@@ -119,7 +119,7 @@ class StorageRingHandler:
             yield event.plain_result(text_msg)
 
     @player_required
-    async def handle_store_item(self, player: Player, event: AstrMessageEvent, args: str):
+    async def handle_store_item(self, player: Player, event: MessageEvent, args: str):
         """存入物品到储物戒 - 已禁用手动存入"""
         yield event.plain_result(
             "📦 储物戒说明：\n"
@@ -133,7 +133,7 @@ class StorageRingHandler:
         )
 
     @player_required
-    async def handle_retrieve_item(self, player: Player, event: AstrMessageEvent, args: str):
+    async def handle_retrieve_item(self, player: Player, event: MessageEvent, args: str):
         """从储物戒取出物品"""
         if not args or args.strip() == "":
             yield event.plain_result(
@@ -167,7 +167,7 @@ class StorageRingHandler:
             yield event.plain_result(f"❌ {message}")
 
     @player_required
-    async def handle_discard_item(self, player: Player, event: AstrMessageEvent, args: str):
+    async def handle_discard_item(self, player: Player, event: MessageEvent, args: str):
         """丢弃储物戒中的物品"""
         if not args or args.strip() == "":
             yield event.plain_result(
@@ -202,7 +202,7 @@ class StorageRingHandler:
             yield event.plain_result(f"❌ {message}")
 
     @player_required
-    async def handle_gift_item(self, player: Player, event: AstrMessageEvent, args: str):
+    async def handle_gift_item(self, player: Player, event: MessageEvent, args: str):
         """赠予物品给其他玩家"""
         target_id = None
         item_name = None
@@ -325,7 +325,7 @@ class StorageRingHandler:
         )
 
     @player_required
-    async def handle_accept_gift(self, player: Player, event: AstrMessageEvent):
+    async def handle_accept_gift(self, player: Player, event: MessageEvent):
         """接收赠予的物品（带事务防并发）"""
         user_id = player.user_id
 
@@ -383,7 +383,7 @@ class StorageRingHandler:
             yield event.plain_result("❌ 接收异常，请稍后再试。")
 
     @player_required
-    async def handle_reject_gift(self, player: Player, event: AstrMessageEvent):
+    async def handle_reject_gift(self, player: Player, event: MessageEvent):
         """拒绝赠予的物品
 
         v3.52.7 修复(物品复制)：与接收相同的"先占行后返还"事务模式。
@@ -443,7 +443,7 @@ class StorageRingHandler:
             yield event.plain_result("❌ 拒绝异常，请稍后再试。")
 
     @player_required
-    async def handle_upgrade_ring(self, player: Player, event: AstrMessageEvent, ring_name: str):
+    async def handle_upgrade_ring(self, player: Player, event: MessageEvent, ring_name: str):
         """升级/更换储物戒"""
         if not ring_name or ring_name.strip() == "":
             # 显示可用的储物戒列表
@@ -531,7 +531,7 @@ class StorageRingHandler:
         return {k: v for k, v in result.items() if v}
 
     @player_required
-    async def handle_search_item(self, player: Player, event: AstrMessageEvent, keyword: str):
+    async def handle_search_item(self, player: Player, event: MessageEvent, keyword: str):
         """搜索储物戒中的物品"""
         if not keyword or keyword.strip() == "":
             yield event.plain_result(
@@ -562,7 +562,7 @@ class StorageRingHandler:
         yield event.plain_result("".join(lines))
 
     @player_required
-    async def handle_store_all(self, player: Player, event: AstrMessageEvent, category: str = None):
+    async def handle_store_all(self, player: Player, event: MessageEvent, category: str = None):
         """批量存入物品（预留接口，实际物品来源需要其他系统配合）"""
         yield event.plain_result(
             "📦 批量存入功能说明：\n"
@@ -576,7 +576,7 @@ class StorageRingHandler:
         )
 
     @player_required
-    async def handle_retrieve_all(self, player: Player, event: AstrMessageEvent, category: str = None):
+    async def handle_retrieve_all(self, player: Player, event: MessageEvent, category: str = None):
         """批量取出指定分类的物品"""
         if not category or category.strip() == "":
             yield event.plain_result(

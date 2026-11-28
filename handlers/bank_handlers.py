@@ -1,7 +1,7 @@
 # handlers/bank_handlers.py
 """灵石银行处理器 - 包含存取款、贷款、流水查询功能"""
 import time
-from ..astrbot.api.event import AstrMessageEvent
+from ..compat.api.event import MessageEvent
 from ..data import DataBase
 from ..managers.bank_manager import BankManager
 from ..models import Player
@@ -18,7 +18,7 @@ class BankHandlers:
         self.bank_mgr = bank_mgr
     
     @player_required
-    async def handle_bank_info(self, player: Player, event: AstrMessageEvent):
+    async def handle_bank_info(self, player: Player, event: MessageEvent):
         """查看银行信息"""
         info = await self.bank_mgr.get_bank_info(player)
         
@@ -90,7 +90,7 @@ class BankHandlers:
                     footer="/存灵石 · /取灵石 · /领取利息 · /贷款 · /还款 · /银行流水",
                 )
         except Exception as e:
-            from ..astrbot.api import logger
+            from ..compat.api import logger
             logger.warning(f"银行卡片生成失败（已降级为文本）: {e}")
             card_path = None
 
@@ -100,7 +100,7 @@ class BankHandlers:
             yield event.plain_result("\n".join(msg_lines))
     
     @player_required
-    async def handle_deposit(self, player: Player, event: AstrMessageEvent, amount: int = 0):
+    async def handle_deposit(self, player: Player, event: MessageEvent, amount: int = 0):
         """存入灵石"""
         if amount <= 0:
             yield event.plain_result("❌ 请输入存款金额，例如：/存灵石 10000")
@@ -111,7 +111,7 @@ class BankHandlers:
         yield event.plain_result(f"{prefix} {msg}")
     
     @player_required
-    async def handle_withdraw(self, player: Player, event: AstrMessageEvent, amount: int = 0):
+    async def handle_withdraw(self, player: Player, event: MessageEvent, amount: int = 0):
         """取出灵石"""
         if amount <= 0:
             yield event.plain_result("❌ 请输入取款金额，例如：/取灵石 10000")
@@ -122,14 +122,14 @@ class BankHandlers:
         yield event.plain_result(f"{prefix} {msg}")
     
     @player_required
-    async def handle_claim_interest(self, player: Player, event: AstrMessageEvent):
+    async def handle_claim_interest(self, player: Player, event: MessageEvent):
         """领取利息"""
         success, msg = await self.bank_mgr.claim_interest(player)
         prefix = "✅" if success else "❌"
         yield event.plain_result(f"{prefix} {msg}")
     
     @player_required
-    async def handle_loan(self, player: Player, event: AstrMessageEvent, amount: int = 0):
+    async def handle_loan(self, player: Player, event: MessageEvent, amount: int = 0):
         """申请贷款"""
         if amount <= 0:
             # 显示贷款帮助
@@ -153,13 +153,13 @@ class BankHandlers:
         yield event.plain_result(msg)
     
     @player_required
-    async def handle_repay(self, player: Player, event: AstrMessageEvent):
+    async def handle_repay(self, player: Player, event: MessageEvent):
         """还款"""
         success, msg = await self.bank_mgr.repay(player)
         yield event.plain_result(msg)
     
     @player_required
-    async def handle_transactions(self, player: Player, event: AstrMessageEvent):
+    async def handle_transactions(self, player: Player, event: MessageEvent):
         """查看银行流水"""
         transactions = await self.bank_mgr.get_transactions(player.user_id, 15)
         
@@ -198,7 +198,7 @@ class BankHandlers:
         yield event.plain_result("\n".join(msg_lines))
     
     @player_required
-    async def handle_breakthrough_loan(self, player: Player, event: AstrMessageEvent, amount: int = 0):
+    async def handle_breakthrough_loan(self, player: Player, event: MessageEvent, amount: int = 0):
         """申请突破贷款（用于购买破境丹）"""
         if amount <= 0:
             yield event.plain_result(

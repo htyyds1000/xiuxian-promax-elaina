@@ -1,6 +1,6 @@
 # handlers/spirit_farm_handlers.py
 """灵田处理器"""
-from ..astrbot.api.event import AstrMessageEvent
+from ..compat.api.event import MessageEvent
 from ..data import DataBase
 from ..managers.spirit_farm_manager import SpiritFarmManager
 from ..models import Player
@@ -18,7 +18,7 @@ class SpiritFarmHandlers:
         self.last_harvest_ok = {}  # user_id -> bool，收获是否真正成功
     
     @player_required
-    async def handle_farm_info(self, player: Player, event: AstrMessageEvent):
+    async def handle_farm_info(self, player: Player, event: MessageEvent):
         """查看灵田信息"""
         info = await self.mgr.get_farm_info(player.user_id)
 
@@ -67,13 +67,13 @@ class SpiritFarmHandlers:
             yield event.plain_result(info)
     
     @player_required
-    async def handle_create_farm(self, player: Player, event: AstrMessageEvent):
+    async def handle_create_farm(self, player: Player, event: MessageEvent):
         """开垦灵田"""
         success, msg = await self.mgr.create_farm(player)
         yield event.plain_result(msg)
     
     @player_required
-    async def handle_plant(self, player: Player, event: AstrMessageEvent, herb_name: str = ""):
+    async def handle_plant(self, player: Player, event: MessageEvent, herb_name: str = ""):
         """种植灵草"""
         if not herb_name.strip():
             yield event.plain_result(
@@ -112,14 +112,14 @@ class SpiritFarmHandlers:
         yield event.plain_result(msg)
     
     @player_required
-    async def handle_harvest(self, player: Player, event: AstrMessageEvent):
+    async def handle_harvest(self, player: Player, event: MessageEvent):
         """收获灵草"""
         success, msg = await self.mgr.harvest(player)
         self.last_harvest_ok[player.user_id] = bool(success)  # 供任务进度判定（按用户隔离）
         yield event.plain_result(msg)
     
     @player_required
-    async def handle_upgrade_farm(self, player: Player, event: AstrMessageEvent):
+    async def handle_upgrade_farm(self, player: Player, event: MessageEvent):
         """升级灵田"""
         success, msg = await self.mgr.upgrade_farm(player)
         yield event.plain_result(msg)

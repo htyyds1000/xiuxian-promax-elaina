@@ -1,5 +1,5 @@
 # handlers/adventure_handlers.py
-from ..astrbot.api.event import AstrMessageEvent
+from ..compat.api.event import MessageEvent
 from ..managers.adventure_manager import AdventureManager
 from ..data.data_manager import DataBase
 
@@ -8,7 +8,7 @@ class AdventureHandlers:
         self.db = db
         self.adv_mgr = adv_mgr
 
-    async def handle_adventure_info(self, event: AstrMessageEvent):
+    async def handle_adventure_info(self, event: MessageEvent):
         """历练信息 - 显示路线、风险与收益"""
         routes = self.adv_mgr.get_route_overview()
         lines = ["📖 历练路线总览", "━━━━━━━━━━━━━━━"]
@@ -29,19 +29,19 @@ class AdventureHandlers:
         lines.append("━━━━━━━━━━━━━━━")
         yield event.plain_result("\n".join(lines))
 
-    async def handle_start_adventure(self, event: AstrMessageEvent, route: str = ""):
+    async def handle_start_adventure(self, event: MessageEvent, route: str = ""):
         """开始历练"""
         user_id = event.get_sender_id()
         success, msg = await self.adv_mgr.start_adventure(user_id, route)
         yield event.plain_result(msg)
 
-    async def handle_complete_adventure(self, event: AstrMessageEvent):
+    async def handle_complete_adventure(self, event: MessageEvent):
         """完成历练"""
         user_id = event.get_sender_id()
         success, msg, _ = await self.adv_mgr.finish_adventure(user_id)
         yield event.plain_result(msg)
     
-    async def handle_adventure_status(self, event: AstrMessageEvent):
+    async def handle_adventure_status(self, event: MessageEvent):
         """历练状态"""
         user_id = event.get_sender_id()
         success, msg = await self.adv_mgr.check_adventure_status(user_id)

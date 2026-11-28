@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 from typing import Tuple, List, Optional, Dict, TYPE_CHECKING
 
-from ..astrbot.api import logger
+from ..compat.api import logger
 
 from ..data import DataBase
 from ..models import Player

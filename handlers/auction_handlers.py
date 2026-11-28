@@ -1,5 +1,5 @@
 # handlers/auction_handlers.py
-from ..astrbot.api.event import AstrMessageEvent
+from ..compat.api.event import MessageEvent
 from ..data import DataBase
 from ..managers.auction_manager import AuctionManager
 from ..models import Player
@@ -12,7 +12,7 @@ class AuctionHandlers:
         self.db = db
         self.auction_mgr = auction_mgr
 
-    async def handle_list(self, event: AstrMessageEvent):
+    async def handle_list(self, event: MessageEvent):
         """查看坊市"""
         msg = await self.auction_mgr.get_market_list()
 
@@ -43,7 +43,7 @@ class AuctionHandlers:
             yield event.plain_result(msg)
 
     @player_required
-    async def handle_list_item(self, player: Player, event: AstrMessageEvent, args: str = ""):
+    async def handle_list_item(self, player: Player, event: MessageEvent, args: str = ""):
         """上架物品到坊市"""
         if not args or not args.strip():
             yield event.plain_result(
@@ -80,7 +80,7 @@ class AuctionHandlers:
         yield event.plain_result(msg)
 
     @player_required
-    async def handle_buy(self, player: Player, event: AstrMessageEvent, auction_id: str = "0"):
+    async def handle_buy(self, player: Player, event: MessageEvent, auction_id: str = "0"):
         """从坊市购买物品"""
         try:
             aid = int(auction_id)
@@ -99,7 +99,7 @@ class AuctionHandlers:
         yield event.plain_result(msg)
 
     @player_required
-    async def handle_cancel(self, player: Player, event: AstrMessageEvent, auction_id: str = "0"):
+    async def handle_cancel(self, player: Player, event: MessageEvent, auction_id: str = "0"):
         """下架坊市物品"""
         try:
             aid = int(auction_id)

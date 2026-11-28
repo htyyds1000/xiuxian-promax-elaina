@@ -8,31 +8,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT.parent))
 PKG = ROOT.name
 
-astrbot = types.ModuleType("astrbot")
-api_mod = types.ModuleType("astrbot.api")
-event_mod = types.ModuleType("astrbot.api.event")
-
-
-class _StubLogger:
-    def info(self, *a, **k): pass
-    def warning(self, *a, **k): pass
-    def error(self, *a, **k): pass
-
-
-api_mod.logger = _StubLogger()
-api_mod.AstrBotConfig = dict
-event_mod.AstrMessageEvent = object
-api_mod.event = event_mod
-all_mod = types.ModuleType("astrbot.api.all")
-all_mod.At = object
-all_mod.Plain = object
-api_mod.all = all_mod
-sys.modules["astrbot"] = astrbot
-sys.modules["astrbot.api"] = api_mod
-sys.modules["astrbot.api.event"] = event_mod
-sys.modules["astrbot.api.all"] = all_mod
-
-
 def _imp(module_path: str):
     return __import__(f"{PKG}.{module_path}", fromlist=["x"])
 

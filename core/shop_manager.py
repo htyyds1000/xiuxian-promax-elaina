@@ -4,7 +4,7 @@ import random
 import time
 from typing import List, Dict, Optional
 
-from ..astrbot.api import AstrBotConfig, logger
+from ..compat.api import PluginConfig, logger
 from ..config_manager import ConfigManager
 
 __all__ = ["ShopManager"]
@@ -12,7 +12,7 @@ __all__ = ["ShopManager"]
 class ShopManager:
     """商店管理器，负责商店物品生成、刷新和购买"""
 
-    def __init__(self, config: AstrBotConfig, config_manager: ConfigManager):
+    def __init__(self, config: PluginConfig, config_manager: ConfigManager):
         self.config = config
         self.config_manager = config_manager
 

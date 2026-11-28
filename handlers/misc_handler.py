@@ -1,6 +1,6 @@
 # handlers/misc_handler.py
 
-from ..astrbot.api.event import AstrMessageEvent
+from ..compat.api.event import MessageEvent
 from ..data import DataBase
 from ..models import Player
 from ..models_extended import UserStatus
@@ -14,7 +14,7 @@ class MiscHandler:
     def __init__(self, db: DataBase):
         self.db = db
 
-    async def handle_help(self, event: AstrMessageEvent, keyword: str = ""):
+    async def handle_help(self, event: MessageEvent, keyword: str = ""):
         """显示修仙指令大全（v3.24.0：支持 /修仙帮助 <关键字> 过滤相关指令行）"""
         help_text = (
             "📖 修仙指令大全 v3.55.1 (斩魔问道版)\n"
@@ -200,7 +200,7 @@ class MiscHandler:
             return
         yield event.plain_result(help_text)
 
-    async def handle_almanac(self, event: AstrMessageEvent):
+    async def handle_almanac(self, event: MessageEvent):
         """仙界黄历：查看今日宜忌（v3.54.0，almanac_ref 由主控注入）"""
         almanac = getattr(self, "almanac_ref", None)
         if almanac is None:
@@ -210,7 +210,7 @@ class MiscHandler:
             yield r
 
     @player_required
-    async def handle_daily_helper(self, player: Player, event: AstrMessageEvent):
+    async def handle_daily_helper(self, player: Player, event: MessageEvent):
         """一键日常：智能引导玩家结算挂机收益"""
         # 这里为了保持底层逻辑的独立性和稳定性，采用清单指引模式。
         msg = (
@@ -228,7 +228,7 @@ class MiscHandler:
         yield event.plain_result(msg)
 
     @player_required
-    async def handle_force_unlock(self, player: Player, event: AstrMessageEvent):
+    async def handle_force_unlock(self, player: Player, event: MessageEvent):
         """强制解卡（重置状态并清理所有半途任务，防止白嫖）"""
         user_cd = await self.db.ext.get_user_cd(player.user_id)
         

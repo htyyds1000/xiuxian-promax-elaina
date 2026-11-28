@@ -3,8 +3,8 @@
 import time
 import re
 from typing import Tuple
-from ..astrbot.api.event import AstrMessageEvent
-from ..astrbot.api import AstrBotConfig, logger
+from ..compat.api.event import MessageEvent
+from ..compat.api import PluginConfig, logger
 from ..data import DataBase
 from ..core import ShopManager, EquipmentManager, PillManager, StorageRingManager
 from ..models import Player
@@ -29,7 +29,7 @@ class ShopHandler:
         'material': "历练、秘境、悬赏、灵田收获与百宝阁限量",
     }
 
-    def __init__(self, db: DataBase, config: AstrBotConfig, config_manager: ConfigManager):
+    def __init__(self, db: DataBase, config: PluginConfig, config_manager: ConfigManager):
         self.db = db
         self.config = config
         self.config_manager = config_manager
@@ -98,11 +98,11 @@ class ShopHandler:
                     restocked += 1
                     details.append(f"{name}(售罄补货)")
             except Exception as e:
-                from ..astrbot.api import logger
+                from ..compat.api import logger
                 logger.warning(f"自动上货 {name} 异常: {e}")
         return restocked, "、".join(details) if details else ""
 
-    async def handle_pill_pavilion(self, event: AstrMessageEvent):
+    async def handle_pill_pavilion(self, event: MessageEvent):
         """处理丹阁命令 - 展示丹药列表"""
         count = self._cfg("PAVILION_PILL_COUNT", 20)
         await self._ensure_pavilion_refreshed("pill_pavilion", self.shop_manager.get_pills_for_display, count)
@@ -119,7 +119,7 @@ class ShopHandler:
         else:
             yield event.plain_result(display)
 
-    async def handle_weapon_pavilion(self, event: AstrMessageEvent):
+    async def handle_weapon_pavilion(self, event: MessageEvent):
         """处理器阁命令 - 展示武器列表"""
         count = self._cfg("PAVILION_WEAPON_COUNT", 20)
         await self._ensure_pavilion_refreshed("weapon_pavilion", self.shop_manager.get_weapons_for_display, count)
@@ -135,7 +135,7 @@ class ShopHandler:
         else:
             yield event.plain_result(display)
 
-    async def handle_treasure_pavilion(self, event: AstrMessageEvent):
+    async def handle_treasure_pavilion(self, event: MessageEvent):
         """处理百宝阁命令 - 展示所有物品"""
         count = self._cfg("PAVILION_TREASURE_COUNT", 25)
         await self._ensure_pavilion_refreshed("treasure_pavilion", self.shop_manager.get_all_items_for_display, count)
@@ -198,7 +198,7 @@ class ShopHandler:
         return None, None
 
     @player_required
-    async def handle_buy(self, player: Player, event: AstrMessageEvent, item_name: str = ""):
+    async def handle_buy(self, player: Player, event: MessageEvent, item_name: str = ""):
         """处理购买物品命令"""
         if not item_name or item_name.strip() == "":
             yield event.plain_result("请指定要购买的物品名称，例如：购买 青铜剑")
@@ -432,7 +432,7 @@ class ShopHandler:
         """根据类型返回获取提示"""
         return self.ITEM_ACQUIRE_HINTS.get(item_type, "商店刷新或活动奖励")
 
-    async def handle_item_info(self, event: AstrMessageEvent, item_name: str = ""):
+    async def handle_item_info(self, event: MessageEvent, item_name: str = ""):
         """查询物品/丹药的具体效果与获取方式"""
         if not item_name or item_name.strip() == "":
             yield event.plain_result(

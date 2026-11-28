@@ -1,7 +1,7 @@
 # managers/auction_manager.py
 import time
 from typing import Tuple
-from ..astrbot.api import logger
+from ..compat.api import logger
 from ..data import DataBase
 from ..models import Player
 
