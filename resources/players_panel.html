@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>模拟修仙 · 玩家管理</title>
+<style>
+  :root{
+    --bg:#0f1420; --panel:#161d2c; --panel2:#1c2435; --line:#2a3448; --line2:#202a3c;
+    --text:#e6ebf5; --muted:#93a1bd; --accent:#6ea8fe; --ok:#3fbf7f; --warn:#f0b429; --err:#ef5f5f;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  header{position:sticky;top:0;z-index:20;background:rgba(15,20,32,.95);backdrop-filter:blur(8px);
+         border-bottom:1px solid var(--line);padding:12px 18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  h1{font-size:16px;margin:0;font-weight:600}
+  .sub{color:var(--muted);font-size:12px}
+  .grow{flex:1}
+  input,select,textarea{background:#0b1120;border:1px solid var(--line);color:var(--text);
+        border-radius:8px;padding:6px 10px;font:inherit}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
+  button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;
+         padding:6px 12px;font:inherit;cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#08101f;font-weight:600}
+  button.danger{border-color:#5b2b2b;color:#ff9a9a}
+  button.danger:hover{border-color:var(--err)}
+  button.mini{padding:3px 8px;font-size:12px;border-radius:6px}
+  main{padding:14px 18px 40px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .card .k{color:var(--muted);font-size:12px}
+  .card .v{font-size:18px;font-weight:600;margin-top:2px}
+  .toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+  table{width:100%;border-collapse:collapse;background:var(--panel);border-radius:10px;overflow:hidden}
+  th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line2);font-size:13px;white-space:nowrap}
+  th{background:var(--panel2);color:var(--muted);font-weight:500;cursor:pointer;user-select:none}
+  th.no-sort{cursor:default}
+  tbody tr:hover{background:#1a2334}
+  td.num{text-align:right;font-variant-numeric:tabular-nums}
+  .tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;background:#2a3448;color:var(--muted)}
+  .tag.ban{background:#4a1f1f;color:#ff9a9a}
+  .tag.ok{background:#1d3a2a;color:#7ee0a6}
+  .pager{display:flex;gap:8px;align-items:center;margin-top:10px;color:var(--muted);font-size:13px}
+  /* 抽屉 */
+  .drawer{position:fixed;top:0;right:0;bottom:0;width:min(680px,96vw);background:var(--panel);
+          border-left:1px solid var(--line);transform:translateX(102%);transition:.21s;z-index:30;
+          display:flex;flex-direction:column}
+  .drawer.open{transform:none;box-shadow:-20px 0 60px rgba(0,0,0,.5)}
+  .drawer header{position:static;background:var(--panel2);border-bottom:1px solid var(--line)}
+  .drawer .body{overflow:auto;padding:14px 16px;flex:1}
+  .drawer .foot{border-top:1px solid var(--line);padding:10px 16px;display:flex;gap:8px;flex-wrap:wrap}
+  .sec{margin-bottom:16px}
+  .sec h3{font-size:13px;color:var(--muted);margin:0 0 8px;font-weight:600;letter-spacing:.5px}
+  .kv{display:grid;grid-template-columns:150px 1fr;gap:6px 10px;align-items:center}
+  .kv .k{color:var(--muted);font-size:12px}
+  .kv .v{font-size:13px;word-break:break-all}
+  .editrow{display:grid;grid-template-columns:150px 1fr auto;gap:6px 10px;align-items:center;margin-bottom:6px}
+  .editrow .k{color:var(--muted);font-size:12px}
+  .editrow input,.editrow select{width:100%}
+  .hint{color:var(--muted);font-size:12px}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1d2739;
+         border:1px solid var(--line);padding:9px 16px;border-radius:10px;z-index:40;font-size:13px;
+         opacity:0;transition:.2s;pointer-events:none}
+  .toast.show{opacity:1}
+  .toast.ok{border-color:#2c6b46;color:#8fe9b3}
+  .toast.err{border-color:#6b2c2c;color:#ff9a9a}
+  .empty{padding:30px;text-align:center;color:var(--muted)}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<header>
+  <h1>🧘 修仙 · 玩家管理</h1>
+  <span class="sub" id="pluginName"></span>
+  <span class="grow"></span>
+  <button id="btnRefresh">刷新</button>
+</header>
+
+<main>
+  <div class="cards" id="cards"></div>
+
+  <div class="toolbar">
+    <input id="q" type="search" placeholder="搜索道号 / ID…" style="width:220px">
+    <select id="stateFilter"><option value="">全部状态</option></select>
+    <select id="banFilter">
+      <option value="">全部账号</option>
+      <option value="0">仅正常</option>
+      <option value="1">仅封禁</option>
+    </select>
+    <select id="size">
+      <option value="25">25 / 页</option>
+      <option value="50" selected>50 / 页</option>
+      <option value="100">100 / 页</option>
+      <option value="200">200 / 页</option>
+    </select>
+    <button id="btnSearch" class="primary">查询</button>
+    <span class="grow"></span>
+    <span class="hint" id="tableHint"></span>
+  </div>
+
+  <table>
+    <thead>
+      <tr id="thead"></tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+  <div class="pager">
+    <button id="prev">上一页</button>
+    <span id="pageInfo"></span>
+    <button id="next">下一页</button>
+  </div>
+</main>
+
+<div class="drawer" id="drawer">
+  <header>
+    <h1 id="drawerTitle">玩家详情</h1>
+    <span class="grow"></span>
+    <button id="drawerClose">关闭</button>
+  </header>
+  <div class="body" id="drawerBody"></div>
+  <div class="foot">
+    <button class="mini" data-act="unlock">重置状态</button>
+    <button class="mini" data-act="ban">封禁</button>
+    <button class="mini" data-act="unban">解封</button>
+    <button class="mini danger" data-act="delete">删除角色</button>
+    <span class="grow"></span>
+    <button class="primary" id="btnSave">保存修改</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API_LIST = '/api/ext/xiuxian/players';
+const API_OVERVIEW = '/api/ext/xiuxian/overview';
+const API_PLAYER = '/api/ext/xiuxian/player';
+const API_UPDATE = '/api/ext/xiuxian/player/update';
+const API_ACTION = '/api/ext/xiuxian/player/action';
+
+const LIST_COLUMNS = [
+  ['user_name','道号'], ['user_id','用户ID'], ['level_index','境界'], ['cultivation_type','职业'],
+  ['experience','修为'], ['gold','灵石'], ['state','状态'], ['sect_contribution','宗门贡献'],
+  ['karma','业力'], ['reincarnation_count','转生'], ['title','称号'], ['banned','账号'],
+];
+const NUMERIC_FIELDS = new Set(['level_index','experience','gold','hp','mp','atk','atkpractice','sect_id',
+  'sect_position','sect_contribution','lifespan','spiritual_qi','max_spiritual_qi','blood_qi','max_blood_qi',
+  'magic_damage','physical_damage','magic_defense','physical_defense','mental_power','karma',
+  'virtue_points','fate_points','reincarnation_count','has_resurrection_pill','has_debuff_shield']);
+const EDIT_FIELDS = ['user_name','level_index','cultivation_type','experience','gold','hp','mp','atkpractice',
+  'state','sect_contribution','spiritual_root','lifespan','title','karma','life_skill','virtue_points',
+  'fate_points','reincarnation_count'];
+
+let STATE = { page:1, size:50, q:'', sort:'level_index', order:'desc', state:'', banned:'', total:0, pages:1 };
+let CURRENT = null;   // 当前详情玩家
+let EDITS = {};       // 待保存的字段
+
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => (n === null || n === undefined) ? '-' : Number(n).toLocaleString('en-US');
+
+function toast(msg, kind){
+  const el = $('toast');
+  el.textContent = msg;
+  el.className = 'toast show ' + (kind || '');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.className = 'toast ' + (kind || ''); }, 2600);
+}
+
+/* ---------- 概览 ---------- */
+async function loadOverview(){
+  try{
+    const r = await fetch(API_OVERVIEW, { credentials:'same-origin' });
+    const d = await r.json();
+    if (!d.success) throw new Error(d.message || '概览失败');
+    $('pluginName').textContent = '共 ' + fmt(d.count) + ' 名修士';
+    const jobs = (d.jobs || []).map(j => j.type + ' ' + j.count).join(' · ');
+    const states = (d.states || []).map(s => s.state + ' ' + s.count).join(' · ');
+    $('cards').innerHTML = [
+      ['修士总数', fmt(d.count)],
+      ['今日签到', fmt(d.today_checkin)],
+      ['全服灵石', fmt(d.gold_sum)],
+      ['全服修为', fmt(d.exp_sum)],
+      ['最高境界', (d.max_level_name || '-')],
+      ['职业分布', '<span style="font-size:12px">' + (jobs || '-') + '</span>'],
+      ['状态分布', '<span style="font-size:12px">' + (states || '-') + '</span>'],
+    ].map(([k, v]) => `<div class="card"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+
+    // 状态筛选下拉
+    const sel = $('stateFilter');
+    if (sel.options.length <= 1){
+      (d.states || []).forEach(s => {
+        const o = document.createElement('option');
+        o.value = s.state; o.textContent = s.state + ' (' + s.count + ')';
+        sel.appendChild(o);
+      });
+    }
+  }catch(e){ toast('概览读取失败：' + e.message, 'err'); }
+}
+
+/* ---------- 列表 ---------- */
+function renderHead(){
+  const tr = $('thead');
+  tr.innerHTML = '';
+  LIST_COLUMNS.forEach(([key, label]) => {
+    const th = document.createElement('th');
+    th.textContent = label;
+    const sortable = ['user_name','user_id','level_index','experience','gold','sect_contribution','karma','reincarnation_count'].includes(key);
+    if (sortable){
+      th.onclick = () => {
+        if (STATE.sort === key) STATE.order = STATE.order === 'desc' ? 'asc' : 'desc';
+        else { STATE.sort = key; STATE.order = 'desc'; }
+        STATE.page = 1; loadList();
+      };
+      if (STATE.sort === key) th.textContent = label + (STATE.order === 'desc' ? ' ↓' : ' ↑');
+    } else th.className = 'no-sort';
+    tr.appendChild(th);
+  });
+  const th = document.createElement('th');
+  th.textContent = '操作'; th.className = 'no-sort';
+  tr.appendChild(th);
+}
+
+async function loadList(){
+  renderHead();
+  const p = new URLSearchParams({
+    page: STATE.page, size: STATE.size, q: STATE.q, sort: STATE.sort,
+    order: STATE.order, state: STATE.state, banned: STATE.banned,
+  });
+  try{
+    const r = await fetch(API_LIST + '?' + p, { credentials:'same-origin' });
+    const d = await r.json();
+    if (!d.success) throw new Error(d.message || '读取失败');
+    STATE.total = d.total; STATE.pages = d.pages;
+    const tb = $('tbody');
+    tb.innerHTML = '';
+    if (!d.items.length){
+      tb.innerHTML = '<tr><td colspan="13" class="empty">没有符合条件的玩家</td></tr>';
+    }
+    d.items.forEach(it => {
+      const tr = document.createElement('tr');
+      const lv = fmt(it.level_index);
+      tr.innerHTML = `
+        <td><b>${esc(it.user_name || '无名道友')}</b></td>
+        <td class="hint">${esc(it.user_id)}</td>
+        <td class="num">${lv}</td>
+        <td>${esc(it.cultivation_type || '-')}</td>
+        <td class="num">${fmt(it.experience)}</td>
+        <td class="num">${fmt(it.gold)}</td>
+        <td><span class="tag ${it.state === '空闲' ? 'ok' : ''}">${esc(it.state || '-')}</span></td>
+        <td class="num">${fmt(it.sect_contribution)}</td>
+        <td class="num">${fmt(it.karma)}</td>
+        <td class="num">${fmt(it.reincarnation_count)}</td>
+        <td>${esc(it.title || '-')}</td>
+        <td>${it.banned ? '<span class="tag ban">封禁</span>' : '<span class="tag ok">正常</span>'}</td>
+        <td><button class="mini" data-uid="${esc(it.user_id)}">查看/编辑</button></td>`;
+      tb.appendChild(tr);
+    });
+    tb.querySelectorAll('button[data-uid]').forEach(b => {
+      b.onclick = () => openPlayer(b.dataset.uid);
+    });
+    $('pageInfo').textContent = `第 ${STATE.page} / ${STATE.pages} 页 · 共 ${fmt(STATE.total)} 人`;
+    $('tableHint').textContent = '点表头可排序';
+  }catch(e){ toast('列表读取失败：' + e.message, 'err'); }
+}
+
+function esc(s){
+  return String(s === null || s === undefined ? '' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+/* ---------- 详情 ---------- */
+async function openPlayer(uid){
+  try{
+    const r = await fetch(API_PLAYER + '?uid=' + encodeURIComponent(uid), { credentials:'same-origin' });
+    const d = await r.json();
+    if (!d.success) throw new Error(d.message || '读取失败');
+    CURRENT = d.player; EDITS = {};
+    renderDrawer();
+    $('drawer').classList.add('open');
+  }catch(e){ toast('详情读取失败：' + e.message, 'err'); }
+}
+
+function renderDrawer(){
+  const p = CURRENT;
+  $('drawerTitle').textContent = (p.user_name || '无名道友') + '  ·  ' + (p.level_name || '');
+  const kv = (k, v) => `<div class="k">${k}</div><div class="v">${esc(v)}</div>`;
+
+  const editRows = EDIT_FIELDS.map(f => {
+    const val = (f in EDITS) ? EDITS[f] : p[f];
+    const isNum = NUMERIC_FIELDS.has(f);
+    const input = isNum
+      ? `<input data-f="${f}" type="number" value="${val === null || val === undefined ? '' : val}">`
+      : `<input data-f="${f}" value="${esc(val === null || val === undefined ? '' : val)}">`;
+    return `<div class="editrow"><div class="k">${f}</div>${input}<span class="hint" data-orig="${esc(p[f])}">原：${esc(p[f])}</span></div>`;
+  }).join('');
+
+  const all = Object.keys(p).filter(k => !EDIT_FIELDS.includes(k))
+    .map(k => kv(k, typeof p[k] === 'object' ? JSON.stringify(p[k]) : p[k])).join('');
+
+  $('drawerBody').innerHTML = `
+    <div class="sec">
+      <h3>⚠️ 快捷修改</h3>
+      <div class="chips">
+        <button class="mini" data-quick="gold:+1000">灵石 +1000</button>
+        <button class="mini" data-quick="gold:+10000">灵石 +1万</button>
+        <button class="mini" data-quick="experience:+1000">修为 +1000</button>
+        <button class="mini" data-quick="experience:+100000">修为 +10万</button>
+        <button class="mini" data-quick="level_index:+1">境界 +1</button>
+        <button class="mini" data-quick="sect_contribution:+500">贡献 +500</button>
+        <button class="mini" data-quick="karma:+100">功德 +100</button>
+        <button class="mini" data-quick="user_name:">改道号（填上方 user_name 后保存）</button>
+      </div>
+      <div class="hint" style="margin-top:6px">快捷按钮会立即生效（走 add 模式）；字段编辑需点右下「保存修改」。</div>
+    </div>
+    <div class="sec">
+      <h3>可编辑字段</h3>
+      ${editRows}
+    </div>
+    <div class="sec">
+      <h3>全部字段</h3>
+      <div class="kv">${all}</div>
+    </div>`;
+
+  $('drawerBody').querySelectorAll('input[data-f]').forEach(inp => {
+    inp.oninput = () => {
+      const f = inp.dataset.f;
+      EDITS[f] = NUMERIC_FIELDS.has(f) ? Number(inp.value) : inp.value;
+    };
+  });
+  $('drawerBody').querySelectorAll('button[data-quick]').forEach(btn => {
+    btn.onclick = async () => {
+      const [field, delta] = btn.dataset.quick.split(':');
+      if (!delta){ toast('请在 user_name 输入框填新道号后点保存'); return; }
+      await updatePlayer(CURRENT.user_id, { [field]: Number(delta) }, 'add');
+    };
+  });
+  document.querySelectorAll('.foot button[data-act]').forEach(b => {
+    b.onclick = () => doAction(b.dataset.act);
+  });
+}
+
+async function updatePlayer(uid, fields, mode){
+  try{
+    const r = await fetch(API_UPDATE, {
+      method:'POST', credentials:'same-origin',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ uid, fields, mode: mode || 'set' }),
+    });
+    const d = await r.json();
+    if (!d.success) throw new Error(d.message || '修改失败');
+    CURRENT = Object.assign({}, CURRENT, d.player);
+    EDITS = {};
+    renderDrawer(); loadList(); loadOverview();
+    toast('已修改：' + (d.applied || []).join(', '), 'ok');
+  }catch(e){ toast('修改失败：' + e.message, 'err'); }
+}
+
+async function doAction(action){
+  if (!CURRENT) return;
+  if (action === 'delete'){
+    if (!confirm('确定删除【' + (CURRENT.user_name || CURRENT.user_id) + '】的角色？此操作不可恢复！')) return;
+  }
+  try{
+    const r = await fetch(API_ACTION, {
+      method:'POST', credentials:'same-origin',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ uid: CURRENT.user_id, action }),
+    });
+    const d = await r.json();
+    if (!d.success) throw new Error(d.message || '操作失败');
+    toast(d.message || '操作成功', 'ok');
+    if (action === 'delete'){ $('drawer').classList.remove('open'); CURRENT = null; }
+    else await openPlayer(CURRENT.user_id);
+    loadList(); loadOverview();
+  }catch(e){ toast('操作失败：' + e.message, 'err'); }
+}
+
+/* ---------- 事件 ---------- */
+$('btnRefresh').onclick = () => { loadOverview(); loadList(); };
+$('btnSearch').onclick = () => {
+  STATE.q = $('q').value.trim();
+  STATE.state = $('stateFilter').value;
+  STATE.banned = $('banFilter').value;
+  STATE.size = Number($('size').value);
+  STATE.page = 1;
+  loadList();
+};
+$('q').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btnSearch').click(); });
+$('stateFilter').onchange = $('banFilter').onchange = $('size').onchange = () => $('btnSearch').click();
+$('prev').onclick = () => { if (STATE.page > 1){ STATE.page--; loadList(); } };
+$('next').onclick = () => { if (STATE.page < STATE.pages){ STATE.page++; loadList(); } };
+$('drawerClose').onclick = () => $('drawer').classList.remove('open');
+$('btnSave').onclick = async () => {
+  if (!CURRENT || !Object.keys(EDITS).length){ toast('没有改动', 'err'); return; }
+  await updatePlayer(CURRENT.user_id, EDITS, 'set');
+};
+
+loadOverview();
+loadList();
+</script>
+</body>
+</html>

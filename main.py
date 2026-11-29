@@ -5012,6 +5012,7 @@ async def _xiuxian_on_unload():
     await _plugin.terminate()
     try:
         _unregister_config_page()
+        _unregister_players_page()
     except Exception:
         pass
 
@@ -5095,6 +5096,321 @@ try:
         return _web.json_response({"success": True, "values": saved, "message": "已写入 data/config.yaml"})
 except Exception as e:  # pragma: no cover
     _logger.warning(f"【修仙插件】配置页接口注册失败（不影响游戏功能）: {e}")
+
+
+# =====================================================================
+# Web 玩家管理面板（管理员）
+#   页面：侧栏「修仙 · 玩家管理」
+#   接口：全部挂在 /api/ext/xiuxian/ 下，默认复用面板登录鉴权
+#   能力：查看全部玩家、分页搜索排序筛选、查看全部字段、改字段、发钱发修为、
+#         设境界、改名、发称号、封禁解封、清冷却/重置状态、删除角色
+# =====================================================================
+
+_PLAYERS_PAGE_KEY = "xiuxian-players"
+
+# 允许通过面板直接改写的列（白名单，其余列一律拒绝）
+_EDITABLE_PLAYER_FIELDS = {
+    "user_name", "level_index", "cultivation_type", "experience", "gold", "hp", "mp", "atk",
+    "atkpractice", "sect_id", "sect_position", "sect_contribution", "spiritual_root", "lifespan",
+    "state", "spiritual_qi", "max_spiritual_qi", "blood_qi", "max_blood_qi", "magic_damage",
+    "physical_damage", "magic_defense", "physical_defense", "mental_power", "weapon", "armor",
+    "main_technique", "title", "karma", "life_skill", "virtue_points", "fate_points",
+    "reincarnation_count", "has_resurrection_pill", "has_debuff_shield",
+}
+# 数值列（支持 + / - 增减模式）
+_NUMERIC_PLAYER_FIELDS = {
+    "level_index", "experience", "gold", "hp", "mp", "atk", "atkpractice", "sect_id",
+    "sect_position", "sect_contribution", "lifespan", "spiritual_qi", "max_spiritual_qi",
+    "blood_qi", "max_blood_qi", "magic_damage", "physical_damage", "magic_defense",
+    "physical_defense", "mental_power", "karma", "virtue_points", "fate_points",
+    "reincarnation_count", "has_resurrection_pill", "has_debuff_shield",
+}
+
+# 列表页展示的简要字段（其余字段在详情里看）
+_PLAYER_LIST_COLUMNS = [
+    "user_id", "user_name", "level_index", "cultivation_type", "experience", "gold",
+    "state", "sect_id", "sect_contribution", "karma", "reincarnation_count", "title",
+]
+# 支持的排序字段（防注入白名单）
+_PLAYER_SORT_FIELDS = {
+    "level_index", "experience", "gold", "sect_contribution", "karma", "reincarnation_count",
+    "user_name", "user_id",
+}
+
+
+def _players_page_path() -> str:
+    return str(Path(__file__).parent / "resources" / "players_panel.html")
+
+
+def _register_players_page():
+    try:
+        from core.plugin.web_pages import register_page
+
+        register_page(
+            _PLAYERS_PAGE_KEY,
+            "修仙 · 玩家管理",
+            source="plugin",
+            source_name=_PLUGIN_CTX.name if _PLUGIN_CTX else "",
+            html_file=_players_page_path(),
+            icon="users",
+        )
+    except Exception as e:  # pragma: no cover
+        _logger.warning(f"【修仙插件】玩家管理页注册失败: {e}")
+
+
+def _unregister_players_page():
+    from core.plugin.web_pages import unregister_page
+
+    unregister_page(_PLAYERS_PAGE_KEY)
+
+
+_register_players_page()
+
+
+async def _player_columns() -> list:
+    async with _plugin.db.conn.execute("PRAGMA table_info(players)") as cur:
+        rows = await cur.fetchall()
+    return [r[1] for r in rows]
+
+
+async def _fetch_player_row(uid: str):
+    cols = await _player_columns()
+    if not cols:
+        return None
+    sql = f"SELECT {', '.join(cols)} FROM players WHERE user_id = ?"
+    async with _plugin.db.conn.execute(sql, (uid,)) as cur:
+        row = await cur.fetchone()
+    if not row:
+        return None
+    return dict(zip(cols, row))
+
+
+async def _is_banned(uid: str) -> bool:
+    try:
+        return (await _plugin.db.ext.get_system_config(f"admin_ban_{uid}")) == "1"
+    except Exception:
+        return False
+
+
+async def _set_banned(uid: str, banned: bool) -> None:
+    await _plugin.db.ext.set_system_config(f"admin_ban_{uid}", "1" if banned else "")
+
+
+from .handlers.utils import validate_dao_name as _validate_dao_name
+
+try:
+    from core.plugin.web_pages import register_route as _register_admin_route
+
+    @_register_admin_route("GET", "/api/ext/xiuxian/players")
+    async def _api_players(request):
+        """玩家列表：分页 + 搜索 + 排序 + 筛选。"""
+        from aiohttp import web as _web
+
+        try:
+            page = max(1, int(request.query.get("page", 1)))
+        except ValueError:
+            page = 1
+        try:
+            size = min(200, max(10, int(request.query.get("size", 50))))
+        except ValueError:
+            size = 50
+        q = (request.query.get("q") or "").strip()
+        sort = request.query.get("sort") or "level_index"
+        if sort not in _PLAYER_SORT_FIELDS:
+            sort = "level_index"
+        order = "ASC" if (request.query.get("order") or "desc").lower() == "asc" else "DESC"
+        state = (request.query.get("state") or "").strip()
+        banned_filter = (request.query.get("banned") or "").strip()
+
+        where, params = [], []
+        if q:
+            where.append("(user_name LIKE ? OR user_id LIKE ?)")
+            params += [f"%{q}%", f"%{q}%"]
+        if state:
+            where.append("state = ?")
+            params.append(state)
+        where_sql = ("WHERE " + " AND ".join(where)) if where else ""
+
+        cols = await _player_columns()
+        select_cols = ", ".join(c for c in _PLAYER_LIST_COLUMNS if c in cols)
+        async with _plugin.db.conn.execute(f"SELECT COUNT(*) FROM players {where_sql}", params) as cur:
+            total = (await cur.fetchone())[0]
+        offset = (page - 1) * size
+        sql = (f"SELECT {select_cols} FROM players {where_sql} "
+               f"ORDER BY {sort} {order} LIMIT ? OFFSET ?")
+        async with _plugin.db.conn.execute(sql, params + [size, offset]) as cur:
+            rows = await cur.fetchall()
+        items = []
+        for row in rows:
+            item = dict(zip(_PLAYER_LIST_COLUMNS[:len(row)], row))
+            item["banned"] = await _is_banned(str(item.get("user_id") or ""))
+            items.append(item)
+        if banned_filter in ("1", "0"):
+            want = banned_filter == "1"
+            items = [i for i in items if i["banned"] is want]
+
+        return _web.json_response({
+            "success": True, "total": total, "page": page, "size": size,
+            "pages": max(1, (total + size - 1) // size), "items": items,
+        })
+
+    @_register_admin_route("GET", "/api/ext/xiuxian/overview")
+    async def _api_overview(request):
+        """全服概览：人数、经济、状态分布。"""
+        from aiohttp import web as _web
+
+        db = _plugin.db
+        async with db.conn.execute(
+            "SELECT COUNT(*), SUM(gold), SUM(experience), MAX(level_index) FROM players"
+        ) as cur:
+            count, gold_sum, exp_sum, max_level = await cur.fetchone()
+        async with db.conn.execute(
+            "SELECT state, COUNT(*) FROM players GROUP BY state ORDER BY COUNT(*) DESC"
+        ) as cur:
+            states = [{"state": r[0] or "未知", "count": r[1]} for r in await cur.fetchall()]
+        async with db.conn.execute(
+            "SELECT cultivation_type, COUNT(*) FROM players GROUP BY cultivation_type ORDER BY COUNT(*) DESC"
+        ) as cur:
+            jobs = [{"type": r[0] or "未知", "count": r[1]} for r in await cur.fetchall()]
+        async with db.conn.execute(
+            "SELECT COUNT(*) FROM players WHERE last_check_in_date = date('now','localtime')"
+        ) as cur:
+            today_checkin = (await cur.fetchone())[0]
+        level_data = _plugin.config_manager.get_level_data("灵修")
+        return _web.json_response({
+            "success": True,
+            "count": count or 0,
+            "gold_sum": gold_sum or 0,
+            "exp_sum": exp_sum or 0,
+            "max_level": max_level or 0,
+            "max_level_name": level_data[min(len(level_data) - 1, max_level or 0)]["level_name"] if level_data else "",
+            "states": states,
+            "jobs": jobs,
+            "today_checkin": today_checkin or 0,
+        })
+
+    @_register_admin_route("GET", "/api/ext/xiuxian/player")
+    async def _api_player_detail(request):
+        """单个玩家全部字段 + 封禁状态。"""
+        from aiohttp import web as _web
+
+        uid = (request.query.get("uid") or "").strip()
+        if not uid:
+            return _web.json_response({"success": False, "message": "缺少 uid"}, status=400)
+        row = await _fetch_player_row(uid)
+        if not row:
+            return _web.json_response({"success": False, "message": "玩家不存在"}, status=404)
+        row["banned"] = await _is_banned(uid)
+        try:
+            row["level_name"] = _plugin.config_manager.get_level_data(
+                row.get("cultivation_type") or "灵修"
+            )[int(row.get("level_index") or 0)]["level_name"]
+        except Exception:
+            row["level_name"] = ""
+        return _web.json_response({"success": True, "player": row})
+
+    @_register_admin_route("POST", "/api/ext/xiuxian/player/update")
+    async def _api_player_update(request):
+        """修改玩家字段：mode = set（默认）/ add（数值增减）。"""
+        from aiohttp import web as _web
+
+        try:
+            body = await request.json()
+        except Exception:
+            return _web.json_response({"success": False, "message": "请求体不是合法 JSON"}, status=400)
+        uid = str(body.get("uid") or "").strip()
+        fields = body.get("fields") or {}
+        mode = (body.get("mode") or "set").lower()
+        if not uid or not isinstance(fields, dict) or not fields:
+            return _web.json_response({"success": False, "message": "缺少 uid 或 fields"}, status=400)
+
+        row = await _fetch_player_row(uid)
+        if not row:
+            return _web.json_response({"success": False, "message": "玩家不存在"}, status=404)
+
+        sets, params, applied = [], [], []
+        for key, value in fields.items():
+            if key not in _EDITABLE_PLAYER_FIELDS:
+                return _web.json_response({"success": False, "message": f"字段不可修改: {key}"}, status=400)
+            if key in _NUMERIC_PLAYER_FIELDS:
+                try:
+                    num = int(value)
+                except (TypeError, ValueError):
+                    return _web.json_response({"success": False, "message": f"{key} 需要整数"}, status=400)
+                if mode == "add":
+                    sets.append(f"{key} = MAX(0, COALESCE({key},0) + ?)")
+                    params.append(num)
+                else:
+                    sets.append(f"{key} = ?")
+                    params.append(max(0, num))
+            else:
+                if key == "user_name":
+                    text = str(value).strip()
+                    ok, err = _validate_dao_name(text)
+                    if not ok:
+                        return _web.json_response({"success": False, "message": err}, status=400)
+                    exist = await _plugin.db.get_player_by_name(text)
+                    if exist and exist.user_id != uid:
+                        return _web.json_response(
+                            {"success": False, "message": f"道号『{text}』已被占用"}, status=409)
+                    value = text
+                sets.append(f"{key} = ?")
+                params.append(str(value))
+            applied.append(key)
+
+        sql = f"UPDATE players SET {', '.join(sets)} WHERE user_id = ?"
+        await _plugin.db.conn.execute(sql, params + [uid])
+        await _plugin.db.conn.commit()
+        _logger.info(f"【修仙插件】管理面板修改玩家 {uid}: {applied} (mode={mode})")
+        return _web.json_response({"success": True, "applied": applied,
+                                   "player": await _fetch_player_row(uid)})
+
+    @_register_admin_route("POST", "/api/ext/xiuxian/player/action")
+    async def _api_player_action(request):
+        """快捷操作：解卡/封禁/解封/改名/发称号/删除。"""
+        from aiohttp import web as _web
+
+        try:
+            body = await request.json()
+        except Exception:
+            return _web.json_response({"success": False, "message": "请求体不是合法 JSON"}, status=400)
+        uid = str(body.get("uid") or "").strip()
+        action = (body.get("action") or "").strip()
+        if not uid or not action:
+            return _web.json_response({"success": False, "message": "缺少 uid 或 action"}, status=400)
+        if not await _fetch_player_row(uid):
+            return _web.json_response({"success": False, "message": "玩家不存在"}, status=404)
+
+        db = _plugin.db
+        if action == "unlock":
+            try:
+                await db.ext.set_user_busy(uid, 0, 0, extra_data={})
+            except Exception:
+                pass
+            await db.conn.execute(
+                "UPDATE players SET state='空闲', cultivation_start_time=0 WHERE user_id=?", (uid,))
+            await db.conn.commit()
+            return _web.json_response({"success": True, "message": "已重置为【空闲】"})
+        if action == "ban":
+            await _set_banned(uid, True)
+            return _web.json_response({"success": True, "message": "已封禁"})
+        if action == "unban":
+            await _set_banned(uid, False)
+            return _web.json_response({"success": True, "message": "已解封"})
+        if action == "delete":
+            await db.delete_player_cascade(uid)
+            await _set_banned(uid, False)
+            return _web.json_response({"success": True, "message": "角色已删除"})
+        if action == "title":
+            title = str(body.get("title") or "").strip()
+            if not title:
+                return _web.json_response({"success": False, "message": "缺少 title"}, status=400)
+            await db.update_player_fields(uid, title=title)
+            return _web.json_response({"success": True, "message": f"已发放称号【{title}】"})
+        return _web.json_response({"success": False, "message": f"未知操作: {action}"}, status=400)
+
+except Exception as e:  # pragma: no cover
+    _logger.warning(f"【修仙插件】玩家管理接口注册失败: {e}")
 
 
 # ---- 指令注册（import 阶段完成，供框架收集） ----
