@@ -5052,13 +5052,50 @@ _BUTTON_MAP = {
 }
 
 
-def _command_buttons(cmd: str):
-    """按触发指令取快捷按钮（无配置返回 None）。"""
+# 未在 _BUTTON_MAP 里单独配置的指令，按关键字归类给一组通用按钮，
+# 保证「每条指令都有按钮」，而不是只有 40 多条常用指令才有。
+_ACTION_RULES = [
+    (("闭关", "出关", "突破", "悟道", "修炼", "化身", "洗髓", "丹炉"), ["闭关", "出关", "突破信息"]),
+    (("签到", "日常", "收取", "收获", "领取", "解卡", "求签", "运势"), ["一键日常", "我的信息", "签到"]),
+    (("排行", "榜", "天梯", "仙谱"), ["境界排行", "战力排行", "我的信息"]),
+    (("宗门", "长老", "传位", "踢出", "捐献", "建筑", "灵脉"), ["我的宗门", "宗门任务", "贡献商店"]),
+    (("银行", "存", "取灵石", "利息", "贷款", "还款", "流水"), ["银行", "领取利息", "我的信息"]),
+    (("丹", "药", "炼", "炉", "火候"), ["丹阁", "丹药背包", "丹药图鉴"]),
+    (("装备", "武器", "防具", "强化", "洗练", "储物戒", "取出", "赠予"), ["我的装备", "储物戒", "强化"]),
+    (("买", "坊市", "黑市", "商人", "拍卖", "竞拍", "原石", "红包", "竞价"), ["坊市", "丹阁", "储物戒"]),
+    (("决斗", "切磋", "心魔", "boss", "Boss", "镇妖塔", "除妖", "妖", "魔潮", "巢穴", "传承", "斗法"), ["我的装备", "我的信息", "天梯"]),
+    (("任务", "悬赏", "历练", "秘境", "押镖", "劫镖", "历练", "奇遇"), ["任务榜", "悬赏令", "我的信息"]),
+    (("灵田", "种植", "施肥", "杂交", "季节", "灵眼", "洞天", "灵兽", "灵植"), ["一键日常", "我的灵田", "我的洞天"]),
+    (("结契", "道侣", "双修", "师徒", "拜师", "出师", "仙灵", "红包", "行善", "功德"), ["我的信息", "修仙帮助"]),
+    (("天气", "黄历", "日历", "灵潮", "群史", "回忆录", "成就", "称号"), ["我的信息", "修仙帮助"]),
+]
+_DEFAULT_ACTIONS = ["我的信息", "一键日常", "修仙帮助"]
+
+
+def _command_actions(cmd: str) -> list:
+    """取该指令的推荐“下一步”指令列表（按钮与卡片蓝字共用同一份）。"""
     rows = _BUTTON_MAP.get(cmd)
-    if not rows:
-        return None
-    return [[{"text": label, "data": f"/{label}", "type": 2, "style": 1, "enter": True}
-             for label in row] for row in rows]
+    if rows:
+        return [label for row in rows for label in row]
+    for keywords, actions in _ACTION_RULES:
+        if any(k in (cmd or "") for k in keywords):
+            return actions
+    return _DEFAULT_ACTIONS
+
+
+def _command_buttons(cmd: str):
+    """按触发指令生成快捷键盘（每条指令都有，最多 2 行 × 3 列）。"""
+    actions = _command_actions(cmd)[:6]
+    rows = [actions[i:i + 3] for i in range(0, len(actions), 3)]
+    buttons = []
+    for r, row in enumerate(rows):
+        buttons.append([
+            {"text": label, "data": f"/{label}", "type": 2,
+             "style": 4 if (r == 0 and i == 0) else 1,   # 首个按钮蓝底，突出主操作
+             "enter": True}
+            for i, label in enumerate(row)
+        ])
+    return buttons or None
 
 
 async def _reply_text(raw, text: str, cmd: str = "", *, first: bool = True):
@@ -5071,9 +5108,13 @@ async def _reply_text(raw, text: str, cmd: str = "", *, first: bool = True):
     content = str(text)
     buttons = _command_buttons(cmd) if first else None
     if _use_markdown(getattr(raw, "appid", None)):
-        # 有快捷按钮的指令不再把正文 /指令 转成蓝字，避免与按钮重复
-        if not buttons:
-            content = _linkify_commands(content)
+        # 所有指令：正文里的 /指令 一律转成可点击蓝字
+        content = _linkify_commands(content)
+        # 正文本身不含指令时，补一行推荐指令（保证每条回复都有可点击蓝字）
+        if first and "<qqbot-cmd-input" not in content:
+            hint = _card_hint_line(cmd)
+            if hint:
+                content = f"{content}\n{hint}"
         if first:
             prefix = _mention_prefix(raw)
             if prefix:
@@ -5143,13 +5184,9 @@ def _card_cache_key(path, data) -> str:
 
 
 def _card_hint_line(cmd: str) -> str:
-    """卡片下方的可点击指令提示行（取自快捷按钮配置）。"""
-    rows = _BUTTON_MAP.get(cmd) or []
-    labels = [label for row in rows for label in row][:4]
-    if not labels:
-        labels = ["修仙帮助"]
-    raw = " · ".join(f"/{label}" for label in labels)
-    return _linkify_commands(raw)
+    """卡片下方的可点击指令提示行（与按钮同源，保证每张卡片都有蓝字）。"""
+    labels = _command_actions(cmd)[:4]
+    return _linkify_commands(" · ".join(f"/{label}" for label in labels))
 
 
 async def _send_image(raw, path, cmd: str = "", first: bool = True):
