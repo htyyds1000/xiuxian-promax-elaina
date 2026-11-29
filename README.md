@@ -3,8 +3,11 @@
 自 [astrbot_plugin_xiuxian_promax](https://github.com/uuapi/astrbot_plugin_xiuxian_promax) 完整迁移至 [ElainaBot_v2](https://github.com/ElainaCore/ElainaBot_v2) 框架的文字修仙放置游戏插件。
 
 - **版本**：v3.55.1
-- **规模**：272 条指令 · 87 个玩法管理器 · 31 个指令处理器
+- **规模**：274 条指令 · 87 个玩法管理器 · 31 个指令处理器
 - **许可证**：AGPL-3.0
+
+> 👉 **新玩家请先看 [新手教程.md](新手教程.md)** —— 从创建角色、职业选择、闭关突破，到每日清单、避坑问答与指令速查，一篇看完就能上手。
+> 管理员可通过 Web 面板侧栏「模拟修仙」打开图形化配置页（14 组 79 项）。
 
 ## 安装
 
