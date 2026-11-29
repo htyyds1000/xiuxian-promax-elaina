@@ -93,25 +93,23 @@ class BugFixV3528(unittest.IsolatedAsyncioTestCase):
     # ---------- R2-2 赠予原子化与过期清理 ----------
 
     async def test_r2_gift_send_atomic(self):
-        # 注入 At/Plain 替身（handler 从消息链解析赠予目标与文本）
+        # 目标来自框架的 event.mentions（dict 列表，openid 即玩家 user_id），
+        # 物品文本来自 Plain 组件 —— 与 ElainaBot 真实事件结构一致
         from elainabot_xiuxian.handlers import storage_ring_handler as _srh
-
-        class _FakeAt:
-            def __init__(self, qq):
-                self.qq = qq
 
         class _FakePlain:
             def __init__(self, text):
                 self.text = text
 
-        _srh.At, _srh.Plain = _FakeAt, _FakePlain
+        _srh.Plain = _FakePlain
         await self.new_player("gs_s", gold=0)
         await self.new_player("gs_r", gold=0)
         sender = await self.db.get_player_by_id("gs_s")
         await self.ring.store_item(sender, "测试矿", 3, silent=True)
         sender = await self.db.get_player_by_id("gs_s")
         ev = FakeEvent("gs_s")
-        ev.message_obj.message = [_FakeAt("gs_r"), _FakePlain("测试矿 2")]
+        ev.mentions = [{"id": "gs_r", "member_openid": "gs_r", "is_you": False, "bot": False, "scope": "single"}]
+        ev.message_obj.message = [_FakePlain("测试矿 2")]
         await drain(self.sr_handler.handle_gift_item(ev, ""))
         fresh = await self.db.get_player_by_id("gs_s")
         items = json.loads(fresh.storage_ring_items)

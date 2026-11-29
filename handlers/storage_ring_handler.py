@@ -213,17 +213,13 @@ class StorageRingHandler:
         message_chain = event.message_obj.message if hasattr(event, 'message_obj') and event.message_obj else []
         
         for comp in message_chain:
-            if isinstance(comp, At):
-                # 兼容多种At属性名
-                if target_id is None:
-                    if hasattr(comp, 'qq'):
-                        target_id = str(comp.qq)
-                    elif hasattr(comp, 'target'):
-                        target_id = str(comp.target)
-                    elif hasattr(comp, 'uin'):
-                        target_id = str(comp.uin)
-            elif isinstance(comp, Plain):
+            if isinstance(comp, Plain):
                 text_parts.append(comp.text)
+
+        # 目标解析优先走框架 mentions（@某人，其 id 是 openid 而非纯数字）
+        from .utils import resolve_target_id
+
+        target_id = await resolve_target_id(self.db, event, "")
 
         # 合并文本内容并移除命令前缀
         text_content = "".join(text_parts).strip()

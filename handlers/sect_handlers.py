@@ -5,6 +5,7 @@ from ..compat.api.all import At
 from ..managers.sect_manager import SectManager
 from ..data.data_manager import DataBase
 from ..models_extended import UserStatus
+from .utils import resolve_target_id
 
 class SectHandlers:
     def __init__(self, db: DataBase, sect_mgr: SectManager, config_manager=None):
@@ -113,15 +114,8 @@ class SectHandlers:
     async def handle_kick_member(self, event: MessageEvent, target: str):
         """踢出宗门成员"""
         user_id = event.get_sender_id()
-        target_id = None
-        for component in event.message_obj.message:
-            if isinstance(component, At):
-                target_id = str(component.qq)
-                break
-        
-        if not target_id:
-            if target.isdigit(): target_id = target
-        
+        target_id = await resolve_target_id(self.db, event, target)
+
         if not target_id:
             yield event.plain_result("❌ 请指定要踢出的成员（At或输入ID）")
             return
@@ -132,15 +126,8 @@ class SectHandlers:
     async def handle_transfer(self, event: MessageEvent, target: str):
         """宗主传位"""
         user_id = event.get_sender_id()
-        target_id = None
-        for component in event.message_obj.message:
-            if isinstance(component, At):
-                target_id = str(component.qq)
-                break
-        
-        if not target_id and target.isdigit():
-             target_id = target
-             
+        target_id = await resolve_target_id(self.db, event, target)
+
         if not target_id:
             yield event.plain_result("❌ 请指定传位目标（At或输入ID）")
             return
@@ -151,15 +138,8 @@ class SectHandlers:
     async def handle_position_change(self, event: MessageEvent, target: str, position: int):
         """职位变更"""
         user_id = event.get_sender_id()
-        target_id = None
-        for component in event.message_obj.message:
-            if isinstance(component, At):
-                target_id = str(component.qq)
-                break
-        
-        if not target_id and target.isdigit():
-             target_id = target
-             
+        target_id = await resolve_target_id(self.db, event, target)
+
         if not target_id:
             yield event.plain_result("❌ 请指定目标（At或输入ID）")
             return
@@ -192,13 +172,7 @@ class SectHandlers:
             yield event.plain_result("❌ 当前没有宗门大比活动。")
             return
             
-        target_id = None
-        for component in event.message_obj.message:
-            if isinstance(component, At):
-                target_id = str(component.qq)
-                break
-        if not target_id and target.strip().lstrip("@").isdigit():
-            target_id = target.strip().lstrip("@")
+        target_id = await resolve_target_id(self.db, event, target)
 
         if not target_id or target_id == user_id:
             yield event.plain_result("❌ 请使用 @某人 指定你的对手，且不能挑战自己。")

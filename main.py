@@ -610,25 +610,25 @@ class XiuXianPlugin(Star):
         except Exception:
             return ""
 
-    def _extract_at_target(self, event, arg: str = "") -> str:
-        """统一的 @目标 解析：At组件 > CQ码文本 > 纯数字，排除发送者自己"""
-        from .compat.api.all import At
-        sender_id = str(event.get_sender_id())
-        if hasattr(event, "message_obj") and event.message_obj:
-            for comp in (event.message_obj.message or []):
-                if isinstance(comp, At):
-                    for attr in ("qq", "target", "uin"):
-                        v = getattr(comp, attr, None)
-                        if v and str(v) != sender_id:
-                            return str(v)
+    async def _extract_at_target(self, event, arg: str = "") -> str:
+        """统一的目标解析：框架 mentions（@某人） > 道号 > CQ码/纯数字ID。
+
+        修复：ElainaBot 里被 @ 用户来自 event.mentions（dict 列表，id 是 openid，
+        **不是纯数字**），旧实现靠 At 组件 + isdigit 判定，导致「决斗 @某人」永远识别不到。
+        现在直接按框架结构解析，并且允许用道号指定目标（/决斗 李逍遥）。
+        """
+        target_id = await resolve_target_id(self.db, event, arg)
+        if target_id:
+            return target_id
+        # 兜底：CQ 码文本（部分适配器会把 @ 转成 [CQ:at,qq=xxx] 塞进正文）
         if arg:
-            cleaned = arg.strip()
-            cq = re.search(r'\[CQ:at,qq=(\d{5,})\]', cleaned)
+            try:
+                sender_id = str(event.get_sender_id())
+            except Exception:
+                sender_id = ""
+            cq = re.search(r'\[CQ:at,qq=([^\]]+)\]', arg)
             if cq and cq.group(1) != sender_id:
                 return cq.group(1)
-            c2 = cleaned.lstrip("@").strip()
-            if c2.isdigit() and len(c2) >= 5 and c2 != sender_id:
-                return c2
         return ""
 
     def _safe_int(self, val: str, default: int = 0, lo: int = None, hi: int = None) -> int:
@@ -2211,7 +2211,7 @@ class XiuXianPlugin(Star):
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
             return
-        target_id = self._extract_at_target(event, target)
+        target_id = await self._extract_at_target(event, target)
         if not target_id:
             yield event.plain_result(
                 "❌ 未识别到目标！请 @对方。\n"
@@ -2572,7 +2572,7 @@ class XiuXianPlugin(Star):
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
             return
-        master_id = self._extract_at_target(event, target)
+        master_id = await self._extract_at_target(event, target)
         if not master_id:
             yield event.plain_result(
                 "🎓【拜师系统】\n"
@@ -2595,7 +2595,7 @@ class XiuXianPlugin(Star):
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
             return
-        disciple_id = self._extract_at_target(event, target)
+        disciple_id = await self._extract_at_target(event, target)
         if not disciple_id:
             yield event.plain_result("用法：/出师 @你的弟子（弟子需达筑基期）")
             return
@@ -2609,7 +2609,7 @@ class XiuXianPlugin(Star):
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
             return
-        disciple_id = self._extract_at_target(event, target)
+        disciple_id = await self._extract_at_target(event, target)
         if not disciple_id:
             yield event.plain_result("用法：/逐出师门 @你的弟子")
             return
@@ -3194,7 +3194,7 @@ class XiuXianPlugin(Star):
         if not mentor:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
             return
-        target_id = self._extract_at_target(event, target)
+        target_id = await self._extract_at_target(event, target)
         if not target_id:
             yield event.plain_result("❌ 请 @对方 指定受功的后辈。用法：/传功 @道友")
             return
@@ -3392,7 +3392,7 @@ class XiuXianPlugin(Star):
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
             return
-        target_id = self._extract_at_target(event, target)
+        target_id = await self._extract_at_target(event, target)
         if not target_id:
             yield event.plain_result(
                 "🤝【悬赏助力】\n"
@@ -4011,7 +4011,7 @@ class XiuXianPlugin(Star):
         if not player:
             yield event.plain_result("❌ 道友尚未踏入仙途。")
             return
-        target_id = self._extract_at_target(event)
+        target_id = await self._extract_at_target(event)
         if not target_id:
             yield event.plain_result("用法：/结契 @道友（对方发送 /接受结契 确认，5 分钟内有效）")
             return
@@ -4264,20 +4264,8 @@ class XiuXianPlugin(Star):
             yield event.plain_result("❌ 你没有管理员权限！")
             return
 
-        # 1. 尝试获取被 @ 的玩家 ID
-        at_id = None
-        if hasattr(event, "message_obj") and event.message_obj:
-            from .compat.api.all import At
-            for comp in event.message_obj.message:
-                if isinstance(comp, At):
-                    at_id = str(comp.qq)
-                    break
-                elif isinstance(comp, str) and "[CQ:at,qq=" in comp:
-                    import re
-                    m = re.search(r"\[CQ:at,qq=(\d+)\]", comp)
-                    if m:
-                        at_id = m.group(1)
-                        break
+        # 1. 被 @ 的目标：走框架 mentions（openid 不是纯数字），并兼容道号 / 数字 ID
+        at_id = await resolve_target_id(self.db, event, "")
 
         # 2. 暴力提取纯文本，防止 @ 组件剥离导致错位
         try:
@@ -4401,7 +4389,7 @@ class XiuXianPlugin(Star):
         # ================= 重置状态 =================
         elif sub == "发称号":
             # /仙界管理 发称号 <ID或@> <称号名>
-            target_id = self._extract_at_target(event, arg1)
+            target_id = await self._extract_at_target(event, arg1)
             tid = target_id or (arg1 if arg1.isdigit() else "")
             title_name = arg2.strip()
             if not tid or not title_name:
@@ -4918,12 +4906,17 @@ def _coerce_value(value, value_type, default):
     return value if value is not None else default
 
 
-def _parse_command_args(func, remaining: str) -> dict:
+def _parse_command_args(func, remaining: str, mention_offset: bool = False) -> dict:
     """把指令后文本按方法签名映射为关键字参数。
 
     与 AstrBot filter.command 语义对齐：
       - 单参数  -> 整段剩余文本
       - 多参数  -> 按空白切分，最后一个参数接收剩余全部
+
+    mention_offset：消息里存在真正的 @提及（框架的 mentions）时为 True。
+    因为 ElainaBot 会把 @ 从正文里剥掉，像「/职位变更 @人 1」这种
+    「@目标 + 参数」的签名，切分后会整体错位（1 被当成 target），
+    这里补一个占位 token 让位置重新对齐。
     """
     target = func
     while hasattr(target, "__wrapped__"):
@@ -4939,6 +4932,8 @@ def _parse_command_args(func, remaining: str) -> dict:
     if len(params) == 1:
         return {params[0]: remaining}
     tokens = remaining.split()
+    if mention_offset and len(params) >= 2:
+        tokens = ["", *tokens]
     out = {}
     n = len(params)
     for i in range(n - 1):
@@ -4990,7 +4985,8 @@ def _make_command(plugin, cmd, desc, func):
         except Exception:
             pass
         remaining = match.group(1) if match and match.groups() else ""
-        kwargs = _parse_command_args(func, remaining)
+        has_mention = bool(getattr(event, "mentions", None))
+        kwargs = _parse_command_args(func, remaining, mention_offset=has_mention)
         async for r in func(plugin, shim, **kwargs):
             await _send_result(shim, r)
 
@@ -5002,15 +4998,69 @@ def _make_command(plugin, cmd, desc, func):
 _plugin = XiuXianPlugin(_ShimContext(), PluginConfig(_load_config()))
 
 
+def _normalize_event_mentions(event):
+    """规范化群消息里的 @ 提及（框架 before_event 管道钩子）。
+
+    要解决的两件事：
+      1. 框架 sanitize_content 的正则是 `<@!?[A-Za-z0-9]+>`，当 openid 含有 `-`/`_`
+         时残留的 `<@!xxx>` 会让「^/指令」锚定匹配失败 → 表现为指令毫无反应；
+      2. 个别适配器不给 mentions 项补 member_openid，只有通用 id，
+         这里统一补齐，保证后续目标解析能拿到与 event.user_id 同一命名空间的 id。
+    """
+    try:
+        content = getattr(event, "content", "") or ""
+        if not content:
+            return event
+        cleaned = _strip_at_markers(content)
+        if cleaned != content:
+            event.content = cleaned
+            if not getattr(event, "raw_content", ""):
+                event.raw_content = cleaned
+        mentions = getattr(event, "mentions", None)
+        if isinstance(mentions, list):
+            for mention in mentions:
+                if isinstance(mention, dict) and not mention.get("member_openid"):
+                    fallback = mention.get("id") or mention.get("user_openid")
+                    if fallback:
+                        mention["member_openid"] = fallback
+    except Exception:
+        pass
+    return event
+
+
+_XIUXIAN_HOOK_OWNER = "xiuxian-promax-elaina"
+
+
+def _register_event_hooks():
+    try:
+        from core.module.hook import get_hook_manager
+
+        get_hook_manager().register("before_event", _normalize_event_mentions,
+                                    owner=_XIUXIAN_HOOK_OWNER, priority=50)
+    except Exception as e:  # pragma: no cover
+        _logger.warning(f"【修仙插件】before_event 钩子注册失败（@ 清洗将回退框架默认行为）: {e}")
+
+
+def _unregister_event_hooks():
+    try:
+        from core.module.hook import get_hook_manager
+
+        get_hook_manager().unregister_owner(_XIUXIAN_HOOK_OWNER)
+    except Exception:
+        pass
+
+
 @on_load
 async def _xiuxian_on_load():
     await _plugin.initialize()
+    _register_event_hooks()
 
 
 @on_unload
 async def _xiuxian_on_unload():
     await _plugin.terminate()
     try:
+        _unregister_event_hooks()
         _unregister_config_page()
         _unregister_players_page()
     except Exception:
@@ -5196,7 +5246,11 @@ async def _set_banned(uid: str, banned: bool) -> None:
     await _plugin.db.ext.set_system_config(f"admin_ban_{uid}", "1" if banned else "")
 
 
-from .handlers.utils import validate_dao_name as _validate_dao_name
+from .handlers.utils import (
+    validate_dao_name as _validate_dao_name,
+    resolve_target_id,
+    strip_at_markers as _strip_at_markers,
+)
 
 try:
     from core.plugin.web_pages import register_route as _register_admin_route

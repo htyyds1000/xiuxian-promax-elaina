@@ -21,16 +21,10 @@ class DualCultivationHandlers:
     @player_required
     async def handle_dual_request(self, player: Player, event: MessageEvent, target: str = ""):
         """发起双修"""
-        # 尝试从 message chain 中获取 at
-        target_id = None
-        for component in event.message_obj.message:
-            if isinstance(component, At):
-                target_id = str(component.qq) # 假设是 QQ 适配器
-                break
-        
-        if not target_id:
-            # 尝试从 target 参数中提取
-            target_id = self._extract_user_id(target)
+        # 目标解析：走框架 mentions（@某人）优先，其次道号 / 数字 ID
+        from .utils import resolve_target_id
+
+        target_id = await resolve_target_id(self.db, event, target)
         
         if not target_id:
             yield event.plain_result(

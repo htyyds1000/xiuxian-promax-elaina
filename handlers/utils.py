@@ -47,6 +47,107 @@ async def display_name(db, user_id, default: str = "无名道友") -> str:
     return default
 
 
+# ===== @ 提及（ElainaBot mentions）解析 =====
+# 框架 core/message/parsers/group.py 里 event.mentions 是 **dict 列表**：
+#   {"id": ..., "member_openid": ..., "member_nickname": ..., "is_you": bool, "bot": bool, "scope": "single|all"}
+# 且 openid 不是纯数字（形如 8A1B2C3D...，可能带 - _），旧实现用 getattr + isdigit 判定，
+# 导致「决斗 @某人」永远识别不到对手。这里统一按框架真实结构解析。
+_AT_MARK_RE = re.compile(r"<@!?[^>\s]{1,120}>")
+_MENTION_ID_KEYS = ("member_openid", "user_openid", "id", "member_id", "uin")
+
+
+def strip_at_markers(text: str) -> str:
+    """去掉消息里的 <@!openid> 标记。
+
+    框架的 sanitize_content 用的正则是 <@!?[A-Za-z0-9]+>，openid 含 ``-``/``_`` 时会漏，
+    残留的标记会让「^/指令」锚定匹配失败（表现为指令毫无反应）。
+    """
+    return _AT_MARK_RE.sub("", text or "").strip()
+
+
+def _mention_field(mention, key):
+    if isinstance(mention, dict):
+        return mention.get(key)
+    return getattr(mention, key, None)
+
+
+def mention_users(event, exclude_ids=()) -> list:
+    """把框架的 mentions 归一化成 [{"id","name","bot"}]，自动跳过 @机器人自己 与 @全体。"""
+    try:
+        raw = event.get_mentions() if hasattr(event, "get_mentions") else getattr(event, "mentions", None)
+    except Exception:
+        raw = None
+    if not isinstance(raw, list):
+        return []
+    exclude = {str(x) for x in exclude_ids if x}
+    out, seen = [], set()
+    for mention in raw:
+        if _mention_field(mention, "is_you") is True:
+            continue                      # @的是机器人自己
+        if str(_mention_field(mention, "scope") or "") == "all":
+            continue                      # @全体成员
+        uid = ""
+        for key in _MENTION_ID_KEYS:
+            value = _mention_field(mention, key)
+            if value:
+                uid = str(value)
+                break
+        if not uid or uid in exclude or uid in seen:
+            continue
+        seen.add(uid)
+        name = ""
+        for key in ("member_nickname", "nickname", "username"):
+            value = _mention_field(mention, key)
+            if value:
+                name = str(value)
+                break
+        out.append({"id": uid, "name": name, "bot": bool(_mention_field(mention, "bot"))})
+    return out
+
+
+async def resolve_target(db, event, arg: str = ""):
+    """把「@某人 / 道号 / 数字ID」解析成目标玩家，返回 (player 或 None, 候选ID)。
+
+    优先级：
+      1. 框架 mentions 里的第三方被 @ 用户（openid 直接就是玩家的 user_id）
+      2. 参数按【道号】查（/决斗 李逍遥 也能用）
+      3. 参数是纯数字则当作 user_id
+    提到的人如果还没建角色，返回 (None, 该 openid)，调用方可据此提示「对方尚未踏入仙途」。
+    """
+    try:
+        sender = str(event.get_sender_id() or "")
+    except Exception:
+        sender = ""
+
+    mentions = mention_users(event, exclude_ids={sender})
+    for mention in mentions:
+        player = await db.get_player_by_id(mention["id"])
+        if player and player.user_id != sender:
+            return player, player.user_id
+
+    text = (arg or "").strip().lstrip("@").strip()
+    if text:
+        try:
+            player = await db.get_player_by_name(text)
+        except Exception:
+            player = None
+        if player and player.user_id != sender:
+            return player, player.user_id
+        if text.isdigit():
+            player = await db.get_player_by_id(text)
+            return player, text
+
+    if mentions:
+        return None, mentions[0]["id"]
+    return None, ""
+
+
+async def resolve_target_id(db, event, arg: str = "") -> str:
+    """只要 ID 的场景（多数 handler 已有自己的「未找到」提示）。"""
+    _player, target_id = await resolve_target(db, event, arg)
+    return target_id
+
+
 # 指令常量
 CMD_START_XIUXIAN = "我要修仙"
 CMD_PLAYER_INFO = "我的信息"

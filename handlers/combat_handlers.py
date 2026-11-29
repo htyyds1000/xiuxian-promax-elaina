@@ -59,47 +59,15 @@ class CombatHandlers:
             logger.error(f"写入战斗冷却失败: {e}")
 
     async def _get_target_id(self, event: MessageEvent, arg: str) -> str:
-        """解析目标ID（终极修复）"""
-        sender_id = str(event.get_sender_id())
-        self_id = ""
-        try:
-            if hasattr(event, "get_self_id"): self_id = str(event.get_self_id())
-            elif hasattr(event, "message_obj") and hasattr(event.message_obj, "self_id"): self_id = str(event.message_obj.self_id)
-        except Exception: pass
+        """解析决斗/切磋目标。
 
-        message_chain = []
-        if hasattr(event, "message_obj") and event.message_obj:
-            message_chain = getattr(event.message_obj, "message", []) or []
+        修复：ElainaBot 的被 @ 用户来自 event.mentions（dict 列表），其 id 是 openid，
+        形如 8A1B2C3D...，**不是纯数字**。旧实现要求 isdigit()，所以「决斗 @某人」永远
+        识别不到。现在统一走 utils.resolve_target：@提及 > 道号 > 数字ID。
+        """
+        from .utils import resolve_target_id
 
-        valid_at_ids = []
-        for component in message_chain:
-            candidate_str = ""
-            if isinstance(component, At):
-                for attr in ("qq", "target", "uin", "user_id"):
-                    val = getattr(component, attr, None)
-                    if val:
-                        candidate_str = str(val).lstrip("@")
-                        break
-            elif isinstance(component, str) and "[CQ:at,qq=" in component:
-                m = re.search(r"\[CQ:at,qq=(\d+)\]", component)
-                if m: candidate_str = m.group(1)
-
-            if candidate_str and candidate_str.isdigit():
-                if candidate_str != sender_id and candidate_str != self_id:
-                    valid_at_ids.append(candidate_str)
-
-        if valid_at_ids: return valid_at_ids[-1]
-        if arg:
-            cleaned = arg.strip().lstrip("@")
-            if cleaned.isdigit() and cleaned != sender_id and cleaned != self_id: return cleaned
-        
-        message_text = ""
-        if hasattr(event, "message_str"): message_text = event.message_str or ""
-        numbers = re.findall(r'\d{5,}', message_text)
-        for num in numbers:
-            if num != sender_id and num != self_id: return num
-                
-        return None
+        return await resolve_target_id(self.db, event, arg)
 
     def _calculate_equipment_bonus(self, player) -> dict:
         bonus = {"atk": 0, "defense": 0}

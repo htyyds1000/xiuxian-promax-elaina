@@ -18,16 +18,10 @@ class RobberyHandlers:
 
     @player_required
     async def handle_rob(self, player: Player, event: MessageEvent, target: str = ""):
-        # 解析目标（从 At 中提取）
-        target_id = None
-        if hasattr(event, 'message_obj') and event.message_obj:
-            for comp in event.message_obj.message:
-                if isinstance(comp, At):
-                    target_id = str(comp.qq)
-                    break
-                    
-        if not target_id and target.strip().lstrip("@").isdigit():
-            target_id = target.strip().lstrip("@")
+        # 目标解析：框架 mentions（@某人）> 道号 > 数字 ID
+        from .utils import resolve_target_id
+
+        target_id = await resolve_target_id(self.db, event, target)
 
         if not target_id:
             yield event.plain_result("❌ 请使用 @某人 指定你要潜入的洞府对象。")
