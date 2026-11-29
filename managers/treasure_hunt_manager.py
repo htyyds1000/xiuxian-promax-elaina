@@ -112,7 +112,7 @@ class TreasureHuntManager:
 
         # CAS 抢占：以当前完整 JSON 为期望旧值，原子写入已领取状态
         active["claimed"] = True
-        active["claimed_by"] = player.user_name or player.user_id[:8]
+        active["claimed_by"] = player.user_name or "无名道友"
         old_raw = json.dumps({**active, "claimed": False, "claimed_by": None}, ensure_ascii=False)
         claimed = await self.db.ext.syscfg_cas(self._active_key(), json.dumps(active, ensure_ascii=False), old_raw)
         if not claimed:

@@ -96,7 +96,7 @@ class SpiritEyeManager:
         cursor = await self.db.conn.execute(
             """UPDATE spirit_eyes SET owner_id = ?, owner_name = ?, claim_time = ?, last_collect_time = ?
                WHERE eye_id = ? AND (owner_id IS NULL OR owner_id = '')""",
-            (player.user_id, player.user_name or player.user_id[:8], now, now, eye_id)
+            (player.user_id, player.user_name or "无名道友", now, now, eye_id)
         )
         if cursor.rowcount == 0:
             return False, "❌ 抢占失败，灵眼已被他人占据。"

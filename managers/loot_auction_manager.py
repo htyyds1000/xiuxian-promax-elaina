@@ -189,7 +189,7 @@ class LootAuctionManager:
                     + (f"（退回旧出价 {refund:,} 后需再扣 {net:,}）。" if refund else "。")
                 )
 
-            bids[player.user_id] = {"amount": amount, "name": player.user_name or player.user_id[:8]}
+            bids[player.user_id] = {"amount": amount, "name": player.user_name or "无名道友"}
             new_state = {**state, "bids": bids}
 
             # CAS：出价记录抢占（失败=他人已抢先出价，退回本笔净托管后重读重试）
@@ -202,7 +202,7 @@ class LootAuctionManager:
             remain = max(0, state["end_ts"] - now)
             rank = 1 + sum(1 for u, i in bids.items() if u != player.user_id and i.get("amount", 0) > amount)
             lines = [
-                f"🔨 竞价成功！【{player.user_name or player.user_id[:8]}】出价 {amount:,} 灵石"
+                f"🔨 竞价成功！【{player.user_name or '无名道友'}】出价 {amount:,} 灵石"
                 f"（已托管{'，退回旧出价 ' + format(refund, ',') + ' 灵石' if refund else ''}）",
                 f"📊 当前排名：第 {rank} 名 · 剩余 {remain // 60} 分 {remain % 60} 秒",
             ]

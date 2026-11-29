@@ -26,7 +26,7 @@ class EquipmentHandler:
     @player_required
     async def handle_show_equipment(self, player: Player, event: MessageEvent):
         """显示玩家当前装备"""
-        display_name = event.get_sender_name()
+        display_name = player.user_name or "无名道友"
 
         # 获取所有已装备物品
         equipped_items = self.equipment_manager.get_equipped_items(

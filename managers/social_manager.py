@@ -319,7 +319,7 @@ class SocialManager:
         return True, (
             f"🍚 拜师成功！\n"
             f"━━━━━━━━━━━━━━━\n"
-            f"你跪奉茶盏，正式拜【{master.user_name or master_id[:8]}】为师！\n"
+            f"你跪奉茶盏，正式拜【{master.user_name or '无名道友'}】为师！\n"
             f"💡 师父在你每次突破时获得师德点（可在 /师德商店 兑换奖励）\n"
             f"💡 当你达到筑基期（境界3）后，师父可用 /出师 为你出师，双方获大礼"
         )
@@ -338,7 +338,7 @@ class SocialManager:
         master = await self.db.get_player_by_id(rel["master_id"])
         if not master:
             return False, ""
-        mname = master.user_name or rel["master_id"][:8]
+        mname = master.user_name or "无名道友"
         # v3.25.5 修复：master 是加成后重新读取的，这里不能再 +gain（原显示双计）
         return True, f"\n🎓 你的突破令师父【{mname}】欣喜，师德 +{gain}（当前 {master.virtue_points}）"
 
@@ -416,7 +416,7 @@ class SocialManager:
         if not d:
             return False, "❌ 弟子数据异常。"
         if d.level_index < 3:
-            dn = d.user_name or disciple_id[:8]
+            dn = d.user_name or "无名道友"
             return False, f"❌ 弟子【{dn}】尚未达到筑基期（境界3），尚需打磨。"
         # v3.41.0：出师考通过 → 奖励翻倍并消费标记
         passed = await self.db.ext.get_system_config(self._chukao_pass_key(disciple_id)) == "1"
@@ -439,7 +439,7 @@ class SocialManager:
             await self.db.ext.delete_system_config(self._chukao_pass_key(disciple_id))
         # v3.44.0：出师反哺师父威望 +10
         prestige = await self.db.ext.syscfg_adjust_number(self._prestige_key(master.user_id), 10)
-        dn = d.user_name or disciple_id[:8]
+        dn = d.user_name or "无名道友"
         bonus_note = "\n🪞 心魔试炼加成：全部奖励翻倍！" if passed else "\n💡 通过 /出师考 可让出师奖励翻倍（弟子每日可挑战）"
         prestige_note = f"\n🏛️ 师门威望 +10（当前 {prestige}）—— /师门威望 查看里程碑"
         return True, (

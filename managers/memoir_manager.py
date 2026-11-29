@@ -67,7 +67,7 @@ class MemoirManager:
         lines = [
             "📖【仙途回忆录】",
             "━━━━━━━━━━━━━━━",
-            f"📜 道号：{player.user_name or uid[:8]}" + (f" · 第 {reinc} 世" if reinc else " · 初入仙途"),
+            f"📜 道号：{player.user_name or '无名道友'}" + (f" · 第 {reinc} 世" if reinc else " · 初入仙途"),
             f"🧘 境界：{level_name} · 修为 {player.experience:,}",
             "━━━━━━━━━━━━━━━",
             "【⚔️ 战斗篇】",

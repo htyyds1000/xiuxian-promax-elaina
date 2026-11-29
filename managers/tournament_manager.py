@@ -179,7 +179,7 @@ class TournamentManager:
             player.physical_damage, player.magic_damage, player.cultivation_type
         )
         return CombatStats(
-            user_id=player.user_id, name=player.user_name or player.user_id[:8],
+            user_id=player.user_id, name=player.user_name or "无名道友",
             hp=hp, max_hp=hp, mp=mp, max_mp=mp, atk=atk,
         )
 

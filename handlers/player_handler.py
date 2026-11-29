@@ -235,7 +235,7 @@ class PlayerHandler:
     @player_required
     async def handle_player_info(self, player: Player, event: MessageEvent):
         """处理查看玩家信息"""
-        display_name = event.get_sender_name()
+        display_name = player.user_name or "无名道友"
         required_exp = player.get_required_exp(self.config_manager)
 
         await self.pill_manager.update_temporary_effects(player)

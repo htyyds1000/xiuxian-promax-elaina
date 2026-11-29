@@ -232,7 +232,7 @@ class DaoBetManager:
             new_bets[uid] = {
                 "side": side,
                 "amount": int(mine.get("amount", 0)) + amount,
-                "name": player.user_name or uid[:8],
+                "name": player.user_name or "无名道友",
             }
             new_state = {**cur,
                          f"{side}_pool": int(cur.get(f"{side}_pool", 0)) + amount,

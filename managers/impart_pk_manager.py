@@ -121,7 +121,7 @@ class ImpartPkManager:
                     total_per = row[1] + row[2] + row[3] + row[4] + row[5]
                     results.append({
                         "user_id": user_id,
-                        "user_name": player.user_name or user_id[:8],
+                        "user_name": player.user_name or "无名道友",
                         "atk_per": row[3],
                         "total_per": total_per
                     })

@@ -105,7 +105,7 @@ class TitleAuctionManager:
         # CAS 占坑
         record = json.dumps({
             "buyer": player.user_id,
-            "buyer_name": player.user_name or player.user_id[:8],
+            "buyer_name": player.user_name or "无名道友",
             "title": target["name"],
             "month": month,
         }, ensure_ascii=False)

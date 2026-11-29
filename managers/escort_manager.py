@@ -192,7 +192,7 @@ class EscortManager:
             hp, mp = self.combat_mgr.calculate_hp_mp(p.experience)
             atk = self.combat_mgr.calculate_atk(p.experience, p.atkpractice, 0, p.physical_damage, p.magic_damage, p.cultivation_type)
             return CombatStats(
-                user_id=p.user_id, name=p.user_name or p.user_id[:8],
+                user_id=p.user_id, name=p.user_name or "无名道友",
                 hp=hp, max_hp=hp, mp=mp, max_mp=mp, atk=atk,
                 element=(self.combat_mgr.get_element_from_name(p.main_technique)
                          or self.combat_mgr.get_element_from_name(p.weapon)),
@@ -234,7 +234,7 @@ class EscortManager:
                 from .enhance_systems import MailboxManager
                 await MailboxManager(self.db).send(
                     target_id, "镖局急报",
-                    f"你的镖车被【{attacker.user_name or attacker.user_id[:8]}】劫走 {robbed:,} 灵石！"
+                    f"你的镖车被【{attacker.user_name or '无名道友'}】劫走 {robbed:,} 灵石！"
                     f"（/悬赏助力 或 /押镖 重建家业）"
                 )
             except Exception:
@@ -252,7 +252,7 @@ class EscortManager:
                 f"{log}\n\n"
                 f"⚔️ 劫镖成功！\n"
                 f"━━━━━━━━━━━━━━━\n"
-                f"你从【{target.user_name or target_id[:8]}】的镖车上抢走 {robbed:,} 灵石！\n"
+                f"你从【{target.user_name or '无名道友'}】的镖车上抢走 {robbed:,} 灵石！\n"
                 f"🌑 劫镖为恶行，业力 +1；劫镖调息 10 分钟"
             )
         else:

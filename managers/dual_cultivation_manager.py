@@ -138,12 +138,12 @@ class DualCultivationManager:
         # 发起请求（持久化到数据库）
         await self._create_request(
             initiator.user_id,
-            initiator.user_name or initiator.user_id[:8],
+            initiator.user_name or "无名道友",
             target_id
         )
         
         return True, (
-            f"💕 已向【{target.user_name or target_id[:8]}】发起双修请求！\n"
+            f"💕 已向【{target.user_name or '无名道友'}】发起双修请求！\n"
             f"对方使用 /接受双修 或 /拒绝双修 响应。\n"
             f"请求将在5分钟后过期。"
         )

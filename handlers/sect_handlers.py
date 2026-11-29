@@ -61,7 +61,7 @@ class SectHandlers:
                 if card_enabled("CARD_SECT"):
                     sect = info["sect"]
                     owner = await self.db.get_player_by_id(sect.sect_owner)
-                    owner_name = (owner.user_name if owner and owner.user_name else str(sect.sect_owner))
+                    owner_name = (owner.user_name if owner and owner.user_name else "无名道友")
                     positions = self.sect_mgr.POSITIONS
                     card_path = await render_card_async(
                         "sect",

@@ -63,14 +63,14 @@ class ImpartPkHandlers:
             result_msg = (
                 f"🎉 传承挑战胜利！\n"
                 f"━━━━━━━━━━━━━━━\n"
-                f"对手：{target.user_name or target_id[:8]}\n"
+                f"对手：{target.user_name or '无名道友'}\n"
                 f"获得ATK传承：+{rewards.get('impart_atk_gain', 0):.2%}\n"
             )
         else:
             result_msg = (
                 f"💀 传承挑战失败...\n"
                 f"━━━━━━━━━━━━━━━\n"
-                f"对手：{target.user_name or target_id[:8]}\n"
+                f"对手：{target.user_name or '无名道友'}\n"
                 f"损失修为：-{rewards.get('exp_loss', 0):,}\n"
             )
         

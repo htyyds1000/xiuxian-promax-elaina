@@ -54,8 +54,8 @@ class MentorManager:
         )
         await db.conn.commit()
 
-        mname = mentor.user_name or mentor_id[:8]
-        jname = junior.user_name or junior_id[:8]
+        mname = mentor.user_name or "无名道友"
+        jname = junior.user_name or "无名道友"
         return True, (
             f"🏮【仙府传功】{mname} 指点 {jname} 修行！\n"
             "━━━━━━━━━━━━━━━\n"

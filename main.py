@@ -915,8 +915,8 @@ class XiuXianPlugin(Star):
                             if granted_any:
                                 broadcast = (
                                     f"🏆【月度盛典】新的一月，天道册封上月之最：\n"
-                                    f"  · 修为至尊：【{top_exp.user_name or top_exp.user_id[:8]}】\n"
-                                    f"  · 第一大善：【{top_karma.user_name or top_karma.user_id[:8]}】\n"
+                                    f"  · 修为至尊：【{top_exp.user_name or '无名道友'}】\n"
+                                    f"  · 第一大善：【{top_karma.user_name or '无名道友'}】\n"
                                     f"获得月度限定称号，全服敬仰！"
                                 )
                                 await self._broadcast_world_boss_spawn(broadcast)
@@ -2172,7 +2172,7 @@ class XiuXianPlugin(Star):
             return
         success, msg, _ = await self.escort_mgr.start_escort(player)
         if success:
-            player_name = player.user_name or str(player.user_id)[:8]
+            player_name = player.user_name or "无名道友"
             await self._broadcast_world_boss_spawn(
                 f"🛡️ 修士【{player_name}】接下了一趟灵石镖，正行走于官道之上...\n"
                 f"💡 可消耗【迷神香】发送 /劫镖 @此人 截取镖银！"
@@ -4526,7 +4526,7 @@ class XiuXianPlugin(Star):
             except Exception:
                 ring_txt = "?"
             yield event.plain_result(
-                f"🔬 深度档案 · {deep_target.user_name or uid[:8]}\n"
+                f"🔬 深度档案 · {deep_target.user_name or '无名道友'}\n"
                 f"━━━━━━━━━━━━━━━\n"
                 f"境界/修为：{deep_target.get_level(self.config_manager)} / {deep_target.experience:,}\n"
                 f"灵石/转生：{deep_target.gold:,} / {deep_target.reincarnation_count} 周\n"
@@ -5081,8 +5081,8 @@ async def _reply_text(raw, text: str, cmd: str = "", *, first: bool = True):
     elif first:
         prefix = _mention_prefix(raw)
         if prefix:
-            # 纯文本模式无法渲染 <@..>，用显示名代替
-            content = f"@{_display_of(raw)} {content}"
+            # 纯文本模式无法渲染 <@..>，用玩家自己取的道号代替（不用 QQ 昵称）
+            content = f"@{await _caller_name(raw)} {content}"
     try:
         if buttons:
             await raw.reply(content, buttons=buttons)
@@ -5093,11 +5093,16 @@ async def _reply_text(raw, text: str, cmd: str = "", *, first: bool = True):
         await raw.reply(str(text))
 
 
-def _display_of(raw_event) -> str:
-    for attr in ("member_nickname", "username"):
-        value = getattr(raw_event, attr, None)
-        if value:
-            return str(value)
+async def _caller_name(raw_event) -> str:
+    """发指令玩家的道号（玩家身份唯一标识，不用 QQ 昵称）。"""
+    try:
+        uid = getattr(raw_event, "user_id", None) or getattr(raw_event, "user_openid", None)
+        if uid:
+            player = await _plugin.db.get_player_by_id(str(uid))
+            if player and getattr(player, "user_name", ""):
+                return player.user_name
+    except Exception:
+        pass
     return "道友"
 
 
@@ -5661,6 +5666,282 @@ try:
         _logger.info(f"【修仙插件】管理面板修改玩家 {uid}: {applied} (mode={mode})")
         return _web.json_response({"success": True, "applied": applied,
                                    "player": await _fetch_player_row(uid)})
+
+    # ---------- 资产：物品 / 丹药 / 功法 / 装备 / 侧表 ----------
+
+    _ITEM_CATALOG_CACHE = {"data": None}
+
+    def _build_item_catalog():
+        """汇总配置里的全部可获取物品（名称 + 类型 + 阶位 + 参考价），供面板自动补全。"""
+        if _ITEM_CATALOG_CACHE["data"] is not None:
+            return _ITEM_CATALOG_CACHE["data"]
+        catalog, seen = [], set()
+
+        def _add(name, category, rank="", price=0, desc=""):
+            name = str(name or "").strip()
+            if not name or name in seen:
+                return
+            seen.add(name)
+            catalog.append({"name": name, "type": category, "rank": rank,
+                            "price": int(price or 0), "desc": str(desc or "")[:60]})
+
+        base = Path(__file__).parent / "config"
+        for fname, category in (("items.json", ""), ("weapons.json", "武器"),
+                                ("techniques.json", "功法"), ("pills.json", "丹药"),
+                                ("utility_pills.json", "丹药"), ("exp_pills.json", "丹药")):
+            try:
+                data = json.loads((base / fname).read_text(encoding="utf-8"))
+            except Exception:
+                continue
+            entries = data.values() if isinstance(data, dict) else data
+            for entry in entries:
+                if isinstance(entry, dict) and entry.get("name"):
+                    _add(entry["name"], entry.get("type") or category or "物品",
+                         entry.get("rank", ""), entry.get("price", 0), entry.get("description", ""))
+        _ITEM_CATALOG_CACHE["data"] = catalog
+        return catalog
+
+    def _parse_json_col(raw):
+        try:
+            value = json.loads(raw) if raw else {}
+        except Exception:
+            value = {}
+        return value if isinstance(value, dict) else {}
+
+    async def _player_row_min(uid: str):
+        row = await _fetch_player_row(uid)
+        return row
+
+    @_register_admin_route("GET", "/api/ext/xiuxian/catalog")
+    async def _api_catalog(request):
+        """物品目录：供面板下拉补全（支持关键字过滤）。"""
+        from aiohttp import web as _web
+
+        q = (request.query.get("q") or "").strip().lower()
+        limit = min(2000, int(request.query.get("limit") or 500))
+        catalog = _build_item_catalog()
+        if q:
+            catalog = [c for c in catalog if q in c["name"].lower() or q in c["type"].lower()]
+        return _web.json_response({"success": True, "total": len(catalog), "items": catalog[:limit]})
+
+    @_register_admin_route("GET", "/api/ext/xiuxian/player/assets")
+    async def _api_player_assets(request):
+        """玩家全部持有物：储物戒 / 丹药 / 功法 / 装备 / 灵兽 / 灵田 / 洞天 / 银行 / 师徒 / 道侣。"""
+        from aiohttp import web as _web
+
+        uid = (request.query.get("uid") or "").strip()
+        row = await _player_row_min(uid) if uid else None
+        if not row:
+            return _web.json_response({"success": False, "message": "玩家不存在"}, status=404)
+        db = _plugin.db
+
+        async def _rows(sql, params=()):
+            try:
+                async with db.conn.execute(sql, params) as cur:
+                    rows = await cur.fetchall()
+                    cols = [d[0] for d in cur.description] if cur.description else []
+                return [dict(zip(cols, r)) for r in rows]
+            except Exception:
+                return []
+
+        return _web.json_response({
+            "success": True,
+            "uid": uid,
+            "name": row.get("user_name") or "无名道友",
+            "storage": _parse_json_col(row.get("storage_ring_items")),
+            "pills": _parse_json_col(row.get("pills_inventory")),
+            "techniques": _parse_json_col(row.get("techniques")),
+            "active_pill_effects": _parse_json_col(row.get("active_pill_effects")),
+            "permanent_bonus": _parse_json_col(row.get("permanent_bonus")),
+            "equipped": {
+                "weapon": row.get("weapon") or "",
+                "armor": row.get("armor") or "",
+                "main_technique": row.get("main_technique") or "",
+                "title": row.get("title") or "",
+                "life_skill": row.get("life_skill") or "",
+                "storage_ring": row.get("storage_ring") or "",
+            },
+            "pets": await _rows("SELECT * FROM player_pets WHERE user_id = ?", (uid,)),
+            "farm": (await _rows("SELECT * FROM spirit_farms WHERE user_id = ?", (uid,)) or [None])[0],
+            "land": (await _rows("SELECT * FROM blessed_lands WHERE user_id = ?", (uid,)) or [None])[0],
+            "bank": (await _rows("SELECT * FROM bank_accounts WHERE user_id = ?", (uid,)) or [None])[0],
+            "loans": await _rows("SELECT * FROM bank_loans WHERE user_id = ? AND repaid = 0", (uid,)),
+            "partner": (await _rows("SELECT * FROM npc_partners WHERE user_id = ?", (uid,)) or [None])[0],
+            "masters": await _rows("SELECT * FROM master_relations WHERE master_id = ? OR disciple_id = ?", (uid, uid)),
+            "gifts": await _rows("SELECT * FROM pending_gifts WHERE receiver_id = ? OR sender_id = ?", (uid, uid)),
+        })
+
+    @_register_admin_route("POST", "/api/ext/xiuxian/player/item")
+    async def _api_player_item(request):
+        """增加 / 设置 / 删除 储物戒物品或丹药背包物品。"""
+        from aiohttp import web as _web
+
+        try:
+            body = await request.json()
+        except Exception:
+            return _web.json_response({"success": False, "message": "请求体不是合法 JSON"}, status=400)
+        uid = str(body.get("uid") or "").strip()
+        bag = (body.get("bag") or "storage").lower()
+        action = (body.get("action") or "add").lower()
+        name = str(body.get("name") or "").strip()
+        try:
+            count = int(body.get("count") or 1)
+        except (TypeError, ValueError):
+            count = 1
+        if bag not in ("storage", "pills"):
+            return _web.json_response({"success": False, "message": "bag 只能是 storage / pills"}, status=400)
+        if action not in ("add", "set", "remove"):
+            return _web.json_response({"success": False, "message": "action 只能是 add / set / remove"}, status=400)
+        if not name:
+            return _web.json_response({"success": False, "message": "缺少物品名"}, status=400)
+        row = await _player_row_min(uid)
+        if not row:
+            return _web.json_response({"success": False, "message": "玩家不存在"}, status=404)
+
+        column = "storage_ring_items" if bag == "storage" else "pills_inventory"
+        items = _parse_json_col(row.get(column))
+        if action == "remove":
+            items.pop(name, None)
+        else:
+            value = count if action == "set" else int(items.get(name, 0)) + count
+            if value <= 0:
+                items.pop(name, None)
+            else:
+                items[name] = value
+        await _plugin.db.conn.execute(
+            f"UPDATE players SET {column} = ? WHERE user_id = ?",
+            (json.dumps(items, ensure_ascii=False), uid))
+        await _plugin.db.conn.commit()
+        _logger.info(f"【修仙插件】面板调整 {uid} 的{'储物戒' if bag == 'storage' else '丹药背包'}: {name} {action}")
+        return _web.json_response({"success": True, "bag": bag, "items": items})
+
+    @_register_admin_route("POST", "/api/ext/xiuxian/player/equip")
+    async def _api_player_equip(request):
+        """装备/心法/功法/称号/生活职业/储物戒 的设置与清空。"""
+        from aiohttp import web as _web
+
+        try:
+            body = await request.json()
+        except Exception:
+            return _web.json_response({"success": False, "message": "请求体不是合法 JSON"}, status=400)
+        uid = str(body.get("uid") or "").strip()
+        slot = (body.get("slot") or "").strip()
+        value = str(body.get("value") or "").strip()
+        allowed = {"weapon", "armor", "main_technique", "title", "life_skill", "storage_ring"}
+        if slot not in allowed:
+            return _web.json_response({"success": False, "message": f"slot 只能是 {'/'.join(sorted(allowed))}"}, status=400)
+        if not await _player_row_min(uid):
+            return _web.json_response({"success": False, "message": "玩家不存在"}, status=404)
+        await _plugin.db.conn.execute(
+            f"UPDATE players SET {slot} = ? WHERE user_id = ?", (value, uid))
+        await _plugin.db.conn.commit()
+        return _web.json_response({"success": True, "slot": slot, "value": value})
+
+    @_register_admin_route("POST", "/api/ext/xiuxian/player/json")
+    async def _api_player_json(request):
+        """直接改写 JSON 列（永久加成 / 功法表 / 丹药效果等），带 JSON 校验。"""
+        from aiohttp import web as _web
+
+        try:
+            body = await request.json()
+        except Exception:
+            return _web.json_response({"success": False, "message": "请求体不是合法 JSON"}, status=400)
+        uid = str(body.get("uid") or "").strip()
+        field = (body.get("field") or "").strip()
+        allowed = {"permanent_bonus", "techniques", "permanent_pill_gains", "active_pill_effects",
+                   "daily_pill_usage", "storage_ring_items", "pills_inventory"}
+        if field not in allowed:
+            return _web.json_response({"success": False, "message": f"字段不可直接改写: {field}"}, status=400)
+        if not await _player_row_min(uid):
+            return _web.json_response({"success": False, "message": "玩家不存在"}, status=404)
+        value = body.get("value")
+        if isinstance(value, str):
+            try:
+                value = json.loads(value)
+            except Exception as e:
+                return _web.json_response({"success": False, "message": f"JSON 解析失败: {e}"}, status=400)
+        if not isinstance(value, (dict, list)):
+            return _web.json_response({"success": False, "message": "值必须是对象或数组"}, status=400)
+        await _plugin.db.conn.execute(
+            f"UPDATE players SET {field} = ? WHERE user_id = ?",
+            (json.dumps(value, ensure_ascii=False), uid))
+        await _plugin.db.conn.commit()
+        return _web.json_response({"success": True, "field": field, "value": value})
+
+    # 侧表（灵兽/灵田/洞天/银行）允许编辑的列
+    _SIDE_TABLES = {
+        "player_pets": {"pet_name", "pet_type", "level", "exp"},
+        "spirit_farms": {"level", "crops", "fertility"},
+        "blessed_lands": {"land_type", "land_name", "level", "exp_bonus", "gold_per_hour", "furniture"},
+        "bank_accounts": {"balance", "last_interest_time"},
+    }
+
+    @_register_admin_route("POST", "/api/ext/xiuxian/player/table")
+    async def _api_player_table(request):
+        """灵兽 / 灵田 / 洞天 / 银行 的插入、修改、删除。"""
+        from aiohttp import web as _web
+
+        try:
+            body = await request.json()
+        except Exception:
+            return _web.json_response({"success": False, "message": "请求体不是合法 JSON"}, status=400)
+        uid = str(body.get("uid") or "").strip()
+        table = (body.get("table") or "").strip()
+        action = (body.get("action") or "update").lower()
+        fields = body.get("fields") or {}
+        row_id = body.get("id")
+        if table not in _SIDE_TABLES:
+            return _web.json_response({"success": False, "message": f"表不可编辑: {table}"}, status=400)
+        allowed = _SIDE_TABLES[table]
+        if not isinstance(fields, dict):
+            return _web.json_response({"success": False, "message": "fields 必须是对象"}, status=400)
+        fields = {k: v for k, v in fields.items() if k in allowed}
+        if not await _player_row_min(uid):
+            return _web.json_response({"success": False, "message": "玩家不存在"}, status=404)
+
+        db = _plugin.db
+        if action == "delete":
+            if row_id is None and table != "bank_accounts":
+                return _web.json_response({"success": False, "message": "缺少 id"}, status=400)
+            if table == "bank_accounts":
+                await db.conn.execute("DELETE FROM bank_accounts WHERE user_id = ?", (uid,))
+            else:
+                await db.conn.execute(f"DELETE FROM {table} WHERE id = ? AND user_id = ?", (row_id, uid))
+            await db.conn.commit()
+            return _web.json_response({"success": True, "message": "已删除"})
+
+        if action == "insert" or (table in ("spirit_farms", "blessed_lands", "bank_accounts")
+                                  and not await _table_has_row(table, uid)):
+            if not fields:
+                return _web.json_response({"success": False, "message": "缺少 fields"}, status=400)
+            cols = ["user_id"] + list(fields.keys())
+            placeholders = ", ".join("?" for _ in cols)
+            await db.conn.execute(
+                f"INSERT INTO {table} ({', '.join(cols)}) VALUES ({placeholders})",
+                [uid] + list(fields.values()))
+            await db.conn.commit()
+            return _web.json_response({"success": True, "message": "已新增"})
+
+        if not fields:
+            return _web.json_response({"success": False, "message": "没有可改字段"}, status=400)
+        sets = ", ".join(f"{k} = ?" for k in fields)
+        if table in ("spirit_farms", "blessed_lands", "bank_accounts"):
+            await db.conn.execute(f"UPDATE {table} SET {sets} WHERE user_id = ?",
+                                  list(fields.values()) + [uid])
+        else:
+            if row_id is None:
+                return _web.json_response({"success": False, "message": "缺少 id"}, status=400)
+            await db.conn.execute(f"UPDATE {table} SET {sets} WHERE id = ? AND user_id = ?",
+                                  list(fields.values()) + [row_id, uid])
+        await db.conn.commit()
+        return _web.json_response({"success": True, "message": "已更新"})
+
+    async def _table_has_row(table: str, uid: str) -> bool:
+        try:
+            async with _plugin.db.conn.execute(f"SELECT 1 FROM {table} WHERE user_id = ? LIMIT 1", (uid,)) as cur:
+                return bool(await cur.fetchone())
+        except Exception:
+            return False
 
     @_register_admin_route("POST", "/api/ext/xiuxian/player/action")
     async def _api_player_action(request):

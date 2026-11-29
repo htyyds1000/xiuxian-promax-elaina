@@ -105,6 +105,28 @@ def mention_users(event, exclude_ids=()) -> list:
     return out
 
 
+async def caller_name(db, event, default: str = "道友") -> str:
+    """取「发指令的玩家」的道号 —— 全服身份一律用玩家自己取的名字。
+
+    不再回落到 QQ 昵称/openid：没有角色或未设道号时返回 default。
+    """
+    try:
+        uid = str(event.get_sender_id() or "")
+    except Exception:
+        uid = ""
+    if not uid:
+        return default
+    try:
+        player = await db.get_player_by_id(uid)
+        if player:
+            name = (getattr(player, "user_name", "") or "").strip()
+            if name:
+                return name
+    except Exception:
+        pass
+    return default
+
+
 async def resolve_target(db, event, arg: str = ""):
     """把「@某人 / 道号 / 数字ID」解析成目标玩家，返回 (player 或 None, 候选ID)。
 

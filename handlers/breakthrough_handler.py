@@ -26,7 +26,7 @@ class BreakthroughHandler:
     @player_required
     async def handle_breakthrough_info(self, player: Player, event: MessageEvent):
         """查看突破信息"""
-        display_name = event.get_sender_name()
+        display_name = player.user_name or "无名道友"
 
         # 根据修炼类型获取对应的境界数据
         level_data = self.config_manager.get_level_data(player.cultivation_type)

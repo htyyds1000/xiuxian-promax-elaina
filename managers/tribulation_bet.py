@@ -93,7 +93,7 @@ class TribulationBetManager:
                 "open_ts": time.time(),
                 "end_ts": time.time() + 300,   # 5 分钟下注窗口
                 "sealed_success": bool(actual_success) if actual_success is not None else None,
-                "target_name": player.user_name or player.user_id[:8],
+                "target_name": player.user_name or "无名道友",
                 "bets": {},
             }
             await self._save_pool(player.user_id, pool)

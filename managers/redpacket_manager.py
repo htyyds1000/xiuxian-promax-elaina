@@ -97,7 +97,7 @@ class RedPacketManager:
             packet_id = uuid.uuid4().hex[:8]
             state = {
                 "sender": player.user_id,
-                "sender_name": player.user_name or player.user_id[:8],
+                "sender_name": player.user_name or "无名道友",
                 "total": total,
                 "count": count,
                 "shares": shares,
@@ -113,7 +113,7 @@ class RedPacketManager:
             await self.db.conn.rollback()
             raise
         return True, (
-            f"🧧 {player.user_name or player.user_id[:8]} 发出了拼手气红包！\n"
+            f"🧧 {player.user_name or '无名道友'} 发出了拼手气红包！\n"
             "━━━━━━━━━━━━━━━\n"
             f"💰 总额 {total:,} 灵石 · {count} 份\n"
             f"🪪 红包编号：{packet_id}\n"

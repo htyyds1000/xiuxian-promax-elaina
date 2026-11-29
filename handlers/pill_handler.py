@@ -80,7 +80,7 @@ class PillHandler:
         if codex is None:
             yield event.plain_result("📖 丹药图鉴暂未开启。")
             return
-        display_name = event.get_sender_name()
+        display_name = player.user_name or "无名道友"
 
         data = await codex.view_data(player)
         text = codex.format_view(data)

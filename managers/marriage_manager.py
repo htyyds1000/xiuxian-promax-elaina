@@ -100,7 +100,7 @@ class MarriageManager:
             other_marriage = await self._load_marriage(other)
             if other_marriage:
                 return False, (
-                    f"❌ 【{target.user_name or other[:8]}】已与一位道侣结契，姻缘已被斩断。"
+                    f"❌ 【{target.user_name or '无名道友'}】已与一位道侣结契，姻缘已被斩断。"
                 )
 
             # v3.25.5：CAS 抢占请求位后再扣礼金（原"检查-扣款-覆写"在并发下可覆盖
@@ -108,7 +108,7 @@ class MarriageManager:
             # 请求位为空 → 空位抢占；已有请求但已过期 → 以旧值为期望值覆写。
             req = {
                 "proposer_id": me,
-                "proposer_name": player.user_name or me[:8],
+                "proposer_name": player.user_name or "无名道友",
                 "target_id": other,
                 "ts": int(time.time()),
             }
@@ -121,7 +121,7 @@ class MarriageManager:
                     pending = None
                 if isinstance(pending, dict) and int(time.time()) - pending.get("ts", 0) <= REQUEST_EXPIRE:
                     return False, (
-                        f"❌ 【{target.user_name or other[:8]}】已有待确认的结契请求，"
+                        f"❌ 【{target.user_name or '无名道友'}】已有待确认的结契请求，"
                         f"请稍后再试（请求 5 分钟内有效）。"
                     )
                 claimed = await self.db.ext.syscfg_cas(self._req_key(other), req_json, raw_req)
@@ -129,7 +129,7 @@ class MarriageManager:
                 claimed = await self.db.ext.syscfg_cas(self._req_key(other), req_json, None)
             if not claimed:
                 return False, (
-                    f"❌ 【{target.user_name or other[:8]}】已有待确认的结契请求，"
+                    f"❌ 【{target.user_name or '无名道友'}】已有待确认的结契请求，"
                     f"请稍后再试（请求 5 分钟内有效）。"
                 )
 
@@ -147,7 +147,7 @@ class MarriageManager:
             return True, (
                 f"💌 结契请求已送达！\n"
                 f"━━━━━━━━━━━━━━━\n"
-                f"【{player.user_name or me[:8]}】愿与【{target.user_name or other[:8]}】"
+                f"【{player.user_name or '无名道友'}】愿与【{target.user_name or '无名道友'}】"
                 f"结为道侣，同证长生！\n"
                 f"💰 发起者已支付礼金 {PROPOSAL_COST:,} 灵石\n"
                 f"⏳ 有效期 {remain_min} 分钟\n"
@@ -193,7 +193,7 @@ class MarriageManager:
                 f"💞 结契礼成！\n"
                 f"━━━━━━━━━━━━━━━\n"
                 f"【{req.get('proposer_name', proposer_id[:8])}】与"
-                f"【{player.user_name or me[:8]}】于 {since_str} 结为道侣！\n"
+                f"【{player.user_name or '无名道友'}】于 {since_str} 结为道侣！\n"
                 f"天地为证，日月为鉴，愿二位同证大道。\n"
                 f"🎁 双方各获得 {GIFT_EXP:,} 修为贺礼\n"
                 f"💗 羁绊值随双修/共同历练增长（每 100 羁绊 +1% 修为，上限 5%）\n"
@@ -334,13 +334,13 @@ class MarriageManager:
             pass
         marriage = await self._load_marriage(me)
         bond_now = marriage.get("bond", 0) if marriage else 0
-        pname = partner.user_name or partner_id[:8]
+        pname = partner.user_name or "无名道友"
 
         try:
             from .enhance_systems import MailboxManager
             await MailboxManager(self.db).send(
                 partner_id, "仙侣馈赠",
-                f"你的道侣【{player.user_name or me[:8]}】送来一份【{item_name}】，情意深重。"
+                f"你的道侣【{player.user_name or '无名道友'}】送来一份【{item_name}】，情意深重。"
             )
         except Exception:
             pass

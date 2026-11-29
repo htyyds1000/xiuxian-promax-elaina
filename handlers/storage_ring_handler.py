@@ -46,7 +46,7 @@ class StorageRingHandler:
     @player_required
     async def handle_storage_ring(self, player: Player, event: MessageEvent):
         """显示储物戒信息"""
-        display_name = event.get_sender_name()
+        display_name = player.user_name or "无名道友"
 
         # 获取储物戒信息
         ring_info = self.storage_ring_manager.get_storage_ring_info(player)
@@ -298,7 +298,7 @@ class StorageRingHandler:
                 return
 
             # 存储待处理的赠予请求到数据库（commit=False：与扣物同事务）
-            sender_name = event.get_sender_name()
+            sender_name = player.user_name or "无名道友"
             await self.db.ext.create_pending_gift(
                 receiver_id=target_id,
                 sender_id=player.user_id,

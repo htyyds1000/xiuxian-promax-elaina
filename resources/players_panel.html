@@ -68,6 +68,17 @@
   .toast.err{border-color:#6b2c2c;color:#ff9a9a}
   .empty{padding:30px;text-align:center;color:var(--muted)}
   .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .subsec{border-top:1px dashed var(--line2);padding-top:10px;margin-top:10px}
+  .subsec:first-of-type{border-top:none;margin-top:6px;padding-top:0}
+  .subh{font-size:13px;font-weight:600;margin-bottom:6px}
+  .itemlist{display:flex;flex-direction:column;gap:4px;max-height:230px;overflow:auto;
+            border:1px solid var(--line2);border-radius:8px;padding:6px}
+  .itemrow{display:grid;grid-template-columns:1fr 96px auto;gap:8px;align-items:center;font-size:13px}
+  .itemrow .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .itemrow .ct{color:var(--muted);text-align:right}
+  .itemrow .ops{display:flex;gap:4px}
+  .addrow{display:flex;gap:8px;margin-top:8px;align-items:center}
+  .addrow input{flex:1}
 </style>
 </head>
 <body>
@@ -313,6 +324,10 @@ function renderDrawer(){
       </div>
       <div class="hint" style="margin-top:6px">快捷按钮会立即生效（走 add 模式）；字段编辑需点右下「保存修改」。</div>
     </div>
+    <div class="sec" id="assetsBox">
+      <h3>资产与持有物</h3>
+      <div class="hint">正在加载储物戒 / 丹药 / 装备 / 灵兽 / 灵田 / 洞天 / 银行…</div>
+    </div>
     <div class="sec">
       <h3>可编辑字段</h3>
       ${editRows}
@@ -338,6 +353,7 @@ function renderDrawer(){
   document.querySelectorAll('.foot button[data-act]').forEach(b => {
     b.onclick = () => doAction(b.dataset.act);
   });
+  loadAssets(CURRENT.user_id);
 }
 
 async function updatePlayer(uid, fields, mode){
@@ -373,6 +389,277 @@ async function doAction(action){
     if (action === 'delete'){ $('drawer').classList.remove('open'); CURRENT = null; }
     else await openPlayer(CURRENT.user_id);
     loadList(); loadOverview();
+  }catch(e){ toast('操作失败：' + e.message, 'err'); }
+}
+
+
+/* ---------- 资产与持有物 ---------- */
+
+const API_ASSETS = '/api/ext/xiuxian/player/assets';
+const API_ITEM   = '/api/ext/xiuxian/player/item';
+const API_EQUIP  = '/api/ext/xiuxian/player/equip';
+const API_JSON2  = '/api/ext/xiuxian/player/json';
+const API_TABLE  = '/api/ext/xiuxian/player/table';
+const API_CATALOG = '/api/ext/xiuxian/catalog';
+
+let ASSETS = null;
+let CATALOG = [];
+let CATALOG_TYPES = new Set();
+
+async function loadCatalog(){
+  if (CATALOG.length) return CATALOG;
+  try{
+    const r = await fetch(API_CATALOG + '?limit=2000', { credentials:'same-origin' });
+    const d = await r.json();
+    if (d.success){ CATALOG = d.items || []; CATALOG_TYPES = new Set(CATALOG.map(c => c.type)); }
+  }catch(e){ /* 目录失败不影响手动输入 */ }
+  return CATALOG;
+}
+
+async function loadAssets(uid){
+  try{
+    const r = await fetch(API_ASSETS + '?uid=' + encodeURIComponent(uid), { credentials:'same-origin' });
+    const d = await r.json();
+    if (!d.success) throw new Error(d.message || '读取失败');
+    ASSETS = d;
+    await loadCatalog();
+    renderAssets();
+  }catch(e){
+    const box = $('assetsBox');
+    if (box) box.innerHTML = '<h3>资产与持有物</h3><div class="hint" style="color:#ff9a9a">读取失败：' + esc(e.message) + '</div>';
+  }
+}
+
+function itemRows(bag, obj){
+  const entries = Object.entries(obj || {});
+  if (!entries.length) return '<div class="hint">（空）</div>';
+  return '<div class="itemlist">' + entries.map(([name, cnt]) =>
+    `<div class="itemrow">
+       <span class="nm">${esc(name)}</span>
+       <span class="ct">×${fmt(cnt)}</span>
+       <span class="ops">
+         <button class="mini" data-bag="${bag}" data-name="${esc(name)}" data-op="add" data-n="1">+1</button>
+         <button class="mini" data-bag="${bag}" data-name="${esc(name)}" data-op="add" data-n="10">+10</button>
+         <button class="mini" data-bag="${bag}" data-name="${esc(name)}" data-op="set" data-n="0">清空</button>
+         <button class="mini danger" data-bag="${bag}" data-name="${esc(name)}" data-op="remove">删除</button>
+       </span>
+     </div>`).join('') + '</div>';
+}
+
+function renderAssets(){
+  const a = ASSETS;
+  if (!a) return;
+  const eq = a.equipped || {};
+  const slotRow = (slot, label, value) => `
+    <div class="editrow">
+      <div class="k">${label}</div>
+      <input data-slot="${slot}" value="${esc(value || '')}" placeholder="留空=卸下">
+      <button class="mini" data-saveslot="${slot}">保存</button>
+    </div>`;
+
+  const pets = (a.pets || []).map(pt => `
+    <div class="itemrow">
+      <span class="nm">${esc(pt.pet_name || '灵兽')}<span class="hint"> · ${esc(pt.pet_type || '')}</span></span>
+      <span class="ct">Lv.${esc(pt.level)} / exp ${fmt(pt.exp)}</span>
+      <span class="ops">
+        <button class="mini" data-pet-lv="${pt.id}" data-delta="1">等级+1</button>
+        <button class="mini" data-pet-lv="${pt.id}" data-delta="5">+5</button>
+        <button class="mini danger" data-pet-del="${pt.id}">删除</button>
+      </span>
+    </div>`).join('') || '<div class="hint">（无灵兽）</div>';
+
+  const jsonField = (field, label) => {
+    const val = a[field];
+    return `
+      <div class="editrow" style="grid-template-columns:150px 1fr auto">
+        <div class="k">${label}</div>
+        <textarea data-json="${field}" rows="3" spellcheck="false">${esc(JSON.stringify(val ?? {}, null, 1))}</textarea>
+        <button class="mini" data-savejson="${field}">保存</button>
+      </div>`;
+  };
+
+  const bank = a.bank || {};
+  const farm = a.farm || {};
+  const land = a.land || {};
+
+  $('assetsBox').innerHTML = `
+    <h3>资产与持有物</h3>
+
+    <div class="subsec">
+      <div class="subh">🎒 储物戒物品 <span class="hint">（共 ${fmt(Object.keys(a.storage || {}).length)} 种）</span></div>
+      ${itemRows('storage', a.storage)}
+      <div class="addrow">
+        <input id="addItemName" list="catalogList" placeholder="物品名（可搜索，如 引雷符）">
+        <input id="addItemCount" type="number" value="1" min="1" style="width:90px">
+        <button class="mini primary" id="btnAddItem">加入储物戒</button>
+      </div>
+      <datalist id="catalogList"></datalist>
+    </div>
+
+    <div class="subsec">
+      <div class="subh">💊 丹药背包 <span class="hint">（共 ${fmt(Object.keys(a.pills || {}).length)} 种）</span></div>
+      ${itemRows('pills', a.pills)}
+      <div class="addrow">
+        <input id="addPillName" list="catalogList" placeholder="丹药名（如 炼气丹）">
+        <input id="addPillCount" type="number" value="1" min="1" style="width:90px">
+        <button class="mini primary" id="btnAddPill">加入丹药背包</button>
+      </div>
+    </div>
+
+    <div class="subsec">
+      <div class="subh">⚔️ 装备与身份</div>
+      ${slotRow('weapon', '武器', eq.weapon)}
+      ${slotRow('armor', '防具', eq.armor)}
+      ${slotRow('main_technique', '主修心法', eq.main_technique)}
+      ${slotRow('title', '称号', eq.title)}
+      ${slotRow('life_skill', '生活职业', eq.life_skill)}
+      ${slotRow('storage_ring', '储物戒', eq.storage_ring)}
+    </div>
+
+    <div class="subsec">
+      <div class="subh">📚 功法表 techniques <span class="hint">（JSON，可自行增删）</span></div>
+      ${jsonField('techniques', 'techniques')}
+      ${jsonField('permanent_bonus', 'permanent_bonus')}
+      ${jsonField('active_pill_effects', 'active_pill_effects')}
+    </div>
+
+    <div class="subsec">
+      <div class="subh">🐾 灵兽</div>
+      ${pets}
+      <div class="addrow">
+        <input id="addPetName" placeholder="灵兽名（如 青鸾）" style="width:160px">
+        <input id="addPetType" placeholder="类型（如火/水）" style="width:120px">
+        <button class="mini primary" id="btnAddPet">新增灵兽</button>
+      </div>
+    </div>
+
+    <div class="subsec">
+      <div class="subh">🏦 银行</div>
+      <div class="editrow">
+        <div class="k">存款余额</div>
+        <input id="bankBalance" type="number" value="${esc(bank.balance ?? 0)}">
+        <button class="mini" id="btnSaveBank">保存</button>
+      </div>
+    </div>
+
+    <div class="subsec">
+      <div class="subh">🌾 灵田 / 🏔️ 洞天</div>
+      <div class="editrow"><div class="k">灵田等级</div>
+        <input id="farmLevel" type="number" value="${esc(farm.level ?? '')}" placeholder="留空=无灵田">
+        <button class="mini" id="btnSaveFarm">保存</button></div>
+      <div class="editrow"><div class="k">洞天等级</div>
+        <input id="landLevel" type="number" value="${esc(land.level ?? '')}" placeholder="留空=无洞天">
+        <button class="mini" id="btnSaveLand">保存</button></div>
+      <div class="editrow"><div class="k">洞天家具</div>
+        <input id="landFurniture" value="${esc(land.furniture || '')}" placeholder="如 聚灵蒲团">
+        <button class="mini" id="btnSaveLandFurniture">保存</button></div>
+    </div>`;
+
+  // 目录自动补全
+  const dl = $('catalogList');
+  if (dl){
+    dl.innerHTML = CATALOG.slice(0, 1200)
+      .map(c => `<option value="${esc(c.name)}">${esc(c.type)}${c.rank ? ' · ' + esc(c.rank) : ''}</option>`)
+      .join('');
+  }
+
+  // 物品增删
+  $('assetsBox').querySelectorAll('button[data-bag]').forEach(btn => {
+    btn.onclick = () => changeItem(btn.dataset.bag, btn.dataset.name, btn.dataset.op,
+                                   Number(btn.dataset.n || 1));
+  });
+  const addItem = (bag) => (e) => {
+    const nameEl = $(bag === 'storage' ? 'addItemName' : 'addPillName');
+    const cntEl = $(bag === 'storage' ? 'addItemCount' : 'addPillCount');
+    const name = (nameEl.value || '').trim();
+    if (!name){ toast('请填写物品名', 'err'); return; }
+    changeItem(bag, name, 'add', Number(cntEl.value || 1));
+    nameEl.value = '';
+  };
+  if ($('btnAddItem')) $('btnAddItem').onclick = addItem('storage');
+  if ($('btnAddPill')) $('btnAddPill').onclick = addItem('pills');
+
+  // 装备槽
+  $('assetsBox').querySelectorAll('button[data-saveslot]').forEach(btn => {
+    btn.onclick = async () => {
+      const slot = btn.dataset.saveslot;
+      const inp = $('assetsBox').querySelector(`input[data-slot="${slot}"]`);
+      await postJSON(API_EQUIP, { uid: CURRENT.user_id, slot, value: (inp.value || '').trim() });
+    };
+  });
+
+  // JSON 字段
+  $('assetsBox').querySelectorAll('button[data-savejson]').forEach(btn => {
+    btn.onclick = async () => {
+      const field = btn.dataset.savejson;
+      const ta = $('assetsBox').querySelector(`textarea[data-json="${field}"]`);
+      let val;
+      try { val = JSON.parse(ta.value); }
+      catch (e){ toast('JSON 格式错误：' + e.message, 'err'); return; }
+      await postJSON(API_JSON2, { uid: CURRENT.user_id, field, value: val });
+    };
+  });
+
+  // 灵兽
+  $('assetsBox').querySelectorAll('button[data-pet-lv]').forEach(btn => {
+    btn.onclick = async () => {
+      const pet = (ASSETS.pets || []).find(x => String(x.id) === btn.dataset.petLv);
+      await postJSON(API_TABLE, { uid: CURRENT.user_id, table: 'player_pets', action: 'update',
+        id: Number(btn.dataset.petLv),
+        fields: { level: Number(pet ? pet.level : 0) + Number(btn.dataset.delta) } });
+    };
+  });
+  $('assetsBox').querySelectorAll('button[data-pet-del]').forEach(btn => {
+    btn.onclick = async () => {
+      if (!confirm('删除这只灵兽？')) return;
+      await postJSON(API_TABLE, { uid: CURRENT.user_id, table: 'player_pets', action: 'delete',
+        id: Number(btn.dataset.petDel) });
+    };
+  });
+  if ($('btnAddPet')) $('btnAddPet').onclick = async () => {
+    const name = ($('addPetName').value || '').trim();
+    if (!name){ toast('请填写灵兽名', 'err'); return; }
+    await postJSON(API_TABLE, { uid: CURRENT.user_id, table: 'player_pets', action: 'insert',
+      fields: { pet_name: name, pet_type: ($('addPetType').value || '').trim(), level: 1, exp: 0 } });
+  };
+
+  // 银行/灵田/洞天
+  if ($('btnSaveBank')) $('btnSaveBank').onclick = async () =>
+    postJSON(API_TABLE, { uid: CURRENT.user_id, table: 'bank_accounts',
+      fields: { balance: Number($('bankBalance').value || 0) } });
+  if ($('btnSaveFarm')) $('btnSaveFarm').onclick = async () => {
+    const lv = $('farmLevel').value;
+    if (lv === ''){ await postJSON(API_TABLE, { uid: CURRENT.user_id, table: 'spirit_farms', action: 'delete' }); return; }
+    await postJSON(API_TABLE, { uid: CURRENT.user_id, table: 'spirit_farms', action: 'update',
+      fields: { level: Number(lv) } });
+  };
+  if ($('btnSaveLand')) $('btnSaveLand').onclick = async () => {
+    const lv = $('landLevel').value;
+    if (lv === ''){ await postJSON(API_TABLE, { uid: CURRENT.user_id, table: 'blessed_lands', action: 'delete' }); return; }
+    await postJSON(API_TABLE, { uid: CURRENT.user_id, table: 'blessed_lands', action: 'update',
+      fields: { level: Number(lv) } });
+  };
+  if ($('btnSaveLandFurniture')) $('btnSaveLandFurniture').onclick = async () =>
+    postJSON(API_TABLE, { uid: CURRENT.user_id, table: 'blessed_lands', action: 'update',
+      fields: { furniture: ($('landFurniture').value || '').trim() } });
+}
+
+async function changeItem(bag, name, action, count){
+  await postJSON(API_ITEM, { uid: CURRENT.user_id, bag, name, action, count });
+}
+
+async function postJSON(url, body){
+  try{
+    const r = await fetch(url, {
+      method:'POST', credentials:'same-origin',
+      headers:{'Content-Type':'application/json'}, body: JSON.stringify(body),
+    });
+    const d = await r.json();
+    if (!d.success) throw new Error(d.message || '操作失败');
+    toast(d.message || '已保存', 'ok');
+    if (url === API_ITEM || url === API_JSON2){ await loadAssets(CURRENT.user_id); }
+    else { await Promise.all([loadAssets(CURRENT.user_id), loadList()]); }
+    return d;
   }catch(e){ toast('操作失败：' + e.message, 'err'); }
 }
 

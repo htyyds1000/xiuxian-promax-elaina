@@ -72,7 +72,7 @@ class SectCoopManager:
                 if top and top[0][1] > 0:
                     lines.append("本宗贡献前5：")
                     for mem, val in top:
-                        lines.append(f"  · {mem.user_name or mem.user_id[:8]} — {val}")
+                        lines.append(f"  · {mem.user_name or '无名道友'} — {val}")
             lines.append("💡 成员完成日常任务即可为宗门+协作分（周一重置）")
         else:
             lines.append("💡 加入宗门后即可为本宗贡献协作分！")
@@ -143,7 +143,7 @@ class BountyAssist:
             from .enhance_systems import MailboxManager
             await MailboxManager(self.db).send(
                 target_id, "悬赏助力",
-                f"【{player.user_name or player.user_id[:8]}】为你的悬赏助力，为你加油打气！"
+                f"【{player.user_name or '无名道友'}】为你的悬赏助力，为你加油打气！"
             )
         except Exception:
             pass

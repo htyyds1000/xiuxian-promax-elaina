@@ -126,7 +126,7 @@ class PlayerBountyManager:
             new_pool = pool + [{
                 "id": next_id,
                 "poster_id": player.user_id,
-                "poster_name": player.user_name or player.user_id[:8],
+                "poster_name": player.user_name or "无名道友",
                 "desc": desc,
                 "reward": reward,
                 "taken_by": None,
@@ -165,7 +165,7 @@ class PlayerBountyManager:
                 if b["id"] == bounty_id:
                     b = dict(b)
                     b["taken_by"] = player.user_id
-                    b["taken_name"] = player.user_name or player.user_id[:8]
+                    b["taken_name"] = player.user_name or "无名道友"
                     b["taken_at"] = int(time.time())
                 new_pool.append(b)
             # CAS：同一时刻仅一人能抢占接单位

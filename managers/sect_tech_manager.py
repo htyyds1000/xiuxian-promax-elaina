@@ -151,7 +151,7 @@ class SectTechManager:
                         f"🔭 【{sect_name}】科技研习成功！\n"
                         f"━━━━━━━━━━━━━━━\n"
                         f"⭐ {tech_name} 升至 {new_lv}/{MAX_LEVEL} 级\n"
-                        f"💰 捐资 {cost:,} 灵石（由 {player.user_name or player.user_id[:8]} 慷慨解囊）\n"
+                        f"💰 捐资 {cost:,} 灵石（由 {player.user_name or '无名道友'} 慷慨解囊）\n"
                         f"🎁 当前全宗加成：+{bonus_txt}\n"
                         f"💡 /宗门科技 查看科技总览"
                     )
