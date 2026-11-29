@@ -5088,7 +5088,9 @@ async def _send_result(shim_event, result):
     if kind == "image":
         path = getattr(result, "path", None)
         if path:
-            await _send_image(raw, path)
+            await _send_image(raw, path, getattr(shim_event, "_cmd", ""),
+                              first=not getattr(shim_event, "_mentioned", False))
+            shim_event._mentioned = True      # 卡片上已 @ 过，后续文本不再重复 @
         return
     # @ 与快捷按钮只挂在「第一条文本」上：图片卡片不计入，
     # 这样「先发卡片再发文字」的指令也能正常 @ 到触发者（且不重复 @）
@@ -5098,10 +5100,39 @@ async def _send_result(shim_event, result):
     shim_event._mentioned = True
 
 
-async def _send_image(raw, path):
+_CARD_MEDIA_CACHE = {}   # {卡片缓存键: qqbot-media:// 引用}
+
+
+def _card_cache_key(path, data) -> str:
+    """卡片缓存键：文件用 路径+大小+mtime，字节用长度+首尾字节。"""
+    try:
+        if isinstance(path, str) and not path.startswith(("http://", "https://")):
+            st = _os.stat(path)
+            return f"{_os.path.abspath(path)}:{st.st_size}:{int(st.st_mtime)}"
+    except Exception:
+        pass
+    blob = data if isinstance(data, (bytes, bytearray)) else str(data).encode()
+    return f"bytes:{len(blob)}:{hash(blob)}"
+
+
+def _card_hint_line(cmd: str) -> str:
+    """卡片下方的可点击指令提示行（取自快捷按钮配置）。"""
+    rows = _BUTTON_MAP.get(cmd) or []
+    labels = [label for row in rows for label in row][:4]
+    if not labels:
+        labels = ["修仙帮助"]
+    raw = " · ".join(f"/{label}" for label in labels)
+    return _linkify_commands(raw)
+
+
+async def _send_image(raw, path, cmd: str = "", first: bool = True):
     """发送图片卡片。
 
-    依 ElainaBot 文档 5.1：reply_image 接受 URL 或 bytes；本地文件需先读入 bytes。
+    ElainaBot 文档 5.11：`sender.upload_media_image()` 可把图片上传为 QQ 素材并拿到
+    `qqbot-media://` 引用，再以 `msg_type=2` 的 **Markdown** 消息发出。
+    这样图片卡片也能同时带上 @触发者、可点击指令和快捷按钮
+    （富媒体消息 msg_type=7 不支持 markdown / 键盘，所以优先走这条路）。
+    上传失败或纯文本模式时回退到普通 reply_image。
     """
     try:
         if isinstance(path, (bytes, bytearray, memoryview)):
@@ -5111,6 +5142,53 @@ async def _send_image(raw, path):
         else:
             with open(path, "rb") as f:
                 data = f.read()
+    except Exception as e:
+        _logger.warning(f"【修仙插件】卡片读取失败: {e}")
+        return
+
+    appid = getattr(raw, "appid", None)
+    if _use_markdown(appid):
+        try:
+            sender = getattr(raw, "sender", None)
+            upload = getattr(sender, "upload_media_image", None)
+            if upload is not None:
+                # 同一张卡片复用已上传素材（平台素材 90 天有效，最多 100 张自动清理）
+                cache_key = _card_cache_key(path, data)
+                url = _CARD_MEDIA_CACHE.get(cache_key)
+                if not url:
+                    uploaded = await upload(data, file_name="xiuxian_card.png", return_error=True)
+                    if isinstance(uploaded, tuple) and len(uploaded) == 2:
+                        image, error = uploaded
+                    else:                      # 兼容不支持 return_error 的适配器
+                        image, error = uploaded, None
+                    if image and image.get("url"):
+                        url = image["url"]
+                        if len(_CARD_MEDIA_CACHE) > 200:
+                            _CARD_MEDIA_CACHE.clear()
+                        _CARD_MEDIA_CACHE[cache_key] = url
+                    elif error:
+                        _logger.warning(f"【修仙插件】卡片素材上传失败，回退富媒体: {error}")
+                if url:
+                    buttons = _command_buttons(cmd) if first else None
+                    parts = []
+                    if first:
+                        prefix = _mention_prefix(raw)
+                        if prefix:
+                            parts.append(prefix)
+                    parts.append(f"![修仙卡片]({url})")
+                    # 有按钮就不再重复贴指令提示行，保持版面干净
+                    hint = "" if buttons else _card_hint_line(cmd)
+                    if hint:
+                        parts.append(hint)
+                    try:
+                        await raw.reply("\n".join(parts), msg_type=2, buttons=buttons)
+                    except Exception:
+                        await raw.reply("\n".join(parts), msg_type=2)
+                    return
+        except Exception as e:
+            _logger.warning(f"【修仙插件】Markdown 卡片发送失败，回退富媒体: {e}")
+
+    try:
         await raw.reply_image(data, "修仙面板")
     except Exception as e:
         _logger.warning(f"【修仙插件】图片发送失败: {e}")
