@@ -4942,6 +4942,143 @@ def _parse_command_args(func, remaining: str, mention_offset: bool = False) -> d
     return out
 
 
+# =====================================================================
+# 回复增强：@指令触发者 + 文本里的指令变成可点击蓝字 + 常用指令快捷按钮
+#
+# 依据 ElainaBot 框架文档（5.3 / 5.4）与官方 system 插件用法：
+#   - 默认 message.use_markdown=True，回复走 msg_type=2 原生 Markdown
+#   - <@{openid}>                          → @ 指定用户
+#   - <qqbot-cmd-input text="/指令" show="显示文字" /> → 蓝字可点击，点了直接发出该指令
+#   - event.reply(content, buttons=[...])  → 底部快捷键盘（type=2 为“输入型”按钮，点击即发送）
+# =====================================================================
+
+def _use_markdown(appid) -> bool:
+    try:
+        from core.base.config import cfg as _fw_cfg
+        return bool(_fw_cfg.get_bot_setting(appid, 'message.use_markdown', True))
+    except Exception:
+        return True
+
+
+def _known_commands() -> set:
+    """当前注册的全部指令名（用于判断哪些 /xxx 才转成可点击标签）。"""
+    try:
+        return {e["cmd"] for e in _get_registry()}
+    except Exception:
+        return set()
+
+
+_CMD_TOKEN_RE = re.compile(r'/([\u4e00-\u9fa5A-Za-z_][\u4e00-\u9fa5A-Za-z0-9_]*)')
+
+
+def _linkify_commands(text: str) -> str:
+    """把正文里形如 /签到 的指令换成可点击蓝字。
+
+    只转换「注册表里真实存在」的指令名，避免把「血量 100/200」这类误伤。
+    """
+    if not text or '/' not in text:
+        return text
+    known = _known_commands()
+
+    def _repl(match):
+        name = match.group(1)
+        if name not in known:
+            return match.group(0)
+        return f'<qqbot-cmd-input text="/{name}" show="/{name}" />'
+
+    return _CMD_TOKEN_RE.sub(_repl, text)
+
+
+def _mention_prefix(raw_event) -> str:
+    """群聊里 @ 触发指令的道友（私聊不 @）。"""
+    try:
+        if not getattr(raw_event, "is_group", False):
+            return ""
+        uid = getattr(raw_event, "user_id", None) or getattr(raw_event, "user_openid", None)
+        if not uid:
+            return ""
+        return f"<@{uid}>"
+    except Exception:
+        return ""
+
+
+# 常用指令的快捷按钮（type=2 输入型：点击即把 data 作为消息发出；enter=True 免二次确认）
+_BUTTON_MAP = {
+    "修仙帮助": [["签到", "我的信息", "一键日常"], ["闭关", "突破信息", "任务榜"]],
+    "我的信息": [["闭关", "突破信息"], ["储物戒", "我的装备", "签到"]],
+    "闭关": [["出关", "我的信息"]],
+    "出关": [["我的信息", "突破信息"], ["接取任务 玄", "修仙帮助"]],
+    "签到": [["我的信息", "一键日常"], ["任务榜", "悬赏令"]],
+    "突破信息": [["突破", "我的信息"]],
+    "突破": [["我的信息", "突破信息"]],
+    "任务榜": [["接取任务 黄", "接取任务 玄"], ["领取任务奖励", "我的信息"]],
+    "悬赏令": [["悬赏状态", "我的信息"]],
+    "丹阁": [["丹药背包", "百宝阁", "器阁"]],
+    "器阁": [["我的装备", "丹阁", "百宝阁"]],
+    "百宝阁": [["储物戒", "丹阁", "器阁"]],
+    "储物戒": [["我的装备", "丹药背包"], ["搜索物品", "修仙帮助"]],
+    "我的装备": [["储物戒", "强化", "洗练"]],
+    "银行": [["领取利息", "我的信息"]],
+    "宗门列表": [["我的宗门", "创建宗门"]],
+    "我的宗门": [["宗门任务", "宗门建筑", "贡献商店"]],
+    "秘境列表": [["秘境词缀", "我的信息"]],
+    "镇妖塔": [["镇妖塔扫荡", "镇妖塔榜"]],
+    "除妖": [["除妖信息", "妖兽图鉴"]],
+    "修仙天气": [["仙界黄历", "求签"]],
+    "仙界黄历": [["修仙天气", "求签"]],
+    "求签": [["今日运势", "修仙天气"]],
+    "灵兽派遣": [["灵兽归来", "我的灵兽"]],
+    "科举": [["我的信息", "修仙帮助"]],
+}
+
+
+def _command_buttons(cmd: str):
+    """按触发指令取快捷按钮（无配置返回 None）。"""
+    rows = _BUTTON_MAP.get(cmd)
+    if not rows:
+        return None
+    return [[{"text": label, "data": f"/{label}", "type": 2, "style": 1, "enter": True}
+             for label in row] for row in rows]
+
+
+async def _reply_text(raw, text: str, cmd: str = "", *, first: bool = True):
+    """统一文本回复：@触发者 + 指令可点击 + 快捷按钮。
+
+    first=False 时（同一条指令的后续分段）不再重复 @ 与按钮，避免刷屏。
+    """
+    if text is None or str(text).strip() == "":
+        return
+    content = str(text)
+    if _use_markdown(getattr(raw, "appid", None)):
+        content = _linkify_commands(content)
+        if first:
+            prefix = _mention_prefix(raw)
+            if prefix:
+                content = f"{prefix} {content}"
+    elif first:
+        prefix = _mention_prefix(raw)
+        if prefix:
+            # 纯文本模式无法渲染 <@..>，用显示名代替
+            content = f"@{_display_of(raw)} {content}"
+    buttons = _command_buttons(cmd) if first else None
+    try:
+        if buttons:
+            await raw.reply(content, buttons=buttons)
+        else:
+            await raw.reply(content)
+    except Exception as e:  # 按钮/标签不被客户端支持时降级为纯文本
+        _logger.warning(f"【修仙插件】富文本回复失败，降级纯文本: {e}")
+        await raw.reply(str(text))
+
+
+def _display_of(raw_event) -> str:
+    for attr in ("member_nickname", "username"):
+        value = getattr(raw_event, attr, None)
+        if value:
+            return str(value)
+    return "道友"
+
+
 async def _send_result(shim_event, result):
     """消费 handler 产生的文本/图片结果并发送。"""
     if result is None:
@@ -4952,8 +5089,13 @@ async def _send_result(shim_event, result):
         path = getattr(result, "path", None)
         if path:
             await _send_image(raw, path)
-    else:
-        await raw.reply(str(getattr(result, "text", result)))
+        return
+    # @ 与快捷按钮只挂在「第一条文本」上：图片卡片不计入，
+    # 这样「先发卡片再发文字」的指令也能正常 @ 到触发者（且不重复 @）
+    first_text = not getattr(shim_event, "_mentioned", False)
+    await _reply_text(raw, str(getattr(result, "text", result)),
+                      getattr(shim_event, "_cmd", ""), first=first_text)
+    shim_event._mentioned = True
 
 
 async def _send_image(raw, path):
@@ -4978,6 +5120,7 @@ def _make_command(plugin, cmd, desc, func):
     @handler(_build_pattern(cmd), name=cmd, desc=desc, ignore_at_check=True)
     async def _cmd(event, match):
         shim = _ShimEvent(event)
+        shim._cmd = cmd          # 供回复增强（快捷按钮 / 可点击指令）识别来源指令
         # 回填当前 AppID，供定时任务/广播定位机器人
         try:
             from .compat.api.star import set_current_appid
