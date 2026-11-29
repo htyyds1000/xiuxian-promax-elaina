@@ -231,7 +231,9 @@ class ShopManager:
     def should_refresh_shop(self, last_refresh_time: int, refresh_hours: int = None) -> bool:
         """检查是否需要刷新"""
         if refresh_hours is None:
-            refresh_hours = self.config.get("SHOP_REFRESH_HOURS", 6)
+            # 原版 schema 归属：VALUES.PAVILION_REFRESH_HOURS；兼容迁移早期的顶层写法
+            values = self.config.get("VALUES", {}) or {}
+            refresh_hours = values.get("PAVILION_REFRESH_HOURS", self.config.get("SHOP_REFRESH_HOURS", 6))
         if refresh_hours <= 0:
             return False
         return (int(time.time()) - last_refresh_time) >= (refresh_hours * 3600)

@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>模拟修仙 · 插件配置</title>
+<style>
+  :root{
+    --bg:#0f1420; --panel:#161d2c; --panel2:#1c2435; --line:#2a3448;
+    --text:#e6ebf5; --muted:#93a1bd; --accent:#6ea8fe; --ok:#3fbf7f; --warn:#f0b429; --err:#ef5f5f;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  header{position:sticky;top:0;z-index:10;background:rgba(15,20,32,.92);backdrop-filter:blur(8px);
+         border-bottom:1px solid var(--line);padding:14px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  header h1{font-size:16px;margin:0;font-weight:600}
+  header .sub{color:var(--muted);font-size:12px}
+  .grow{flex:1}
+  input[type=search],input[type=text],input[type=number],textarea{
+    background:#0b1120;border:1px solid var(--line);color:var(--text);border-radius:8px;
+    padding:7px 10px;font:inherit;width:100%}
+  input[type=search]{max-width:240px}
+  input:focus,textarea:focus{outline:none;border-color:var(--accent)}
+  button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;
+         padding:8px 14px;font:inherit;cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#08101f;font-weight:600}
+  button.primary:disabled{opacity:.5;cursor:not-allowed}
+  main{padding:18px 20px 80px;max-width:1080px;margin:0 auto}
+  .group{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin-bottom:14px;overflow:hidden}
+  .group>summary{cursor:pointer;padding:13px 16px;font-weight:600;list-style:none;display:flex;
+                 align-items:center;gap:10px;background:var(--panel2)}
+  .group>summary::-webkit-details-marker{display:none}
+  .group>summary .cnt{color:var(--muted);font-weight:400;font-size:12px}
+  .group[open]>summary{border-bottom:1px solid var(--line)}
+  .row{display:grid;grid-template-columns:260px 1fr;gap:14px;padding:12px 16px;border-top:1px solid #202a3c}
+  .row:first-of-type{border-top:none}
+  .row label{font-weight:500}
+  .row .key{color:var(--muted);font-size:12px;font-family:ui-monospace,Menlo,Consolas,monospace}
+  .row .desc{color:var(--muted);font-size:12px;margin-top:2px}
+  .row.hidden{display:none}
+  .val{display:flex;flex-direction:column;gap:6px}
+  .hint{color:var(--muted);font-size:12px}
+  .switch{display:inline-flex;align-items:center;gap:8px;cursor:pointer;user-select:none}
+  .switch input{appearance:none;width:42px;height:22px;border-radius:11px;background:#33405a;position:relative;
+                transition:.18s;cursor:pointer;border:none}
+  .switch input:checked{background:var(--accent)}
+  .switch input::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;
+                       background:#fff;transition:.18s}
+  .switch input:checked::after{transform:translateX(20px)}
+  .switch .st{color:var(--muted);font-size:12px;min-width:28px}
+  footer{position:fixed;left:0;right:0;bottom:0;display:flex;gap:12px;align-items:center;
+         padding:12px 20px;background:rgba(15,20,32,.95);border-top:1px solid var(--line);backdrop-filter:blur(8px)}
+  .status{font-size:13px;color:var(--muted)}
+  .status.ok{color:var(--ok)} .status.err{color:var(--err)} .status.warn{color:var(--warn)}
+  .loading{padding:60px 20px;text-align:center;color:var(--muted)}
+  .badge{background:#2a3448;color:var(--muted);border-radius:999px;padding:1px 9px;font-size:12px}
+  .dirty{color:var(--warn)}
+</style>
+</head>
+<body>
+<header>
+  <h1>🧘 模拟修仙 · 插件配置</h1>
+  <span class="sub" id="pluginName"></span>
+  <span class="badge" id="itemCount"></span>
+  <span class="grow"></span>
+  <input type="search" id="search" placeholder="搜索配置项 / 说明…">
+</header>
+
+<main id="main"><div class="loading">正在读取配置…</div></main>
+
+<footer>
+  <span class="status" id="status">就绪</span>
+  <span class="grow"></span>
+  <button id="btnDefaults">恢复默认值</button>
+  <button id="btnReload">仅重载插件</button>
+  <button class="primary" id="btnSave">保存配置</button>
+</footer>
+
+<script>
+const API_GET  = '/api/ext/xiuxian/config';
+const API_SAVE = '/api/ext/xiuxian/config';
+const API_RELOAD = '/api/plugins/reload';
+
+let SCHEMA = {};          // 原始 schema
+let VALUES = {};          // 当前值
+let ORIGINAL = {};        // 载入时的快照（用于脏标记）
+let PLUGIN_NAME = '';     // 插件目录名
+
+const $ = (id) => document.getElementById(id);
+const clone = (o) => JSON.parse(JSON.stringify(o ?? null));
+
+function setStatus(text, kind){
+  const el = $('status');
+  el.textContent = text;
+  el.className = 'status' + (kind ? ' ' + kind : '');
+}
+
+/* ---------- 渲染 ---------- */
+
+function isDirty(){
+  return JSON.stringify(VALUES) !== JSON.stringify(ORIGINAL);
+}
+
+function updateDirty(){
+  if (isDirty()) setStatus('有未保存的修改', 'warn');
+}
+
+function makeInput(group, key, meta, value){
+  const type = (meta.type || 'string').toLowerCase();
+  const holder = document.createElement('div');
+  holder.className = 'val';
+
+  if (type === 'bool'){
+    const label = document.createElement('label');
+    label.className = 'switch';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = !!value;
+    const st = document.createElement('span');
+    st.className = 'st';
+    st.textContent = cb.checked ? '开启' : '关闭';
+    cb.addEventListener('change', () => {
+      VALUES[group][key] = cb.checked;
+      st.textContent = cb.checked ? '开启' : '关闭';
+      updateDirty();
+    });
+    label.appendChild(cb); label.appendChild(st); holder.appendChild(label);
+    return holder;
+  }
+
+  if (type === 'int' || type === 'float'){
+    const wrap = document.createElement('div');
+    wrap.style.display = 'flex'; wrap.style.gap = '10px'; wrap.style.alignItems = 'center';
+    const inp = document.createElement('input');
+    inp.type = 'number';
+    inp.step = type === 'int' ? '1' : '0.01';
+    inp.value = value ?? 0;
+    inp.style.maxWidth = '220px';
+    inp.addEventListener('input', () => {
+      const n = Number(inp.value);
+      VALUES[group][key] = Number.isFinite(n) ? (type === 'int' ? Math.trunc(n) : n) : (meta.default ?? 0);
+      updateDirty();
+    });
+    wrap.appendChild(inp);
+    if (meta.default !== undefined){
+      const d = document.createElement('span');
+      d.className = 'hint';
+      d.textContent = '（默认 ' + meta.default + '）';
+      wrap.appendChild(d);
+    }
+    holder.appendChild(wrap);
+    return holder;
+  }
+
+  if (type === 'list'){
+    const ta = document.createElement('textarea');
+    ta.rows = Array.isArray(value) && value.length > 4 ? 6 : 3;
+    ta.value = Array.isArray(value) ? JSON.stringify(value) : '[]';
+    ta.spellcheck = false;
+    const hint = document.createElement('div');
+    hint.className = 'hint';
+    hint.textContent = 'JSON 数组格式，例如 [] 或 ["12345","67890"]；改完失焦即校验';
+    ta.addEventListener('blur', () => {
+      try {
+        const parsed = JSON.parse(ta.value);
+        if (!Array.isArray(parsed)) throw new Error('必须是数组');
+        VALUES[group][key] = parsed;
+        ta.style.borderColor = '';
+        hint.style.color = '';
+        hint.textContent = 'JSON 数组格式，例如 [] 或 ["12345","67890"]；改完失焦即校验';
+        updateDirty();
+      } catch (e){
+        ta.style.borderColor = '#ef5f5f';
+        hint.style.color = '#ef5f5f';
+        hint.textContent = '格式错误：' + e.message;
+      }
+    });
+    holder.appendChild(ta); holder.appendChild(hint);
+    return holder;
+  }
+
+  const inp = document.createElement('input');
+  inp.type = 'text';
+  inp.value = value ?? '';
+  inp.addEventListener('input', () => { VALUES[group][key] = inp.value; updateDirty(); });
+  holder.appendChild(inp);
+  return holder;
+}
+
+function render(){
+  const main = $('main');
+  main.innerHTML = '';
+  let total = 0;
+
+  for (const [group, meta] of Object.entries(SCHEMA)){
+    const items = (meta && meta.items) || {};
+    const count = Object.keys(items).length;
+    total += count;
+    if (!VALUES[group] || typeof VALUES[group] !== 'object') VALUES[group] = {};
+
+    const details = document.createElement('details');
+    details.className = 'group';
+    details.open = count <= 12;
+
+    const summary = document.createElement('summary');
+    summary.innerHTML = '<span>' + (meta.description || group) + '</span>' +
+                        '<span class="cnt">' + group + ' · ' + count + ' 项</span>';
+    details.appendChild(summary);
+
+    for (const [key, rawMeta] of Object.entries(items)){
+      const itemMeta = rawMeta || {};
+      const row = document.createElement('div');
+      row.className = 'row';
+      row.dataset.search = (group + ' ' + key + ' ' + (itemMeta.description || '') + ' ' +
+                            (meta.description || '')).toLowerCase();
+
+      const left = document.createElement('div');
+      const label = document.createElement('label');
+      label.textContent = itemMeta.description || key;
+      const kc = document.createElement('div');
+      kc.className = 'key';
+      kc.textContent = group + '.' + key;
+      left.appendChild(label);
+      left.appendChild(kc);
+
+      row.appendChild(left);
+      row.appendChild(makeInput(group, key, itemMeta, VALUES[group][key]));
+      details.appendChild(row);
+    }
+
+    main.appendChild(details);
+  }
+
+  $('itemCount').textContent = total + ' 项 / ' + Object.keys(SCHEMA).length + ' 组';
+  applySearch();
+}
+
+function applySearch(){
+  const q = $('search').value.trim().toLowerCase();
+  document.querySelectorAll('.row').forEach((row) => {
+    const hit = !q || (row.dataset.search || '').includes(q);
+    row.classList.toggle('hidden', !hit);
+  });
+  document.querySelectorAll('.group').forEach((g) => {
+    const anyVisible = [...g.querySelectorAll('.row')].some((r) => !r.classList.contains('hidden'));
+    g.style.display = anyVisible ? '' : 'none';
+    if (q && anyVisible) g.open = true;
+  });
+}
+
+/* ---------- 数据 ---------- */
+
+async function loadConfig(){
+  setStatus('正在读取配置…');
+  try {
+    const res = await fetch(API_GET, { credentials: 'same-origin' });
+    const data = await res.json();
+    if (!data.success) throw new Error(data.message || '读取失败');
+    SCHEMA = data.schema || {};
+    VALUES = data.values || {};
+    PLUGIN_NAME = data.plugin || '';
+    // 补全缺失项，保证渲染完整
+    for (const [group, meta] of Object.entries(SCHEMA)){
+      const items = (meta && meta.items) || {};
+      if (!VALUES[group] || typeof VALUES[group] !== 'object') VALUES[group] = {};
+      for (const [key, itemMeta] of Object.entries(items)){
+        if (!(key in VALUES[group])) VALUES[group][key] = (itemMeta || {}).default;
+      }
+    }
+    ORIGINAL = clone(VALUES);
+    $('pluginName').textContent = PLUGIN_NAME ? '插件：' + PLUGIN_NAME : '';
+    render();
+    setStatus('配置已载入', 'ok');
+  } catch (e){
+    $('main').innerHTML = '<div class="loading">读取配置失败：' + e.message + '</div>';
+    setStatus('读取失败：' + e.message, 'err');
+  }
+}
+
+async function saveConfig(){
+  $('btnSave').disabled = true;
+  setStatus('正在保存…');
+  try {
+    const res = await fetch(API_SAVE, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ values: VALUES }),
+    });
+    const data = await res.json();
+    if (!data.success) throw new Error(data.message || '保存失败');
+    VALUES = data.values || VALUES;
+    ORIGINAL = clone(VALUES);
+    setStatus('已保存到 data/config.yaml，正在重载插件…', 'ok');
+    await reloadPlugin(true);
+  } catch (e){
+    setStatus('保存失败：' + e.message, 'err');
+  } finally {
+    $('btnSave').disabled = false;
+  }
+}
+
+async function reloadPlugin(afterSave){
+  if (!PLUGIN_NAME){
+    setStatus('已保存；未获取到插件名，请手动重载', 'warn');
+    return;
+  }
+  try {
+    const res = await fetch(API_RELOAD, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: PLUGIN_NAME }),
+    });
+    const data = await res.json();
+    if (data.success){
+      setStatus((afterSave ? '配置已保存并生效' : '插件已重载') + '：' + (data.message || ''), 'ok');
+      setTimeout(loadConfig, 800);
+    } else {
+      setStatus('重载失败：' + (data.message || '未知错误') + '（配置已保存，可手动重载）', 'warn');
+    }
+  } catch (e){
+    setStatus('重载请求失败：' + e.message + '（配置已保存，可手动重载）', 'warn');
+  }
+}
+
+function resetDefaults(){
+  if (!confirm('把所有配置项恢复成 schema 默认值？（需要再点“保存配置”才会写入）')) return;
+  for (const [group, meta] of Object.entries(SCHEMA)){
+    const items = (meta && meta.items) || {};
+    VALUES[group] = VALUES[group] || {};
+    for (const [key, itemMeta] of Object.entries(items)){
+      VALUES[group][key] = (itemMeta || {}).default;
+    }
+  }
+  render();
+  setStatus('已填入默认值，点“保存配置”写入', 'warn');
+}
+
+/* ---------- 事件 ---------- */
+$('search').addEventListener('input', applySearch);
+$('btnSave').addEventListener('click', saveConfig);
+$('btnReload').addEventListener('click', () => reloadPlugin(false));
+$('btnDefaults').addEventListener('click', resetDefaults);
+window.addEventListener('beforeunload', (e) => {
+  if (isDirty()){ e.preventDefault(); e.returnValue = ''; }
+});
+
+loadConfig();
+</script>
+</body>
+</html>

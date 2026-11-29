@@ -379,11 +379,22 @@ class BreakthroughManager:
             if tribbet_opened:
                 success_msg += "\n🎆 观礼奖池已封存，5 分钟后全服开奖，/观礼 查看下注情况！"
             # v3.51.0 天劫系统：重大境界突破触发天劫
-            major_realm_boundaries = [12, 18, 24, 30, 36, 42, 48]
+            # 配置接线：原版 TRIBULATION_CONFIG.MAJOR_REALM_BOUNDARIES（迁移时被写死成字面量）
+            from ..utils.conf import conf_list
+
+            major_realm_boundaries = [
+                int(x) for x in conf_list(self.config, "TRIBULATION_CONFIG", "MAJOR_REALM_BOUNDARIES",
+                                          [12, 18, 24, 30, 36, 42, 48])
+                if str(x).strip().lstrip("-").isdigit()
+            ]
             if next_level_index in major_realm_boundaries:
                 trib_result, trib_msg = await self._tribulation(player, next_level_index, auto_pass=daoyun_auto_pass)
                 if not trib_result:
-                    player.experience = max(0, player.experience - int(player.experience * 0.20))
+                    from ..utils.conf import conf_float
+
+                    exp_loss_rate = min(1.0, max(0.0, conf_float(
+                        self.config, "TRIBULATION_CONFIG", "TRIB_FAIL_EXP_LOSS", 0.20)))
+                    player.experience = max(0, player.experience - int(player.experience * exp_loss_rate))
                     player.hp = max(1, player.hp // 5)
                     await self.db.update_player_fields(
                         player.user_id,
@@ -574,8 +585,13 @@ class BreakthroughManager:
     async def _tribulation(self, player, next_level_index: int, auto_pass: bool = False):
         """v3.51.0 天劫系统：重大境界突破触发天劫，3 道天雷依次判定"""
         import random as _rnd
+        from ..utils.conf import conf_float
+
         waves = min(3, max(1, (next_level_index - 12) // 6 + 1))
-        base_survive = 0.55 + 0.10 * min(5, player.level_index // 12)
+        base_rate = min(1.0, max(0.0, conf_float(self.config, "TRIBULATION_CONFIG", "BASE_SURVIVE_RATE", 0.55)))
+        talisman_rate = min(1.0, max(0.0, conf_float(self.config, "TRIBULATION_CONFIG", "TALISMAN_BONUS", 0.15)))
+        bonus_pct = max(0.0, conf_float(self.config, "TRIBULATION_CONFIG", "TRIBULATION_BONUS_PCT", 0.05))
+        base_survive = base_rate + 0.10 * min(5, player.level_index // 12)
         talisman_used = 0
         try:
             from .storage_ring_manager import StorageRingManager
@@ -585,17 +601,17 @@ class BreakthroughManager:
                 talisman_used += 1
         except Exception:
             pass
-        talisman_bonus = 0.15 * talisman_used
+        talisman_bonus = talisman_rate * talisman_used
         lines = ["⚡⚡⚡【天劫降临】⚡⚡⚡", "━━━━━━━━━━━━━━━",
                  "天空骤然阴沉，紫色雷云凝聚——重大境界突破引来天道试炼！"]
         if auto_pass:
             # v3.51.0 道韵护体：天韵爆发时天劫自动通过（防止道韵保底被天劫浪费）
             lines.append("🌠 道韵爆发形成的护体金光令天劫自行溃散——天道认可了你的积累！")
             lines.append("━━━━━━━━━━━━━━━")
-            atk = max(1, int((player.physical_damage or 0) * 0.05))
-            dfn = max(1, int((player.physical_defense or 0) * 0.05))
-            mag = max(1, int((player.magic_damage or 0) * 0.05))
-            hpx = max(1, int((player.max_blood_qi or 0) * 0.05))
+            atk = max(1, int((player.physical_damage or 0) * bonus_pct))
+            dfn = max(1, int((player.physical_defense or 0) * bonus_pct))
+            mag = max(1, int((player.magic_damage or 0) * bonus_pct))
+            hpx = max(1, int((player.max_blood_qi or 0) * bonus_pct))
             await self.db.conn.execute(
                 "UPDATE players SET physical_damage=physical_damage+?,physical_defense=physical_defense+?,magic_damage=magic_damage+?,max_blood_qi=max_blood_qi+? WHERE user_id=?",
                 (atk, dfn, mag, hpx, player.user_id))
@@ -617,10 +633,10 @@ class BreakthroughManager:
         lines.append("━━━━━━━━━━━━━━━")
         if all_ok:
             lines.append("🌟 天劫淬体成功！雷光洗涤经脉，境界稳固，属性额外提升！")
-            atk = max(1, int((player.physical_damage or 0) * 0.05))
-            dfn = max(1, int((player.physical_defense or 0) * 0.05))
-            mag = max(1, int((player.magic_damage or 0) * 0.05))
-            hpx = max(1, int((player.max_blood_qi or 0) * 0.05))
+            atk = max(1, int((player.physical_damage or 0) * bonus_pct))
+            dfn = max(1, int((player.physical_defense or 0) * bonus_pct))
+            mag = max(1, int((player.magic_damage or 0) * bonus_pct))
+            hpx = max(1, int((player.max_blood_qi or 0) * bonus_pct))
             await self.db.conn.execute(
                 "UPDATE players SET physical_damage=physical_damage+?,physical_defense=physical_defense+?,magic_damage=magic_damage+?,max_blood_qi=max_blood_qi+? WHERE user_id=?",
                 (atk, dfn, mag, hpx, player.user_id))

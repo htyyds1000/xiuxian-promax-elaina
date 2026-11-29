@@ -20,9 +20,14 @@ __all__ = ["SectShopManager"]
 class SectShopManager:
     """宗门贡献商店：贡献即是荣耀，亦是力量"""
 
-    def __init__(self, db: DataBase, storage_ring_mgr=None):
+    def __init__(self, db: DataBase, storage_ring_mgr=None, config=None):
         self.db = db
         self.storage_ring_mgr = storage_ring_mgr
+        # 配置接线：原版 SECT_SHOP_CONFIG.ENABLED（迁移版此前整组丢失，且指令也没接线）
+        self.config = config or {}
+        from ..utils.conf import conf_bool
+
+        self.enabled = conf_bool(self.config, "SECT_SHOP_CONFIG", "ENABLED", True)
 
     # 商品定义：(名称, 类型, 所需贡献, 描述, 需要炼丹房等级)
     SHOP = [

@@ -26,8 +26,13 @@ class RootGradeManager:
     SUCCESS_RATES = [1.0, 0.80, 0.60, 0.40]  # 凡→黄 100%, 黄→玄 80%, 玄→地 60%, 地→天 40%
     COST_BASE = 50000  # 基础费用，每阶 ×2
 
-    def __init__(self, db: DataBase):
+    def __init__(self, db: DataBase, config=None):
         self.db = db
+        # 配置接线：原版 ROOT_GRADE_CONFIG 分组
+        self.config = config or {}
+        from ..utils.conf import conf_int
+
+        self.COST_BASE = max(1, conf_int(self.config, "ROOT_GRADE_CONFIG", "COST_BASE", self.COST_BASE))
 
     def _get_grade(self, player: Player) -> int:
         """读取当前灵根品阶 (0-4)"""

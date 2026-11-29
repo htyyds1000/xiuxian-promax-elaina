@@ -34,10 +34,17 @@ class TowerManager:
         "炎狱魔君", "玄冥妖圣", "噬天凶兽", "上古塔灵",
     ]
 
-    def __init__(self, db: DataBase, config_manager=None, storage_ring_mgr=None):
+    def __init__(self, db: DataBase, config_manager=None, storage_ring_mgr=None, config=None):
         self.db = db
         self.config_manager = config_manager
         self.storage_ring_mgr = storage_ring_mgr
+        # 配置接线：原版 AstrBot WebUI 的 TOWER_CONFIG 分组（迁移时被写死成类常量）
+        self.config = config or {}
+        from ..utils.conf import conf_float, conf_int
+
+        self.DAILY_CHALLENGES = max(1, conf_int(self.config, "TOWER_CONFIG", "DAILY_CHALLENGES", self.DAILY_CHALLENGES))
+        self.DAILY_SWEEPS = max(0, conf_int(self.config, "TOWER_CONFIG", "DAILY_SWEEPS", self.DAILY_SWEEPS))
+        self.SWEEP_RATE = min(1.0, max(0.0, conf_float(self.config, "TOWER_CONFIG", "SWEEP_RATE", self.SWEEP_RATE)))
 
     # ===== 内部工具 =====
 
@@ -256,7 +263,7 @@ class TowerManager:
             f"   通关可得：修为 {exp_reward:,} + 灵石 {gold_reward:,}",
             "   每 3/5/10 层有里程碑物品掉落",
             "━━━━━━━━━━━━━━━",
-            f"💡 /镇妖塔 挑战（每日{self.DAILY_CHALLENGES}次）· /镇妖塔扫荡（每日{self.DAILY_SWEEPS}次，60%收益）",
+            f"💡 /镇妖塔 挑战（每日{self.DAILY_CHALLENGES}次）· /镇妖塔扫荡（每日{self.DAILY_SWEEPS}次，{int(self.SWEEP_RATE * 100)}%收益）",
             "💡 /镇妖塔榜 查看全服登塔英杰",
         ]
         return "\n".join(lines)

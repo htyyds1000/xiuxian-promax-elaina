@@ -37,9 +37,16 @@ class TreasureMapManager:
     ]
     _TOTAL_WEIGHT = sum(w for _, _, _, w in TREASURE_POOL)
 
-    def __init__(self, db: DataBase, storage_ring_mgr=None):
+    def __init__(self, db: DataBase, storage_ring_mgr=None, config=None):
         self.db = db
         self.storage_ring_mgr = storage_ring_mgr
+        # 配置接线：原版 HUNT_CONFIG.FRAG_DROP_HUNT（除妖掉碎片概率）
+        self.config = config or {}
+        from ..utils.conf import conf_float
+
+        self.frag_drop_rate = min(
+            1.0, max(0.0, conf_float(self.config, "HUNT_CONFIG", "FRAG_DROP_HUNT", self.FRAG_DROP_HUNT))
+        )
 
     @staticmethod
     def _frag_key(uid: str) -> str:

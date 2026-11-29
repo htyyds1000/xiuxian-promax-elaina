@@ -97,3 +97,70 @@ with os.scandir(plugin_dir) as it:
 
 插件侧的 `_release_virtual_subpackages()` 只在这种空壳包存在时才动手，框架修好后它会自动变成空操作，
 两者可以共存，不会冲突。
+
+---
+
+# 补丁二：补回图形化配置页 + 恢复丢失的 7 组配置（v3.55.2）
+
+## 一、原版有什么、迁移版丢了什么
+
+原版 AstrBot 插件根目录有 `_conf_schema.json`，AstrBot WebUI 据此**自动生成配置页**——共 **14 组 79 项**，
+每组带 emoji 标题、逐项带说明。迁移到 ElainaBot 时：
+
+- `_conf_schema.json` 没搬过来，配置改成手写 `data/config.yaml`；
+- 只搬了 7 组（`FILES` `ACCESS_CONTROL` `IMAGE_CARDS` `VALUES` `SPIRIT_ROOT_SPEEDS` `SPIRIT_ROOT_WEIGHTS` `PILL_CODEX`），
+  另加了 `BANK`、`SHOP_REFRESH_HOURS`；**丢了 7 组**：`TOWER_CONFIG` `HUNT_CONFIG` `TRIBULATION_CONFIG`
+  `SECT_SHOP_CONFIG` `BESTIARY_CONFIG` `RED_PACKET_CONFIG` `ROOT_GRADE_CONFIG`；
+- 丢的那 7 组对应的玩法**功能都在跑，但数值被写死**成了类常量（例如 `TowerManager.DAILY_CHALLENGES = 3`），
+  改配置不会有任何效果；
+- `SPIRIT_ROOT_SPEEDS` 更严重：迁移版把它写成了**全 1.0**，等于抹平了 16 种灵根的修炼速度差异
+  （原版默认是 0.5 ～ 2.5 的梯度）；
+- `SectShopManager`（宗门贡献商店）被实例化，但 `/贡献商店`、`/贡献兑换` **指令从未注册**，帮助文本里却列着。
+
+## 二、这次做了什么
+
+| # | 内容 | 文件 |
+|---|---|---|
+| 1 | 原版 schema 原样搬回插件根目录，作为配置的唯一事实来源（分组 / 类型 / 默认值 / 说明文案） | `_conf_schema.json`（新增） |
+| 2 | 配置加载改为「schema 默认值 + YAML 覆盖」的**递归合并**，并把缺失项**回写**进 `data/config.yaml`（`ensure_config` 只补第一层键，不够用）；顺带迁移历史键 `SHOP_REFRESH_HOURS → VALUES.PAVILION_REFRESH_HOURS` | `main.py` |
+| 3 | 新增 Web 配置页：面板侧栏出现「模拟修仙」，14 组 79 项全部可改，带搜索、分组折叠、类型化控件（开关/数字/JSON 数组）、恢复默认值、`保存 → 自动重载插件` | `resources/config_panel.html`（新增）、`main.py` |
+| 4 | 新增两个接口：`GET/POST /api/ext/xiuxian/config`（默认带面板登录鉴权），保存时按 schema 归类型、**保留配置里的自定义键** | `main.py` |
+| 5 | 把丢失的 7 组配置**真正接回代码**，去掉写死的类常量 | 见下表 |
+| 6 | 补回 `/贡献商店`、`/贡献兑换 <编号>` 两条指令（受 `SECT_SHOP_CONFIG.ENABLED` 控制） | `main.py`、`managers/sect_shop_manager.py` |
+| 7 | 新增配置读取小工具，统一做类型兜底 | `utils/conf.py`（新增） |
+
+### 各配置组的接线位置
+
+| 配置组 | 原来 | 现在 |
+|---|---|---|
+| `TOWER_CONFIG`（每日挑战/扫荡次数、扫荡收益） | 类常量 3 / 2 / 0.6 | `TowerManager.__init__` 读配置，面板文案里的「60%」也改为动态 |
+| `HUNT_CONFIG`（每日除妖次数、碎片掉落率） | 常量 5 / 0.15 | `HuntManager` / `TreasureMapManager` 读配置 |
+| `TRIBULATION_CONFIG`（触发境界、基础存活率、护体符加成、淬体奖励、失败修为损失） | 全部字面量 | `BreakthroughManager._tribulation` 与触发点读配置 |
+| `BESTIARY_CONFIG.COMPLETION_REWARD` | 常量 20000 | `HuntManager.BESTIARY_REWARD` 读配置 |
+| `RED_PACKET_CONFIG`（上限/份数/有效期） | 常量 | `RedPacketManager` 读配置 |
+| `ROOT_GRADE_CONFIG.COST_BASE` | 常量 50000 | `RootGradeManager` 读配置 |
+| `SECT_SHOP_CONFIG.ENABLED` | 无此开关 | `SectShopManager.enabled`，两个新指令据此拦截 |
+| `IMAGE_CARDS` 的 21 个 `CARD_*` | 只有 `ENABLED` | schema 全量下发，渲染器逐卡生效 |
+| `VALUES.BANK_*` / `PAVILION_REFRESH_HOURS` | 部分缺失 | 由 schema 全量提供，银行/商店读取已对齐 |
+
+## 三、验证结果
+
+| 项目 | 结果 |
+|---|---|
+| 插件加载 | ✅ **274** 个处理器（272 + 新增 2 条商店指令），meta 正常 |
+| 配置页注册 | ✅ 页面 `xiuxian-config` 注册成功，HTML 13 KB，卸载后自动注销 |
+| 配置接口 | ✅ `GET` 返回 **14 组 / 79 项**；`POST` 保存成功并写入 `data/config.yaml`（116 行） |
+| 配置生效 | ✅ 改完重载后：镇妖塔每日挑战 7、天劫基础存活率 0.7、除妖每日 9 次、图鉴奖励 8888、红包上限 55555、洗髓费用 12345、`CARD_RANK` 关闭、白名单生效 |
+| 宗门贡献商店 | ✅ 建宗 → 面板 → 兑换（贡献原子扣除、物品入储物戒）→ 越界编号拦截 → `ENABLED=False` 拦截 |
+| 指令冒烟 | ✅ 全 **274** 条指令 0 异常 |
+| 插件单测 | ✅ **226 passed** |
+| UI 验收 | ✅ 无头 Chrome 截图确认：分组折叠、搜索、开关、数字输入、JSON 数组编辑、底部保存条均正常渲染 |
+
+## 四、配置页怎么用
+
+1. 重载插件后，Web 面板侧栏出现「**模拟修仙**」。
+2. 改完点右下角「**保存配置**」→ 自动写入 `data/config.yaml` 并重载插件生效（不用手动重启）。
+3. 「**恢复默认值**」只填表单，仍需再点保存才落盘；「**仅重载插件**」用于放弃改动。
+
+> 提示：`SPIRIT_ROOT_SPEEDS` 等数值组建议对照原版默认值检查一遍——迁移版此前把它们全写成了 1.0，
+> 这次恢复成 schema 默认值后，16 种灵根的修炼速度差异才回来（0.5 伪灵根 ～ 2.5 先天道体）。

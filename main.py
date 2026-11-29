@@ -328,12 +328,12 @@ class XiuXianPlugin(Star):
         # v3.26.0 镇妖塔 & 功德善堂
         from .managers.tower_manager import TowerManager
         from .managers.merit_manager import MeritManager
-        self.tower_mgr = TowerManager(self.db, self.config_manager, self.storage_ring_mgr)
+        self.tower_mgr = TowerManager(self.db, self.config_manager, self.storage_ring_mgr, self.config)
         self.merit_mgr = MeritManager(self.db, self.storage_ring_mgr)
 
         # v3.27.0 除妖
         from .managers.hunt_manager import HuntManager
-        self.hunt_mgr = HuntManager(self.db, self.config_manager, self.storage_ring_mgr)
+        self.hunt_mgr = HuntManager(self.db, self.config_manager, self.storage_ring_mgr, self.config)
 
         # v3.28.0 顿悟与道心
         from .managers.enlighten_manager import EnlightenManager
@@ -380,7 +380,7 @@ class XiuXianPlugin(Star):
 
         # v3.42.0 灵石红包
         from .managers.redpacket_manager import RedPacketManager
-        self.redpacket_mgr = RedPacketManager(self.db)
+        self.redpacket_mgr = RedPacketManager(self.db, self.config)
 
         # v3.49.0 修炼周报
         from .managers.weekly_report_manager import WeeklyReportManager
@@ -392,15 +392,15 @@ class XiuXianPlugin(Star):
 
         # v3.52.0 灵根品阶
         from .managers.root_grade_manager import RootGradeManager
-        self.root_grade_mgr = RootGradeManager(self.db)
+        self.root_grade_mgr = RootGradeManager(self.db, self.config)
 
         # v3.51.0 宗门贡献商店
         from .managers.sect_shop_manager import SectShopManager
-        self.sect_shop_mgr = SectShopManager(self.db, self.storage_ring_mgr)
+        self.sect_shop_mgr = SectShopManager(self.db, self.storage_ring_mgr, self.config)
 
         # v3.45.0 秘境藏宝图
         from .managers.treasure_map_manager import TreasureMapManager
-        self.tmap_mgr = TreasureMapManager(self.db, self.storage_ring_mgr)
+        self.tmap_mgr = TreasureMapManager(self.db, self.storage_ring_mgr, self.config)
 
         # v6.6 交易坊市
         self.auction_mgr = AuctionManager(self.db, self.storage_ring_mgr, self.config_manager)
@@ -3138,6 +3138,49 @@ class XiuXianPlugin(Star):
             return
         yield event.plain_result(await self.sect_mgr.get_donate_ranking(player))
 
+    # ===== v3.55.2 宗门贡献商店（SectShopManager 早已实现，但迁移后指令从未接线）=====
+    @filter.command("贡献商店", "宗门贡献商店面板")
+    @require_whitelist
+    async def handle_sect_shop(self, event: MessageEvent):
+        if not getattr(self.sect_shop_mgr, "enabled", True):
+            yield event.plain_result("❌ 宗门贡献商店已被管理员关闭。")
+            return
+        player = await self.db.get_player_by_id(event.get_sender_id())
+        if not player:
+            yield event.plain_result("❌ 道友尚未踏入仙途。")
+            return
+        if not getattr(player, "sect_id", 0):
+            yield event.plain_result("❌ 你还未加入宗门，无法使用贡献商店。")
+            return
+        sect = await self.db.ext.get_sect_by_id(player.sect_id)
+        if not sect:
+            yield event.plain_result("❌ 宗门信息异常！")
+            return
+        yield event.plain_result(await self.sect_shop_mgr.get_panel(player, sect))
+
+    @filter.command("贡献兑换", "消耗宗门贡献兑换稀有物品")
+    @require_whitelist
+    async def handle_sect_shop_redeem(self, event: MessageEvent, idx: str = ""):
+        if not getattr(self.sect_shop_mgr, "enabled", True):
+            yield event.plain_result("❌ 宗门贡献商店已被管理员关闭。")
+            return
+        player = await self.db.get_player_by_id(event.get_sender_id())
+        if not player:
+            yield event.plain_result("❌ 道友尚未踏入仙途。")
+            return
+        if not getattr(player, "sect_id", 0):
+            yield event.plain_result("❌ 你还未加入宗门，无法使用贡献商店。")
+            return
+        sect = await self.db.ext.get_sect_by_id(player.sect_id)
+        if not sect:
+            yield event.plain_result("❌ 宗门信息异常！")
+            return
+        if not str(idx).strip().isdigit():
+            yield event.plain_result("用法：/贡献兑换 <编号>（编号见 /贡献商店）")
+            return
+        _ok, msg = await self.sect_shop_mgr.redeem(player, sect, int(idx))
+        yield event.plain_result(msg)
+
     @filter.command("师门威望领取", "领取已达威望里程碑奖励")
     @require_whitelist
     async def handle_prestige_claim(self, event: MessageEvent):
@@ -4685,77 +4728,159 @@ from .compat.api.event import (
 from core.plugin.decorators import handler, on_load, on_unload
 import core.plugin.context as _plugin_context
 
+# 框架在插件加载完成后会把 core.plugin.context.ctx 置回 None（_finalize_plugin 里做的），
+# 因此所有运行时（HTTP 接口、定时任务）要用到的能力必须在导入期捕获一份引用。
+_PLUGIN_CTX = _plugin_context.ctx
+
+
+_CONF_SCHEMA_FILE = Path(__file__).parent / "_conf_schema.json"
+_CONF_SCHEMA_CACHE: dict = {}
+
+
+def load_conf_schema() -> dict:
+    """读取插件根目录的 _conf_schema.json（沿用原 AstrBot 版 schema）。
+
+    该文件是配置的唯一事实来源：
+      - 生成默认值（_schema_defaults）
+      - 生成 Web 配置页的表单（类型 / 说明 / 分组标题）
+    """
+    if _CONF_SCHEMA_CACHE:
+        return _CONF_SCHEMA_CACHE
+    try:
+        with open(_CONF_SCHEMA_FILE, encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, dict):
+            _CONF_SCHEMA_CACHE.update(data)
+    except Exception as e:  # pragma: no cover
+        _logger.warning(f"【修仙插件】配置 schema 读取失败（将使用最小默认值）: {e}")
+    return _CONF_SCHEMA_CACHE
+
+
+def _schema_defaults() -> dict:
+    """从 schema 生成 {分组: {键: 默认值}}。"""
+    defaults: dict = {}
+    for group, meta in load_conf_schema().items():
+        items = (meta or {}).get("items") or {}
+        group_defaults = {}
+        for key, item in items.items():
+            item = item or {}
+            group_defaults[key] = item.get("default")
+        defaults[group] = group_defaults
+    # DATABASE_FILE 保持"留空自动探测"的语义：库名由 __init__ 里按老库存在与否决定，
+    # 避免把老用户强制切到空库（schema 里的默认库名只作为配置页提示文案）。
+    defaults.setdefault("FILES", {})["DATABASE_FILE"] = ""
+    return defaults
+
+
+def _deep_merge(base: dict, override: dict) -> dict:
+    """递归合并：override 优先；只对 dict 递归，其它类型（含 list）整体覆盖。"""
+    result = dict(base)
+    for key, value in (override or {}).items():
+        if isinstance(value, dict) and isinstance(result.get(key), dict):
+            result[key] = _deep_merge(result[key], value)
+        else:
+            result[key] = value
+    return result
+
+
+def _migrate_legacy_keys(current: dict) -> bool:
+    """把历史键迁移到 schema 中的新位置。返回是否发生了改动。"""
+    changed = False
+    # v3.55.2：SHOP_REFRESH_HOURS -> VALUES.PAVILION_REFRESH_HOURS（原版 schema 的归属）
+    if "SHOP_REFRESH_HOURS" in current:
+        values = current.setdefault("VALUES", {})
+        if isinstance(values, dict) and "PAVILION_REFRESH_HOURS" not in values:
+            values["PAVILION_REFRESH_HOURS"] = current.pop("SHOP_REFRESH_HOURS")
+            changed = True
+        else:
+            current.pop("SHOP_REFRESH_HOURS", None)
+            changed = True
+    return changed
+
 
 def _load_config() -> dict:
-    """从 ElainaBot 插件 data/config.yaml 读取配置。
+    """读取插件配置：schema 默认值 + data/config.yaml 覆盖。
 
-    完整配置 schema（对应原 AstrBot WebUI 的 13 组配置），未配置项走内置默认值。
-    注意：ensure_config 只补齐第一层键，不递归合并嵌套字典。
+    注意：ElainaBot 的 ctx.ensure_config() 只补齐第一层键，不会递归合并嵌套分组，
+    因此这里自己做「递归合并 + 回写」，保证原版 14 组 79 项配置全部到位。
     """
-    defaults = {
-        # 文件路径
-        "FILES": {
-            "DATABASE_FILE": "",  # 留空使用默认库名
-        },
-        # 访问控制
-        "ACCESS_CONTROL": {
-            "WHITELIST_GROUPS": [],  # 白名单群号；空列表 = 不限制
-            "BOSS_ADMINS": [],       # Boss/商店管理员 ID
-        },
-        # 图片卡片（21 项 CARD_* 开关可在此补充）
-        "IMAGE_CARDS": {
-            "ENABLED": True,
-        },
-        # 核心数值
-        "VALUES": {
-            "INITIAL_GOLD": 100,
-            "BASE_EXP_PER_MINUTE": 100,
-            "CHECK_IN_GOLD_MIN": 100,
-            "CHECK_IN_GOLD_MAX": 800,
-            "BREAKTHROUGH_DEATH_PROBABILITY": [0.01, 0.1],
-        },
-        # 灵根修炼速度倍率（16 项；1.0 为代码内默认中性值，可按需调整）
-        "SPIRIT_ROOT_SPEEDS": {
-            "PSEUDO_ROOT_SPEED": 1.0,
-            "QUAD_ROOT_SPEED": 1.0,
-            "TRI_ROOT_SPEED": 1.0,
-            "DUAL_ROOT_SPEED": 1.0,
-            "WUXING_ROOT_SPEED": 1.0,
-            "THUNDER_ROOT_SPEED": 1.0,
-            "ICE_ROOT_SPEED": 1.0,
-            "WIND_ROOT_SPEED": 1.0,
-            "DARK_ROOT_SPEED": 1.0,
-            "LIGHT_ROOT_SPEED": 1.0,
-            "HEAVENLY_ROOT_SPEED": 1.0,
-            "YIN_YANG_ROOT_SPEED": 1.0,
-            "FUSION_ROOT_SPEED": 1.0,
-            "CHAOS_ROOT_SPEED": 1.0,
-            "INNATE_BODY_SPEED": 1.0,
-            "DIVINE_BODY_SPEED": 1.0,
-        },
-        # 灵根抽取权重（10 池；默认值与代码一致）
-        "SPIRIT_ROOT_WEIGHTS": {
-            "PSEUDO_ROOT_WEIGHT": 1,
-            "QUAD_ROOT_WEIGHT": 10,
-            "TRI_ROOT_WEIGHT": 30,
-            "DUAL_ROOT_WEIGHT": 100,
-            "WUXING_ROOT_WEIGHT": 200,
-            "VARIANT_ROOT_WEIGHT": 20,
-            "HEAVENLY_ROOT_WEIGHT": 5,
-            "LEGENDARY_ROOT_WEIGHT": 2,
-            "MYTHIC_ROOT_WEIGHT": 1,
-            "DIVINE_BODY_WEIGHT": 1,
-        },
-        # 丹药图鉴 / 银行 / 商店
-        "PILL_CODEX": {},   # {"TIER_REWARDS": {...}}
-        "BANK": {},         # 银行利率/贷款等
-        "SHOP_REFRESH_HOURS": 6,
-    }
+    defaults = _schema_defaults()
+    current: dict = {}
     try:
-        return _plugin_context.ctx.ensure_config(defaults) or {}
+        current = _PLUGIN_CTX.read_config() or {}
+        if not isinstance(current, dict):
+            current = {}
     except Exception as e:  # pragma: no cover
-        _logger.warning(f"【修仙插件】读取配置失败，使用默认值: {e}")
-        return defaults
+        _logger.warning(f"【修仙插件】读取配置失败，使用 schema 默认值: {e}")
+
+    migrated = _migrate_legacy_keys(current)
+    merged = _deep_merge(defaults, current)
+    if migrated or merged != current:
+        try:
+            _PLUGIN_CTX.save_config(merged)
+        except Exception as e:  # pragma: no cover
+            _logger.warning(f"【修仙插件】配置回写失败（不影响本次运行）: {e}")
+    return merged
+
+
+def save_config(values: dict) -> dict:
+    """保存配置（Web 配置页用）：按 schema 归一化类型后写回 data/config.yaml。
+
+    只覆盖 schema 里声明的键；配置文件里的其它自定义键/分组（如历史遗留的 BANK 块）
+    原样保留，避免面板保存时把用户手写的内容抹掉。
+    """
+    schema = load_conf_schema()
+    try:
+        existing = _PLUGIN_CTX.read_config() or {}
+        if not isinstance(existing, dict):
+            existing = {}
+    except Exception:
+        existing = {}
+
+    result = dict(existing)
+    for group, meta in schema.items():
+        items = (meta or {}).get("items") or {}
+        raw_group = (values or {}).get(group)
+        if not isinstance(raw_group, dict):
+            raw_group = {}
+        current_group = result.get(group)
+        merged_group = dict(current_group) if isinstance(current_group, dict) else {}
+        for key, item in items.items():
+            item = item or {}
+            default = item.get("default")
+            merged_group[key] = _coerce_value(raw_group.get(key, default), item.get("type"), default)
+        result[group] = merged_group
+    _PLUGIN_CTX.save_config(result)
+    return result
+
+
+def _coerce_value(value, value_type, default):
+    """按 schema 声明的类型做一次宽松归一化，脏数据回退默认值。"""
+    try:
+        if value_type == "bool":
+            if isinstance(value, str):
+                return value.strip().lower() in ("1", "true", "yes", "on", "是", "开")
+            return bool(value)
+        if value_type == "int":
+            return int(value)
+        if value_type == "float":
+            return float(value)
+        if value_type == "list":
+            if isinstance(value, list):
+                return value
+            if isinstance(value, str):
+                text = value.strip()
+                if not text:
+                    return []
+                if text[0] in "[{":
+                    return json.loads(text)
+                return [t.strip() for t in re.split(r"[,，\\s]+", text) if t.strip()]
+            return default if default is not None else []
+        if value_type == "string":
+            return "" if value is None else str(value)
+    except Exception:
+        return default
+    return value if value is not None else default
 
 
 def _parse_command_args(func, remaining: str) -> dict:
@@ -4850,6 +4975,91 @@ async def _xiuxian_on_load():
 @on_unload
 async def _xiuxian_on_unload():
     await _plugin.terminate()
+    try:
+        _unregister_config_page()
+    except Exception:
+        pass
+
+
+# =====================================================================
+# Web 配置页（ElainaBot 原生面板扩展）
+#   页面：/api/web-pages/xiuxian-config（侧栏「模拟修仙」）
+#   接口：GET/POST /api/ext/xiuxian/config
+# 说明：插件必须在导入期间注册页面与路由，框架据此记录归属并随卸载自动清理路由。
+# =====================================================================
+
+_CONF_PAGE_KEY = "xiuxian-config"
+
+
+def _config_page_path() -> str:
+    return str(Path(__file__).parent / "resources" / "config_panel.html")
+
+
+def _register_config_page():
+    try:
+        from core.plugin.web_pages import register_page
+
+        register_page(
+            _CONF_PAGE_KEY,
+            "模拟修仙",
+            source="plugin",
+            source_name=_PLUGIN_CTX.name if _PLUGIN_CTX else "",
+            html_file=_config_page_path(),
+            icon="settings",
+        )
+    except Exception as e:  # pragma: no cover
+        _logger.warning(f"【修仙插件】配置页注册失败（不影响游戏功能）: {e}")
+
+
+def _unregister_config_page():
+    from core.plugin.web_pages import unregister_page
+
+    unregister_page(_CONF_PAGE_KEY)
+
+
+_register_config_page()
+
+try:
+    from core.plugin.web_pages import register_route
+
+    @register_route("GET", "/api/ext/xiuxian/config")
+    async def _conf_api_get(request):
+        """返回 schema 与当前配置值，供配置页渲染。"""
+        from aiohttp import web as _web
+
+        try:
+            values = _load_config()
+        except Exception as e:  # pragma: no cover
+            return _web.json_response({"success": False, "message": f"读取配置失败: {e}"}, status=500)
+        return _web.json_response(
+            {
+                "success": True,
+                "plugin": _PLUGIN_CTX.name if _PLUGIN_CTX else "",
+                "schema": load_conf_schema(),
+                "values": values,
+            }
+        )
+
+    @register_route("POST", "/api/ext/xiuxian/config")
+    async def _conf_api_save(request):
+        """保存配置页提交的值（按 schema 归一化后写入 data/config.yaml）。"""
+        from aiohttp import web as _web
+
+        try:
+            body = await request.json()
+        except Exception:
+            return _web.json_response({"success": False, "message": "请求体不是合法 JSON"}, status=400)
+        values = body.get("values")
+        if not isinstance(values, dict):
+            return _web.json_response({"success": False, "message": "缺少 values 字段"}, status=400)
+        try:
+            saved = save_config(values)
+        except Exception as e:
+            return _web.json_response({"success": False, "message": f"保存失败: {e}"}, status=500)
+        _logger.info("【修仙插件】配置已通过 Web 面板更新，重载后生效")
+        return _web.json_response({"success": True, "values": saved, "message": "已写入 data/config.yaml"})
+except Exception as e:  # pragma: no cover
+    _logger.warning(f"【修仙插件】配置页接口注册失败（不影响游戏功能）: {e}")
 
 
 # ---- 指令注册（import 阶段完成，供框架收集） ----

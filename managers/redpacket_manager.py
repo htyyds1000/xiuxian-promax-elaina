@@ -28,8 +28,15 @@ class RedPacketManager:
     EXPIRE_SECONDS = 300
     MIN_UNIT = 10  # 每份最低 10 灵石
 
-    def __init__(self, db: DataBase):
+    def __init__(self, db: DataBase, config=None):
         self.db = db
+        # 配置接线：原版 RED_PACKET_CONFIG 分组
+        self.config = config or {}
+        from ..utils.conf import conf_int
+
+        self.MAX_TOTAL = max(1, conf_int(self.config, "RED_PACKET_CONFIG", "MAX_TOTAL", self.MAX_TOTAL))
+        self.MAX_COUNT = max(1, conf_int(self.config, "RED_PACKET_CONFIG", "MAX_COUNT", self.MAX_COUNT))
+        self.EXPIRE_SECONDS = max(30, conf_int(self.config, "RED_PACKET_CONFIG", "EXPIRE_SECONDS", self.EXPIRE_SECONDS))
 
     @staticmethod
     def _key(packet_id: str) -> str:

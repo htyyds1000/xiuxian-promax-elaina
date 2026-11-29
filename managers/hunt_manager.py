@@ -31,10 +31,16 @@ class HuntManager:
 
     DROP_POOL = [("引雷符", 0.09), ("洗练石", 0.07), ("强化石", 0.06), ("空间石", 0.02)]
 
-    def __init__(self, db: DataBase, config_manager=None, storage_ring_mgr=None):
+    def __init__(self, db: DataBase, config_manager=None, storage_ring_mgr=None, config=None):
         self.db = db
         self.config_manager = config_manager
         self.storage_ring_mgr = storage_ring_mgr
+        # 配置接线：原版 HUNT_CONFIG / BESTIARY_CONFIG 分组
+        self.config = config or {}
+        from ..utils.conf import conf_int
+
+        self.DAILY_HUNTS = max(1, conf_int(self.config, "HUNT_CONFIG", "DAILY_HUNTS", self.DAILY_HUNTS))
+        self.BESTIARY_REWARD = conf_int(self.config, "BESTIARY_CONFIG", "COMPLETION_REWARD", self.BESTIARY_REWARD)
 
     @staticmethod
     def _cnt_key(uid: str) -> str:
@@ -53,9 +59,10 @@ class HuntManager:
     async def _drop_map_fragment(self, uid: str) -> bool:
         """v3.45.0：藏宝图碎片掉落（15%，原子累加）"""
         from .treasure_map_manager import TreasureMapManager
-        if random.random() >= TreasureMapManager.FRAG_DROP_HUNT:
+        tmap = TreasureMapManager(self.db, config=self.config)
+        if random.random() >= tmap.frag_drop_rate:
             return False
-        return await TreasureMapManager(self.db).drop_fragment(uid)
+        return await tmap.drop_fragment(uid)
 
     # ===== v3.43.0 妖兽图鉴 =====
 
