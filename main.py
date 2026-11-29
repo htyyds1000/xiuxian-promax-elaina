@@ -5029,6 +5029,26 @@ _BUTTON_MAP = {
     "求签": [["今日运势", "修仙天气"]],
     "灵兽派遣": [["灵兽归来", "我的灵兽"]],
     "科举": [["我的信息", "修仙帮助"]],
+    # 排行榜：互相跳转
+    "境界排行": [["战力排行", "灵石排行"], ["宗门排行", "我的信息"]],
+    "战力排行": [["境界排行", "灵石排行"], ["宗门排行", "我的信息"]],
+    "灵石排行": [["境界排行", "战力排行"], ["存款排行", "我的信息"]],
+    "宗门排行": [["贡献排行", "宗门列表"], ["境界排行", "我的信息"]],
+    "存款排行": [["灵石排行", "银行"], ["境界排行", "我的信息"]],
+    "贡献排行": [["宗门排行", "贡献商店"], ["我的信息", "修仙帮助"]],
+    # 图鉴类
+    "妖兽图鉴": [["除妖", "除妖信息"], ["我的信息", "修仙帮助"]],
+    "称号图鉴": [["我的称号", "佩戴称号"], ["我的信息", "修仙帮助"]],
+    "丹药图鉴": [["丹药背包", "丹阁"], ["我的信息", "修仙帮助"]],
+    "装备图鉴": [["我的装备", "强化"], ["洗练", "修仙帮助"]],
+    "收集图鉴": [["称号图鉴", "我的信息"], ["修仙帮助"]],
+    "成就": [["成就领取", "我的信息"], ["修仙帮助"]],
+    "回忆录": [["我的信息", "仙谱"], ["修仙帮助"]],
+    "仙谱": [["境界排行", "战力排行"], ["我的信息"]],
+    "我的称号": [["称号图鉴", "佩戴称号"], ["我的信息", "修仙帮助"]],
+    "我的灵兽": [["灵兽出战", "灵兽派遣"], ["我的信息", "修仙帮助"]],
+    "我的灵田": [["种植", "收获"], ["施肥", "修仙帮助"]],
+    "我的洞天": [["洞天收取", "升级洞天"], ["洞天装修", "修仙帮助"]],
 }
 
 
@@ -5049,8 +5069,11 @@ async def _reply_text(raw, text: str, cmd: str = "", *, first: bool = True):
     if text is None or str(text).strip() == "":
         return
     content = str(text)
+    buttons = _command_buttons(cmd) if first else None
     if _use_markdown(getattr(raw, "appid", None)):
-        content = _linkify_commands(content)
+        # 有快捷按钮的指令不再把正文 /指令 转成蓝字，避免与按钮重复
+        if not buttons:
+            content = _linkify_commands(content)
         if first:
             prefix = _mention_prefix(raw)
             if prefix:
@@ -5060,7 +5083,6 @@ async def _reply_text(raw, text: str, cmd: str = "", *, first: bool = True):
         if prefix:
             # 纯文本模式无法渲染 <@..>，用显示名代替
             content = f"@{_display_of(raw)} {content}"
-    buttons = _command_buttons(cmd) if first else None
     try:
         if buttons:
             await raw.reply(content, buttons=buttons)
@@ -5176,8 +5198,8 @@ async def _send_image(raw, path, cmd: str = "", first: bool = True):
                         if prefix:
                             parts.append(prefix)
                     parts.append(f"![修仙卡片]({url})")
-                    # 有按钮就不再重复贴指令提示行，保持版面干净
-                    hint = "" if buttons else _card_hint_line(cmd)
+                    # 卡片里的指令在 Markdown 图片下方再给一份可点击蓝字，方便直接点
+                    hint = _card_hint_line(cmd)
                     if hint:
                         parts.append(hint)
                     try:
