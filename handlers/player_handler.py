@@ -367,7 +367,13 @@ class PlayerHandler:
         )
         await self.db.ext.set_user_busy(player.user_id, UserStatus.CULTIVATING, 0)
 
-        yield event.plain_result(f"🧘 道友已进入闭关状态\n💡 发送「{CMD_END_CULTIVATION}」结束闭关")
+        yield event.plain_result(
+            "🧘【入定闭关】\n"
+            "━━━━━━━━━━━━━━━\n"
+            "你盘膝而坐，周天灵气缓缓汇入丹田……\n"
+            "⏳ 最短闭关 1 分钟方可结算修为，未满时无法出关。\n"
+            f"💡 结束闭关请发送「{CMD_END_CULTIVATION}」。"
+        )
 
     @player_required
     async def handle_end_cultivation(self, player: Player, event: MessageEvent):
@@ -395,13 +401,25 @@ class PlayerHandler:
         duration_minutes = duration_seconds // 60
 
         if duration_minutes < 1:
-            # 不足1分钟不结算，恢复闭关开始时间让玩家重新出关
+            # 不足 1 分钟不结算：把闭关开始时间还原，让道友继续闭关。
+            # 语义上是「出关失败」而不是「出关后零收益」——状态不变，闭关不会中断。
             await self.db.conn.execute(
                 "UPDATE players SET cultivation_start_time = ? WHERE user_id = ?",
                 (start_time, player.user_id)
             )
             await self.db.conn.commit()
-            yield event.plain_result("道友闭关时间不足1分钟，未获得修为。")
+            elapsed = max(0, duration_seconds)
+            remain = max(1, 60 - elapsed)
+            yield event.plain_result(
+                "⏳【出关失败】\n"
+                "━━━━━━━━━━━━━━━\n"
+                "🧘 你还沉浸在闭关之中，道韵尚未凝练成形，无法破关而出。\n"
+                f"⌛ 已闭关：{elapsed} 秒\n"
+                f"⏱️ 距可结算还差：{remain} 秒\n"
+                "━━━━━━━━━━━━━━━\n"
+                "⚡ 闭关不足 1 分钟强行出关将一无所获，故此关紧闭。\n"
+                "💡 静心凝神，时辰到了再发「出关」即可。"
+            )
             return
 
         base_minutes = 1440
