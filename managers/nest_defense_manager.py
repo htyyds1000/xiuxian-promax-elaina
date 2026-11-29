@@ -209,7 +209,7 @@ class NestDefenseManager:
             atk=wave_atk, defense=4 + 5 * lv, crit_rate=8,
         )
         p_stats = CombatStats(
-            user_id=uid, name=player.user_name or f"道友{uid[:6]}",
+            user_id=uid, name=player.user_name or "无名道友",
             hp=hp, max_hp=hp, mp=mp, max_mp=mp, atk=atk,
             exp=player.experience, element=cm.get_element_from_name(player.weapon),
         )

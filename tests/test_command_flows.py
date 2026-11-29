@@ -229,9 +229,11 @@ class FlowEnv:
         self._tmpdir.cleanup()
 
     async def new_player(self, uid: str, name: str = "", cultivation_type: str = "灵修"):
-        """走真实 /我要修仙 流程注册玩家，返回 FakeEvent"""
-        ev = FakeEvent(uid, text=cultivation_type, name=name or uid)
-        await fire(self.player.handle_start_xiuxian, ev)
+        """走真实 /我要修仙 流程注册玩家（v3.55.3 起【职业】与【道号】都必填），返回 FakeEvent"""
+        dao_name = name or uid
+        args = f"{cultivation_type} {dao_name}"
+        ev = FakeEvent(uid, text=args, name=dao_name)
+        await fire(self.player.handle_start_xiuxian, ev, args)
         return ev
 
     async def get_player(self, uid: str) -> Player:
@@ -319,8 +321,9 @@ class TestNickname(unittest.IsolatedAsyncioTestCase):
 
     async def test_change_nickname_success_and_conflict(self):
         async with FlowEnv() as env:
-            await env.new_player("n_1", "甲")
-            await env.new_player("n_2", "乙")
+            # 道号最少 2 字，故用「甲一 / 乙二」
+            await env.new_player("n_1", "甲一")
+            await env.new_player("n_2", "乙二")
 
             ev = FakeEvent("n_1", text="云隐子")
             await fire(env.nickname.handle_change_nickname, ev, "云隐子")

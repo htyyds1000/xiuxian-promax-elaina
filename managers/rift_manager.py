@@ -361,7 +361,7 @@ class RiftManager:
             player.physical_damage, player.magic_damage, player.cultivation_type
         )
         p_stats = CombatStats(
-            user_id=user_id, name=player.user_name or f"道友{user_id[:6]}",
+            user_id=user_id, name=player.user_name or "无名道友",
             hp=hp, max_hp=hp, mp=mp, max_mp=mp, atk=atk,
             exp=player.experience,
             element=cm.get_element_from_name(player.main_technique) or cm.get_element_from_name(player.weapon),

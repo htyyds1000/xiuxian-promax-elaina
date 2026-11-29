@@ -38,7 +38,7 @@ def _safe_name(player: Optional["Player"], fallback_id) -> str:
     if player and player.user_name:
         name = player.user_name
     else:
-        name = f"道友{_short_id(fallback_id)}"
+        name = "无名道友"
     
     # 过滤危险字符（@可能触发群通知）
     name = name.replace("@", "＠")

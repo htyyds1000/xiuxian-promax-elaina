@@ -9,6 +9,44 @@ from ..compat.api.event import MessageEvent
 from ..models import Player
 from ..models_extended import UserStatus
 
+import re
+
+# ===== 道号（玩家显示名）规则 =====
+DAO_NAME_MIN = 2
+DAO_NAME_MAX = 12
+DAO_NAME_PATTERN = re.compile(r'^[\u4e00-\u9fa5a-zA-Z0-9_]+$')
+RENAME_COST = 100           # 改道号花费（灵石）
+RENAME_COOLDOWN = 7 * 86400  # 改道号冷却（秒）＝ 7 天
+
+
+def validate_dao_name(name: str):
+    """校验道号合法性。返回 (是否合法, 提示语)。"""
+    name = (name or "").strip()
+    if not name:
+        return False, "道号不能为空。"
+    if len(name) < DAO_NAME_MIN or len(name) > DAO_NAME_MAX:
+        return False, f"❌ 道号长度需在 {DAO_NAME_MIN}-{DAO_NAME_MAX} 个字符之间（当前 {len(name)} 字）。"
+    if not DAO_NAME_PATTERN.match(name):
+        return False, "❌ 道号只能包含中文、英文、数字和下划线，不能有空格或特殊符号。"
+    return True, ""
+
+
+async def display_name(db, user_id, default: str = "无名道友") -> str:
+    """把 user_id 解析成玩家道号，用于所有面向玩家的展示。
+
+    没有角色 / 没设道号时返回 default —— 界面上一律显示名字，不再暴露 QQ 号或 openid。
+    """
+    try:
+        player = await db.get_player_by_id(str(user_id))
+        if player:
+            name = (getattr(player, "user_name", "") or "").strip()
+            if name:
+                return name
+    except Exception:
+        pass
+    return default
+
+
 # 指令常量
 CMD_START_XIUXIAN = "我要修仙"
 CMD_PLAYER_INFO = "我的信息"
@@ -140,7 +178,7 @@ async def _check_loan_status(db, player: Player) -> dict:
                     await db.conn.rollback()
                     return None
                 
-                player_name = player.user_name or f"道友{player.user_id[:6]}"
+                player_name = player.user_name or "无名道友"
                 
                 # 删除玩家（级联删除所有关联数据）
                 await db.delete_player_cascade(player.user_id)

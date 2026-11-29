@@ -645,7 +645,8 @@ if HAS_PIL:
             self.has_pil = HAS_PIL
 
         async def generate_user_info_card(self, user_id: str, detail_map: Dict) -> Optional[BytesIO]:
-            path = render_card("info", detail_map.get("道号", f"道友{user_id}"), f"ID: {user_id}",
+            path = render_card("info", detail_map.get("道号") or "无名道友",
+                               str(detail_map.get("境界", "")),
                                sections=[{"name": "基本信息", "rows": [(k, str(v)) for k, v in detail_map.items() if k != "道号"]}],
                                )
             if path:

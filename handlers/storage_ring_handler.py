@@ -7,7 +7,7 @@ from ..data import DataBase
 from ..core import StorageRingManager
 from ..config_manager import ConfigManager
 from ..models import Player
-from .utils import player_required
+from .utils import player_required, display_name
 
 CMD_STORAGE_RING = "储物戒"
 CMD_STORE_ITEM = "存入"
@@ -279,7 +279,7 @@ class StorageRingHandler:
 
         target_player = await self.db.get_player_by_id(target_id)
         if not target_player:
-            yield event.plain_result(f"目标玩家（QQ:{target_id}）尚未开始修仙")
+            yield event.plain_result("❌ 对方尚未开始修仙，无法接收赠予。")
             return
 
         if target_id == player.user_id:
@@ -317,9 +317,10 @@ class StorageRingHandler:
             await self.db.conn.rollback()
             raise
 
+        target_name = await display_name(self.db, target_id)
         yield event.plain_result(
             f"📦 赠予请求已发送！\n"
-            f"【{item_name}】x{count} → @{target_id}\n"
+            f"【{item_name}】x{count} → {target_name}\n"
             f"等待对方确认...（24小时内有效）\n"
             f"对方可使用 {CMD_ACCEPT_GIFT} 接收或 {CMD_REJECT_GIFT} 拒绝"
         )

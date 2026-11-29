@@ -211,7 +211,7 @@ class XinmoManager:
             medals = ["🥇", "🥈", "🥉"]
             for i, (uid, wins) in enumerate(ranked, start=1):
                 p = await self.db.get_player_by_id(uid)
-                name = (p.user_name if p and p.user_name else f"道友{uid[:6]}")
+                name = (p.user_name if p and p.user_name else "无名道友")
                 medal = medals[i - 1] if i <= 3 else f"{i}."
                 lines.append(f"  {medal} {name} — 降魔 {wins} 次")
         lines.append("━━━━━━━━━━━━━━━")

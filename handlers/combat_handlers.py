@@ -170,7 +170,7 @@ class CombatHandlers:
         await self.db.update_player_fields(player.user_id, hp=player.hp, mp=player.mp, atk=player.atk)
 
         return CombatStats(
-            user_id=user_id, name=player.user_name if player.user_name else f"道友{user_id}",
+            user_id=user_id, name=player.user_name if player.user_name else "无名道友",
             hp=hp, max_hp=hp, mp=mp, max_mp=mp, atk=final_atk, defense=final_defense,
             exp=player.experience, effects=effects,
             element=(self._get_element_of(player.main_technique) or self._get_element_of(player.weapon))
@@ -212,7 +212,7 @@ class CombatHandlers:
 
         target_player = await self.db.get_player_by_id(target_id)
         if not target_player:
-            yield event.plain_result(f"❌ 对方（识别到ID: {target_id}）尚未踏入仙途，请先发送 /我要修仙。")
+            yield event.plain_result("❌ 对方尚未踏入仙途，请先让对方发送 /我要修仙 <职业> <道号>。")
             return
 
         p1_stats = await self._prepare_combat_stats(user_id)
@@ -277,7 +277,7 @@ class CombatHandlers:
 
         target_player = await self.db.get_player_by_id(target_id)
         if not target_player:
-            yield event.plain_result(f"❌ 对方（识别到ID: {target_id}）尚未踏入仙途，请先发送 /我要修仙。")
+            yield event.plain_result("❌ 对方尚未踏入仙途，请先让对方发送 /我要修仙 <职业> <道号>。")
             return
 
         p1_stats = await self._prepare_combat_stats(user_id)

@@ -198,7 +198,7 @@ ATK：{atk}
 
         player_stats = CombatStats(
             user_id=user_id,
-            name=player.user_name if player.user_name else f"道友{user_id[:6]}",
+            name=player.user_name if player.user_name else "无名道友",
             hp=player.hp,
             max_hp=hp if hp > 0 else max(1, player.experience // 2),
             mp=player.mp,

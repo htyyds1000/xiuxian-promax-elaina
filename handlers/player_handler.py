@@ -10,7 +10,7 @@ from ..models import Player
 from ..models_extended import UserStatus
 from ..config_manager import ConfigManager
 from ..managers.tutorial_manager import TutorialManager
-from .utils import player_required
+from .utils import player_required, validate_dao_name
 
 CMD_START_XIUXIAN = "我要修仙"
 CMD_PLAYER_INFO = "我的信息"
@@ -118,62 +118,107 @@ class PlayerHandler:
         today_md = datetime.now().strftime("%m-%d")
         return self.FESTIVALS.get(today_md)
 
-    async def handle_start_xiuxian(self, event: MessageEvent, cultivation_type: str = ""):
-        """处理创建角色"""
+    async def handle_start_xiuxian(self, event: MessageEvent, args: str = ""):
+        """处理创建角色：必须同时给出【职业】和【道号】。
+
+        支持顺序任意的写法：
+            我要修仙 剑修 李逍遥
+            我要修仙 李逍遥 剑修
+        道号规则与改道号一致（2-12 字，中英文数字下划线，不可与他人重名）。
+        """
         user_id = event.get_sender_id()
 
         if await self.db.get_player_by_id(user_id):
-            yield event.plain_result("道友，你已踏入仙途，无需重复此举。")
+            yield event.plain_result("道友，你已踏入仙途，无需重复此举。\n💡 想换道号请用 /改道号。")
             return
 
-        if not cultivation_type or cultivation_type.strip() == "":
-            # 参数为空时，从完整消息文本兜底提取职业关键词
-            # （兼容「我要修仙御兽」无空格、带 / 前缀等写法）
-            raw_msg = ""
-            try:
-                raw_msg = (event.get_message_str() or "").strip()
-            except Exception:
-                pass
-            for alias in sorted(CULTIVATION_ALIASES.keys(), key=len, reverse=True):
-                if alias in raw_msg:
-                    cultivation_type = alias
-                    break
-            if not cultivation_type:
-                help_msg = (
-                    "🌟 欢迎踏入修仙之路！\n"
-                    "━━━━━━━━━━━━━━━\n"
-                    "请选择你的修炼方式（发送：我要修仙 职业名）：\n\n"
-                    "【灵修】法系群攻，灵力充沛\n【体修】血厚防高，物理输出\n【魔修】高攻低防，吸血为生\n"
-                    "【剑修】极致物理爆发\n【鬼修】高闪避与法系伤害\n【佛修】超级肉盾，反伤\n【御兽】与灵兽协同作战\n"
-                    "━━━━━━━━━━━━━━━\n"
-                    f"💡 使用方法：\n  {CMD_START_XIUXIAN} 剑修\n"
-                    f"（也支持单字：{CMD_START_XIUXIAN} 剑）"
-                )
-                yield event.plain_result(help_msg)
-                return
+        raw = (args or "").replace("　", " ").strip()
 
-        cultivation_type = cultivation_type.strip().replace("　", " ").strip()
-        # 别名归一化：支持单字简称（灵/体/魔/剑/鬼/佛/兽）与常见写法
-        normalized = CULTIVATION_ALIASES.get(cultivation_type, cultivation_type)
-        if normalized not in VALID_CULTIVATIONS:
+        # 参数为空时，从完整消息文本兜底（兼容「我要修仙剑修李逍遥」无空格写法）
+        if not raw:
+            try:
+                raw = (event.get_message_str() or "").strip()
+                if raw.startswith("/"):
+                    raw = raw[1:]
+                if raw.startswith(CMD_START_XIUXIAN):
+                    raw = raw[len(CMD_START_XIUXIAN):]
+                raw = raw.strip()
+            except Exception:
+                raw = ""
+
+        tokens = [t for t in raw.split() if t]
+        cultivation_type = ""
+        name_parts = []
+        for token in tokens:
+            normalized = CULTIVATION_ALIASES.get(token, token)
+            if not cultivation_type and normalized in VALID_CULTIVATIONS:
+                cultivation_type = normalized
+            else:
+                name_parts.append(token)
+        dao_name = "".join(name_parts).strip()
+
+        # 无空格写法兜底：把职业名从句子里剥出来后剩下的当作道号
+        if not cultivation_type or not dao_name:
+            for alias in sorted(CULTIVATION_ALIASES.keys(), key=len, reverse=True):
+                if alias in raw:
+                    normalized = CULTIVATION_ALIASES[alias]
+                    if not cultivation_type:
+                        cultivation_type = normalized
+                        dao_name = dao_name or raw.replace(alias, "", 1).strip()
+                    break
+
+        if not cultivation_type or not dao_name:
             yield event.plain_result(
-                f"❌ 职业选择错误！收到的是「{cultivation_type}」。\n"
-                f"请从以下 7 种职业中选择其一：灵修 / 体修 / 魔修 / 剑修 / 鬼修 / 佛修 / 御兽\n"
-                f"（也支持单字简称：灵 / 体 / 魔 / 剑 / 鬼 / 佛 / 兽）\n"
-                f"例如：我要修仙 剑修"
+                "🌟 欢迎踏入修仙之路！\n"
+                "━━━━━━━━━━━━━━━\n"
+                "创建角色需要同时给出【职业】和【道号】：\n"
+                f"  {CMD_START_XIUXIAN} 剑修 李逍遥\n"
+                "━━━━━━━━━━━━━━━\n"
+                "【七种修炼方式】\n"
+                "  【灵修】法系群攻，灵力充沛\n"
+                "  【体修】血厚防高，物理输出\n"
+                "  【魔修】高攻低防，吸血为生\n"
+                "  【剑修】极致物理爆发\n"
+                "  【鬼修】高闪避与法系伤害\n"
+                "  【佛修】超级肉盾，反伤\n"
+                "  【御兽】与灵兽协同作战\n"
+                "━━━━━━━━━━━━━━━\n"
+                "💡 道号 2-12 字，可用中文/英文/数字/下划线，全服唯一\n"
+                "💡 顺序随意：也可写「我要修仙 李逍遥 剑修」；职业支持单字（剑/体/灵…）"
             )
             return
-        cultivation_type = normalized
+
+        if cultivation_type not in VALID_CULTIVATIONS:
+            yield event.plain_result(
+                f"❌ 职业选择错误！收到的是「{cultivation_type}」。\n"
+                f"请从 7 种职业中选择：灵修 / 体修 / 魔修 / 剑修 / 鬼修 / 佛修 / 御兽"
+            )
+            return
+
+        ok, err = validate_dao_name(dao_name)
+        if not ok:
+            yield event.plain_result(err + "\n请改用：我要修仙 <职业> <道号>")
+            return
+
+        existing = await self.db.get_player_by_name(dao_name)
+        if existing and existing.user_id != user_id:
+            yield event.plain_result(
+                f"❌ 道号『{dao_name}』已被其他修士使用。\n"
+                f"💡 换一个试试，或加个前后缀区分（如：{dao_name}真君）"
+            )
+            return
 
         new_player = self.cultivation_manager.generate_new_player_stats(user_id, cultivation_type)
+        new_player.user_name = dao_name
         await self.db.create_player(new_player)
 
         root_name = new_player.spiritual_root.replace("灵根", "")
         root_description = self.cultivation_manager._get_root_description(root_name)
 
         reply_msg = (
-            f"🎉 恭喜道友 {event.get_sender_name()} 踏上仙途！\n"
+            f"🎉 恭喜道友【{new_player.user_name}】踏上仙途！\n"
             f"━━━━━━━━━━━━━━━\n"
+            f"道号：{new_player.user_name}\n"
             f"修炼方式：【{new_player.cultivation_type}】\n"
             f"灵根：【{new_player.spiritual_root}】\n"
             f"评价：{root_description}\n"
@@ -305,7 +350,7 @@ class PlayerHandler:
                 card_path = await render_card_async(
                     "info",
                     full_name,
-                    f"ID: {player.user_id} · {player.get_level(self.config_manager)}",
+                    f"{player.user_name or '无名道友'} · {player.get_level(self.config_manager)}",
                     sections=[
                         {"name": "基础", "rows": [
                             ("职业", player.cultivation_type),

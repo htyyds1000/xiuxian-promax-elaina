@@ -377,7 +377,7 @@ class SocialManager:
             disciple.physical_damage, disciple.magic_damage, disciple.cultivation_type
         )
         p_stats = CombatStats(
-            user_id=uid, name=disciple.user_name or f"道友{uid[:6]}",
+            user_id=uid, name=disciple.user_name or "无名道友",
             hp=hp, max_hp=hp, mp=mp, max_mp=mp, atk=atk,
             exp=disciple.experience,
             element=cm.get_element_from_name(disciple.main_technique) or cm.get_element_from_name(disciple.weapon),

@@ -149,7 +149,7 @@ class SectRaidManager:
             atk=int(120 * (1 + max_hp / 300000)), defense=60, crit_rate=12,
         )
         p_stats = CombatStats(
-            user_id=uid, name=player.user_name or f"道友{uid[:6]}",
+            user_id=uid, name=player.user_name or "无名道友",
             hp=hp, max_hp=hp, mp=mp, max_mp=mp, atk=atk,
             exp=player.experience, effects=effects, element=element,
         )

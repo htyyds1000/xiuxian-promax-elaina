@@ -375,7 +375,7 @@ class BankManager:
                 await self.db.ext.mark_loan_overdue(loan["id"])
                 continue
 
-            player_name = player.user_name or f"道友{player.user_id[:6]}"
+            player_name = player.user_name or "无名道友"
             overdue_days = (now - loan["due_at"]) // 86400
 
             if overdue_days < self.GRACE_PERIOD // 86400:

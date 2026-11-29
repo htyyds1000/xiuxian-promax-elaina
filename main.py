@@ -1037,10 +1037,10 @@ class XiuXianPlugin(Star):
     async def handle_help(self, event: MessageEvent, keyword: str = ""):
         async for r in self.misc_handler.handle_help(event, keyword): yield r
 
-    @filter.command(CMD_START_XIUXIAN, "开始你的修仙之路")
+    @filter.command(CMD_START_XIUXIAN, "开始你的修仙之路：/我要修仙 <职业> <道号>")
     @require_whitelist
-    async def handle_start_xiuxian(self, event: MessageEvent, cultivation_type: str = ""):
-        async for r in self.player_handler.handle_start_xiuxian(event, cultivation_type): yield r
+    async def handle_start_xiuxian(self, event: MessageEvent, args: str = ""):
+        async for r in self.player_handler.handle_start_xiuxian(event, args): yield r
 
     @filter.command(CMD_PLAYER_INFO, "查看你的角色信息")
     @require_whitelist
@@ -1553,7 +1553,7 @@ class XiuXianPlugin(Star):
         async for r in self.impart_handlers.handle_impart_info(event): yield r
 
     # ===== 道号 =====
-    @filter.command(CMD_CHANGE_NICKNAME, "改道号")
+    @filter.command(CMD_CHANGE_NICKNAME, "修改道号（100 灵石，7 天一次）")
     @require_whitelist
     async def handle_change_nickname(self, event: MessageEvent, new_name: str = ""):
         async for r in self.nickname_handler.handle_change_nickname(event, new_name): yield r
@@ -4020,7 +4020,7 @@ class XiuXianPlugin(Star):
             return
         target = await self.db.get_player_by_id(target_id)
         if not target:
-            yield event.plain_result(f"❌ 对方（QQ:{target_id}）尚未开始修仙。")
+            yield event.plain_result("❌ 对方尚未开始修仙，无法结契。")
             return
         ok, msg = await self.marriage_mgr.propose(player, target)
         yield event.plain_result(msg)
@@ -4324,8 +4324,7 @@ class XiuXianPlugin(Star):
             yield event.plain_result(
                 f"🔍 玩家数据\n"
                 f"━━━━━━━━━━━━━━━\n"
-                f"ID：{target.user_id}\n"
-                f"道号：{target.user_name or '无'}\n"
+                f"道号：{target.user_name or '无名道友'}\n"
                 f"职业/境界：{target.cultivation_type} / {target.get_level(self.config_manager)}\n"
                 f"修为：{target.experience:,}\n"
                 f"灵石：{target.gold:,}\n"
@@ -4391,12 +4390,12 @@ class XiuXianPlugin(Star):
             else:
                 target = await self.db.get_player_by_id(target_id)
                 if not target:
-                    yield event.plain_result(f"❌ 数据库中未找到该玩家（ID: {target_id}）。")
+                    yield event.plain_result("❌ 没有找到该玩家。")
                     return
                 
                 await self.db.add_player_gold(target_id, amount)
                 sign = "+" if amount >= 0 else ""
-                yield event.plain_result(f"✅ 已向玩家 {target_id}（{target.user_name or '无名'}）{sign}{amount:,} 灵石。")
+                yield event.plain_result(f"✅ 已向【{target.user_name or '无名道友'}】{sign}{amount:,} 灵石。")
                 return
 
         # ================= 重置状态 =================
@@ -4471,12 +4470,12 @@ class XiuXianPlugin(Star):
                 
             target = await self.db.get_player_by_id(target_id)
             if not target:
-                yield event.plain_result(f"❌ 未找到玩家 {target_id}。")
+                yield event.plain_result("❌ 没有找到该玩家。")
                 return
                 
             await self.db.ext.set_user_busy(target_id, UserStatus.IDLE, 0, extra_data={})
             await self.db.update_player_fields(target_id, state="空闲", cultivation_start_time=0)
-            yield event.plain_result(f"✅ 已重置玩家 {target_id}（{target.user_name or '无名'}）的卡死状态。")
+            yield event.plain_result(f"✅ 已重置【{target.user_name or '无名道友'}】的卡死状态。")
             return
 
         # ================= 公告 =================
@@ -4547,9 +4546,7 @@ class XiuXianPlugin(Star):
                 f"结契道侣：{partner_name or '无'}\n"
                 f"轮回玉：{jade:,}\n"
                 f"储物戒（前5）：{ring_txt}\n"
-                f"封禁状态：{'⛔ 已封禁' if banned else '正常'}\n"
-                f"━━━━━━━━━━━━━━━\n"
-                f"ID：{uid}"
+                f"封禁状态：{'⛔ 已封禁' if banned else '正常'}"
             )
             return
 
