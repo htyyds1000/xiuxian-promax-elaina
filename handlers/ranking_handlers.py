@@ -35,7 +35,8 @@ class RankingHandlers:
                     ]
                     card_path = await render_card_async(
                         bg, title, f"TOP {len(rows)} · 全服实时",
-                        sections=[{"name": title, "lines": rank_lines}],
+                        # 分节名不要与卡片标题重复，否则卡面会出现两遍标题
+                        sections=[{"name": "全服榜单", "lines": rank_lines}],
                         footer="模拟修仙 · 数据每小时随玩法实时变动",
                     )
                     if card_path:

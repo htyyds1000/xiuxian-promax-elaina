@@ -1284,9 +1284,9 @@ class XiuXianPlugin(Star):
     @filter.command(CMD_SECT_LIST, "查看宗门列表")
     @require_whitelist
     async def handle_sect_list(self, event: MessageEvent):
-        buf = []
-        async for r in self.sect_handlers.handle_sect_list(event): buf.append(self._res_text(r))
-        async for r in self.send_text_card(event, "\n".join(buf), "sect", "🏯 宗门列表", "仙盟林立 · 强者为尊"): yield r
+        async for r in self._collect_card(event, self.sect_handlers.handle_sect_list(event),
+                                          "sect", "🏯 宗门列表", "仙盟林立 · 强者为尊"):
+            yield r
 
     @filter.command(CMD_SECT_DONATE, "宗门捐献")
     @require_whitelist
@@ -1326,44 +1326,44 @@ class XiuXianPlugin(Star):
     @filter.command(CMD_RANK_LEVEL, "境界排行")
     @require_whitelist
     async def handle_rank_level(self, event: MessageEvent):
-        buf = []
-        async for r in self.ranking_handlers.handle_rank_level(event): buf.append(self._res_text(r))
-        async for r in self.send_text_card(event, "\n".join(buf), "rank", "🏔️ 境界排行", "修行界风云榜"): yield r
+        async for r in self._collect_card(event, self.ranking_handlers.handle_rank_level(event),
+                                          "rank", "🏔️ 境界排行", "修行界风云榜"):
+            yield r
 
     @filter.command(CMD_RANK_POWER, "战力排行")
     @require_whitelist
     async def handle_rank_power(self, event: MessageEvent):
-        buf = []
-        async for r in self.ranking_handlers.handle_rank_power(event): buf.append(self._res_text(r))
-        async for r in self.send_text_card(event, "\n".join(buf), "rank", "⚔️ 战力排行", "修行界风云榜"): yield r
+        async for r in self._collect_card(event, self.ranking_handlers.handle_rank_power(event),
+                                          "rank", "⚔️ 战力排行", "修行界风云榜"):
+            yield r
 
     @filter.command(CMD_RANK_WEALTH, "财富排行")
     @require_whitelist
     async def handle_rank_wealth(self, event: MessageEvent):
-        buf = []
-        async for r in self.ranking_handlers.handle_rank_wealth(event): buf.append(self._res_text(r))
-        async for r in self.send_text_card(event, "\n".join(buf), "rank", "💰 灵石排行", "修行界风云榜"): yield r
+        async for r in self._collect_card(event, self.ranking_handlers.handle_rank_wealth(event),
+                                          "rank", "💰 灵石排行", "修行界风云榜"):
+            yield r
 
     @filter.command(CMD_RANK_SECT, "宗门排行")
     @require_whitelist
     async def handle_rank_sect(self, event: MessageEvent):
-        buf = []
-        async for r in self.ranking_handlers.handle_rank_sect(event): buf.append(self._res_text(r))
-        async for r in self.send_text_card(event, "\n".join(buf), "rank", "🏯 宗门排行", "修行界风云榜"): yield r
+        async for r in self._collect_card(event, self.ranking_handlers.handle_rank_sect(event),
+                                          "rank", "🏯 宗门排行", "修行界风云榜"):
+            yield r
 
     @filter.command(CMD_RANK_DEPOSIT, "存款排行")
     @require_whitelist
     async def handle_rank_deposit(self, event: MessageEvent):
-        buf = []
-        async for r in self.ranking_handlers.handle_rank_deposit(event): buf.append(self._res_text(r))
-        async for r in self.send_text_card(event, "\n".join(buf), "rank", "🏦 存款排行", "修行界风云榜"): yield r
+        async for r in self._collect_card(event, self.ranking_handlers.handle_rank_deposit(event),
+                                          "rank", "🏦 存款排行", "修行界风云榜"):
+            yield r
 
     @filter.command(CMD_RANK_CONTRIBUTION, "贡献排行")
     @require_whitelist
     async def handle_rank_contribution(self, event: MessageEvent):
-        buf = []
-        async for r in self.ranking_handlers.handle_rank_sect_contribution(event): buf.append(self._res_text(r))
-        async for r in self.send_text_card(event, "\n".join(buf), "rank", "✨ 贡献排行", "修行界风云榜"): yield r
+        async for r in self._collect_card(event, self.ranking_handlers.handle_rank_sect_contribution(event),
+                                          "rank", "✨ 贡献排行", "修行界风云榜"):
+            yield r
 
     # ===== 战斗 =====
     @filter.command(CMD_DUEL, "决斗")
@@ -1397,10 +1397,9 @@ class XiuXianPlugin(Star):
     @filter.command(CMD_RIFT_LIST, "秘境列表")
     @require_whitelist
     async def handle_rift_list(self, event: MessageEvent):
-        buf = []
-        async for r in self.rift_handlers.handle_rift_list(event): buf.append(self._res_text(r))
-        async for r in self.send_text_card(event, "\n".join(buf), "rift", "🌀 秘境列表", "天开异境 · 机缘所在",
-                                           footer="探索秘境 <ID> · /秘境词缀 看今日天时"): yield r
+        async for r in self._collect_card(event, self.rift_handlers.handle_rift_list(event),
+                                          "rift", "🌀 秘境列表", "天开异境 · 机缘所在", footer="探索秘境 <ID> · /秘境词缀 看今日天时"):
+            yield r
 
     @filter.command(CMD_RIFT_EXPLORE, "探索秘境")
     @require_whitelist
@@ -1563,10 +1562,9 @@ class XiuXianPlugin(Star):
     @filter.command(CMD_BANK_INFO, "查看银行信息")
     @require_whitelist
     async def handle_bank_info(self, event: MessageEvent):
-        buf = []
-        async for r in self.bank_handlers.handle_bank_info(event): buf.append(self._res_text(r))
-        async for r in self.send_text_card(event, "\n".join(buf), "bank", "🏦 灵石银行", "存取 · 复利 · 贷款",
-                                           footer="贷款逾期将被追杀 · 谨慎借贷"): yield r
+        async for r in self._collect_card(event, self.bank_handlers.handle_bank_info(event),
+                                          "bank", "🏦 灵石银行", "存取 · 复利 · 贷款", footer="贷款逾期将被追杀 · 谨慎借贷"):
+            yield r
 
     @filter.command(CMD_BANK_DEPOSIT, "存入灵石")
     @require_whitelist
@@ -1623,10 +1621,9 @@ class XiuXianPlugin(Star):
     @filter.command(CMD_BOUNTY_LIST, "查看悬赏任务")
     @require_whitelist
     async def handle_bounty_list(self, event: MessageEvent):
-        buf = []
-        async for r in self.bounty_handlers.handle_bounty_list(event): buf.append(self._res_text(r))
-        async for r in self.send_text_card(event, "\n".join(buf), "bounty", "📜 悬赏令", "今日悬赏 · 童叟无欺",
-                                           footer="接取悬赏 <编号> · 完成得灵石功德"): yield r
+        async for r in self._collect_card(event, self.bounty_handlers.handle_bounty_list(event),
+                                          "bounty", "📜 悬赏令", "今日悬赏 · 童叟无欺", footer="接取悬赏 <编号> · 完成得灵石功德"):
+            yield r
 
     @filter.command(CMD_BOUNTY_ACCEPT, "接取悬赏任务")
     @require_whitelist
@@ -1784,10 +1781,9 @@ class XiuXianPlugin(Star):
     @filter.command("任务榜", "查看日常任务")
     @require_whitelist
     async def handle_task_board(self, event: MessageEvent):
-        buf = []
-        async for r in self.daily_task_handlers.handle_task_board(event): buf.append(self._res_text(r))
-        async for r in self.send_text_card(event, "\n".join(buf), "task", "📋 任务榜", "今日随机任务",
-                                           footer="接取任务 <黄/玄/地/天> · 完成领奖"): yield r
+        async for r in self._collect_card(event, self.daily_task_handlers.handle_task_board(event),
+                                          "task", "📋 任务榜", "今日随机任务", footer="接取任务 <黄/玄/地/天> · 完成领奖"):
+            yield r
 
     @filter.command("接取任务", "接取日常任务")
     @require_whitelist
@@ -3562,13 +3558,22 @@ class XiuXianPlugin(Star):
 
     @staticmethod
     def _res_text(r) -> str:
-        """v3.25.4 关键修复：handler 产出的是 MessageEventResult 对象（非字符串），
-        直接 str() 会得到 'MessageEventResult(chain=[type=<Component...])' 垃圾。
-        此处解包组件链提取纯文本（兼容 str 与结果对象）。"""
+        """把 handler 的产出统一解成纯文本。
+
+        历史坑（两次）：
+          - AstrBot 版：handler 产出 MessageEventResult，直接 str() 得到
+            'MessageEventResult(chain=[...])' 垃圾 —— v3.25.4 用 .chain 解包修过一次；
+          - ElainaBot 版：结果对象换成了 compat.api.event 的 _TextResult / _ImageResult，
+            它们既不是 str 也没有 .chain，于是最后那句 `return str(r)` 又把
+            '<plugins..._ImageResult object at 0x7f...>' 当文本返回，
+            排行榜/宗门列表/银行/悬赏令/任务榜等 12 条指令的卡片正文全成了这种垃圾。
+        现在按 kind 精确取值，并且**绝不**回落到 repr。
+        """
         if r is None:
             return ""
         if isinstance(r, str):
             return r
+        # AstrBot 风格结果对象（兼容保留）
         chain = getattr(r, "chain", None)
         if chain:
             parts = []
@@ -3576,7 +3581,44 @@ class XiuXianPlugin(Star):
                 if getattr(comp, "type", "") == "Plain":
                     parts.append(getattr(comp, "text", "") or "")
             return "\n".join(p for p in parts if p)
-        return str(r)
+        # ElainaBot compat 结果对象
+        kind = getattr(r, "kind", None)
+        if kind == "text":
+            return getattr(r, "text", "") or ""
+        if kind == "image":
+            return ""  # 图片结果没有可聚合的文本，由 _collect_card 透传
+        text = getattr(r, "text", None)
+        return text if isinstance(text, str) else ""
+
+    async def _collect_card(self, event, inner, bg: str, title: str, subtitle: str = "",
+                            footer: str = "", card_key: str = None):
+        """把内部 handler 的结果聚合成一张卡片发出。
+
+        关键修复：内部 handler 若自己已经产出图片（如 v3.25.0 起排行榜内部就渲染好卡片），
+        直接透传该图片，不再二次包壳——否则外层会拿到图片结果对象并把它当文本塞进新卡片，
+        用户看到的就是 '<...object at 0x...>'。纯文本则聚合渲染成卡片，渲染失败回退纯文本。
+        """
+        texts, images = [], []
+        async for r in inner:
+            if getattr(r, "kind", None) == "image":
+                images.append(r)
+                continue
+            text = self._res_text(r)
+            if text:
+                texts.append(text)
+        if images:
+            for r in images:
+                yield r
+            return
+        if not texts:
+            return
+        merged = "\n".join(texts).strip()
+        # 只有一句报错/提示（如「❌ 暂无宗门数据！」）时不值得占用一张卡片，直接发文本
+        if "\n" not in merged and (len(merged) <= 60 or merged[0] in "❌⚠️💔"):
+            yield event.plain_result(merged)
+            return
+        async for r in self.send_text_card(event, merged, bg, title, subtitle, footer, card_key):
+            yield r
 
     async def send_text_card(self, event: MessageEvent, text: str, bg: str,
                              title: str, subtitle: str = "", footer: str = "",
@@ -3707,11 +3749,9 @@ class XiuXianPlugin(Star):
             yield event.plain_result("❌ 道友尚未踏入仙途。")
             return
         # v3.23.0：榜单只读——赛季推进/结算统一由定时循环触发，防并发双结算
-        buf = []
-        async for r in self.season_mgr.handle_board(player, event):
-            buf.append(self._res_text(r))
-        async for r in self._board_card(event, "\n".join(buf), "rank", "🏆 天骄榜", "90 天赛季 · 修为增量排行",
-                                        footer="榜一：50000 灵石 + 限定称号"):
+        async for r in self._collect_card(event, self.season_mgr.handle_board(player, event),
+                                          "rank", "🏆 天骄榜", "90 天赛季 · 修为增量排行",
+                                          footer="榜一：50000 灵石 + 限定称号"):
             yield r
 
     @filter.command("观礼", "查看渡劫观礼奖池")
@@ -3870,11 +3910,9 @@ class XiuXianPlugin(Star):
     @filter.command("悬赏行会", "查看玩家悬赏池")
     @require_whitelist
     async def handle_pblty_board(self, event: MessageEvent):
-        buf = []
-        async for r in self.pblty_mgr.handle_board(event):
-            buf.append(self._res_text(r))
-        async for r in self._board_card(event, "\n".join(buf), "market", "📜 悬赏行会", "玩家悬赏 · 赏金托管",
-                                        footer="发布悬赏 <描述> <赏金> · 接玩家悬赏 <编号>"):
+        async for r in self._collect_card(event, self.pblty_mgr.handle_board(event),
+                                          "market", "📜 悬赏行会", "玩家悬赏 · 赏金托管",
+                                          footer="发布悬赏 <描述> <赏金> · 接玩家悬赏 <编号>"):
             yield r
 
     @filter.command("发布悬赏", "发布玩家悬赏：/发布悬赏 <描述> <赏金>")
