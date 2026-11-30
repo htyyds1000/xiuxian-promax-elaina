@@ -633,8 +633,38 @@ def render_card(
 async def render_card_async(bg_name: str, title: str, subtitle: str = "",
                             sections: Optional[List[Dict]] = None, footer: str = "",
                             width: int = 1000) -> Optional[str]:
-    """异步版本；失败/关闭返回 None"""
+    """异步版本；失败/关闭返回 None。
+
+    卡片"外壳文案"（标题 / 副标题 / 页脚 / 分节名）支持在管理面板自定义：
+    由 managers.reply_customizer 按「指令·角色」记录结构并回填，
+    未命中或异常时保持原文（数据行不做任何替换）。
+    """
     import asyncio
+
+    try:
+        from ..managers.reply_customizer import CURRENT_CMD as _CMD
+        from ..managers.reply_customizer import customizer as _cust
+
+        _cmd = _CMD.get()
+        if _cmd:
+            for _role, _val in (("标题", title), ("副标题", subtitle), ("页脚", footer)):
+                if _val:
+                    await _cust.record(f"{_cmd}·{_role}", _val)
+            if title:
+                title = _cust.apply_card_text(_cmd, "标题", title) or title
+            if subtitle:
+                subtitle = _cust.apply_card_text(_cmd, "副标题", subtitle) or subtitle
+            if footer:
+                footer = _cust.apply_card_text(_cmd, "页脚", footer) or footer
+            if sections:
+                for sec in sections:
+                    if isinstance(sec, dict) and sec.get("name"):
+                        _name = str(sec["name"])
+                        await _cust.record(f"{_cmd}·分节", _name)
+                        sec["name"] = _cust.apply_card_text(_cmd, "分节", _name) or _name
+    except Exception:
+        pass
+
     return await asyncio.to_thread(render_card, bg_name, title, subtitle, sections, footer, width)
 
 
