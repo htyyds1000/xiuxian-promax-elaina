@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>模拟修仙 · 回复文案</title>
+<style>
+  :root{
+    --bg:#0f1420; --panel:#161d2c; --panel2:#1c2435; --line:#2a3448; --line2:#202a3c;
+    --text:#e6ebf5; --muted:#93a1bd; --accent:#6ea8fe; --ok:#3fbf7f; --warn:#f0b429; --err:#ef5f5f;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  header{position:sticky;top:0;z-index:20;background:rgba(15,20,32,.95);backdrop-filter:blur(8px);
+         border-bottom:1px solid var(--line);padding:12px 18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  h1{font-size:16px;margin:0;font-weight:600}
+  .sub{color:var(--muted);font-size:12px}
+  .grow{flex:1}
+  input,select,textarea,button{font:inherit}
+  input,select,textarea{background:#0b1120;border:1px solid var(--line);color:var(--text);
+        border-radius:8px;padding:6px 10px}
+  input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent)}
+  button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;
+         padding:6px 12px;cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#08101f;font-weight:600}
+  button.danger{border-color:#5b2b2b;color:#ff9a9a}
+  button.mini{padding:3px 8px;font-size:12px;border-radius:6px}
+  main{display:grid;grid-template-columns:300px 1fr;gap:14px;padding:14px 18px 60px;height:calc(100vh - 58px)}
+  .col{min-height:0;display:flex;flex-direction:column}
+  .list{overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px}
+  .cmdrow{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center;
+          padding:6px 8px;border-radius:8px;cursor:pointer}
+  .cmdrow:hover{background:#1a2334}
+  .cmdrow.active{background:#22314a;border:1px solid var(--accent)}
+  .cmdrow .nm{font-weight:500;font-size:13px}
+  .cmdrow .meta{color:var(--muted);font-size:11px}
+  .badge{background:#2a3448;color:var(--muted);border-radius:999px;padding:1px 8px;font-size:11px}
+  .badge.ok{background:#1d3a2a;color:#7ee0a6}
+  .detail{overflow:auto;padding-right:4px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;margin-bottom:12px}
+  .card>header{position:static;background:var(--panel2);border-bottom:1px solid var(--line);
+               border-radius:10px 10px 0 0;padding:10px 14px;display:flex;gap:8px;align-items:center}
+  .card>.body{padding:12px 14px}
+  .tokrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+  .tok{display:inline-flex;align-items:center;gap:4px}
+  .tok input{min-width:120px}
+  .slot{background:#3a2f18;border:1px dashed #7a6428;color:#f0c869;border-radius:6px;
+        padding:4px 10px;font-family:ui-monospace,monospace;user-select:none}
+  .sample{background:#0b1120;border:1px solid var(--line2);border-radius:8px;padding:8px 10px;
+          color:var(--muted);font-size:12px;white-space:pre-wrap;word-break:break-all;margin-bottom:10px}
+  .masked{background:#0b1120;border:1px solid var(--line2);border-radius:8px;padding:8px 10px;
+          font-size:13px;white-space:pre-wrap;word-break:break-all}
+  .masked mark{background:#3a2f18;color:#f0c869;padding:0 4px;border-radius:4px;font-family:ui-monospace,monospace}
+  .hint{color:var(--muted);font-size:12px}
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#1d2739;
+         border:1px solid var(--line);padding:9px 16px;border-radius:10px;z-index:40;font-size:13px;
+         opacity:0;transition:.2s;pointer-events:none}
+  .toast.show{opacity:1}
+  .toast.ok{border-color:#2c6b46;color:#8fe9b3}
+  .toast.err{border-color:#6b2c2c;color:#ff9a9a}
+  .empty{padding:40px;text-align:center;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <h1>💬 回复文案自定义</h1>
+  <span class="sub" id="stats"></span>
+  <span class="grow"></span>
+  <label class="sub" style="display:flex;gap:6px;align-items:center">
+    <input type="checkbox" id="globalSwitch" checked> 启用自定义
+  </label>
+  <button id="btnExport">导出</button>
+  <button id="btnImport">导入</button>
+  <button class="danger" id="btnResetAll">全部恢复默认</button>
+  <button class="danger" id="btnClearSamples">清空采集</button>
+</header>
+
+<main>
+  <div class="col">
+    <div style="margin-bottom:8px;display:flex;gap:6px">
+      <input id="q" type="search" placeholder="搜索指令…" style="flex:1">
+      <button id="btnReload">刷新</button>
+    </div>
+    <div class="list" id="cmdList"><div class="empty">加载中…</div></div>
+  </div>
+
+  <div class="col">
+    <div class="detail" id="detail">
+      <div class="empty">← 左侧选择一条指令，即可编辑它触发的回复文案</div>
+    </div>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API = '/api/ext/xiuxian/replies';
+const API_SAVE = API + '/save';
+const API_RESET = API + '/reset';
+const API_TOGGLE = API + '/toggle';
+const API_CLEAR = API + '/clear_samples';
+const API_EXPORT = API + '/export';
+const API_IMPORT = API + '/import';
+
+let SUM = {};          // cmd -> {structs, hits, customized}
+let CUR = '';          // 当前指令
+let ITEMS = [];        // 当前指令的结构列表
+let PLACEHOLDER = '**';
+
+const $ = (id) => document.getElementById(id);
+function toast(msg, kind){
+  const el = $('toast'); el.textContent = msg;
+  el.className = 'toast show ' + (kind || '');
+  clearTimeout(el._t); el._t = setTimeout(() => el.className = 'toast ' + (kind || ''), 2600);
+}
+function esc(s){
+  return String(s === null || s === undefined ? '' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+/* ---------- 指令列表 ---------- */
+async function loadSummary(){
+  try{
+    const r = await fetch(API, { credentials:'same-origin' });
+    const d = await r.json();
+    if (!d.success) throw new Error(d.message || '读取失败');
+    SUM = d.summary || {};
+    PLACEHOLDER = d.placeholder || '**';
+    $('globalSwitch').checked = !!d.enabled;
+    const totalCmds = Object.keys(SUM).length;
+    const totalStructs = Object.values(SUM).reduce((a,b) => a + (b.structs || 0), 0);
+    const totalCust = Object.values(SUM).reduce((a,b) => a + (b.customized || 0), 0);
+    $('stats').textContent = `已采集 ${totalCmds} 条指令 / ${totalStructs} 种文案 · 已自定义 ${totalCust} 条`;
+    renderCmdList();
+  }catch(e){ toast('读取失败：' + e.message, 'err'); }
+}
+
+function renderCmdList(){
+  const q = ($('q').value || '').trim().toLowerCase();
+  const names = Object.keys(SUM).filter(n => !q || n.toLowerCase().includes(q));
+  names.sort((a,b) => (SUM[b].customized - SUM[a].customized) || (SUM[b].hits - SUM[a].hits) || a.localeCompare(b));
+  if (!names.length){
+    $('cmdList').innerHTML = '<div class="empty">还没有采集到回复（让玩家发几条指令即可）</div>';
+    return;
+  }
+  $('cmdList').innerHTML = names.map(n => {
+    const m = SUM[n];
+    const badge = m.customized ? `<span class="badge ok">已改 ${m.customized}</span>`
+                               : `<span class="badge">${m.structs} 种</span>`;
+    return `<div class="cmdrow ${n === CUR ? 'active' : ''}" data-cmd="${esc(n)}">
+              <div><div class="nm">/${esc(n)}</div><div class="meta">出现 ${m.hits} 次</div></div>
+              <div>${badge}</div>
+            </div>`;
+  }).join('');
+  $('cmdList').querySelectorAll('.cmdrow').forEach(row => {
+    row.onclick = () => openCmd(row.dataset.cmd);
+  });
+}
+
+/* ---------- 指令详情 ---------- */
+async function openCmd(cmd){
+  CUR = cmd;
+  renderCmdList();
+  $('detail').innerHTML = '<div class="empty">加载中…</div>';
+  try{
+    const r = await fetch(API + '?cmd=' + encodeURIComponent(cmd), { credentials:'same-origin' });
+    const d = await r.json();
+    if (!d.success) throw new Error(d.message || '读取失败');
+    ITEMS = d.items || [];
+    renderDetail();
+  }catch(e){ toast('读取失败：' + e.message, 'err'); }
+}
+
+function renderDetail(){
+  if (!ITEMS.length){
+    $('detail').innerHTML = '<div class="empty">这条指令暂未采集到回复</div>';
+    return;
+  }
+  $('detail').innerHTML = ITEMS.map((it, idx) => {
+    const tokens = it.tokens || [];
+    const editor = tokens.map((tok, i) => {
+      if (tok.t === 'slot'){
+        return `<span class="tok"><span class="slot" title="数值/名称固定不可改">${PLACEHOLDER}</span></span>`;
+      }
+      return `<span class="tok"><input data-fp="${esc(it.fp)}" data-i="${i}"
+                   value="${esc(tok.v)}" style="min-width:${Math.min(560, Math.max(140, (tok.v||'').length * 14))}px"></span>`;
+    }).join('');
+
+    return `<div class="card" data-fp="${esc(it.fp)}">
+      <header>
+        <b>${esc(it.cmd)}</b>
+        <span class="hint">触发指令 /${esc(it.cmd)}</span>
+        <span class="badge">出现 ${it.hits} 次</span>
+        ${it.customized ? '<span class="badge ok">已自定义</span>' : ''}
+        <span class="grow" style="flex:1"></span>
+        <button class="mini primary" data-save="${esc(it.fp)}">保存</button>
+        <button class="mini" data-preview="${esc(it.fp)}">预览</button>
+        <button class="mini danger" data-reset="${esc(it.fp)}">恢复默认</button>
+      </header>
+      <div class="body">
+        <div class="hint" style="margin-bottom:6px">原始文案（${PLACEHOLDER} 为固定值，不可修改）</div>
+        <div class="masked">${esc(it.masked).replace(/\*\*/g, '<mark>**</mark>')}</div>
+        <div class="hint" style="margin:10px 0 6px">编辑文案（数值/名称位置固定）</div>
+        <div class="tokrow">${editor}</div>
+        <div class="hint" data-previewbox="${esc(it.fp)}"></div>
+      </div>
+    </div>`;
+  }).join('');
+
+  $('detail').querySelectorAll('button[data-save]').forEach(b => {
+    b.onclick = () => saveItem(b.dataset.save);
+  });
+  $('detail').querySelectorAll('button[data-reset]').forEach(b => {
+    b.onclick = () => resetItem(b.dataset.reset);
+  });
+  $('detail').querySelectorAll('button[data-preview]').forEach(b => {
+    b.onclick = () => previewItem(b.dataset.preview);
+  });
+}
+
+function collectTokens(fp){
+  const card = $('detail').querySelector(`.card[data-fp="${fp}"]`);
+  const orig = ITEMS.find(x => x.fp === fp);
+  if (!card || !orig) return null;
+  const tokens = [];
+  for (const tok of orig.tokens){
+    if (tok.t === 'slot'){ tokens.push({t:'slot', i: tok.i}); continue; }
+    const inp = card.querySelector(`input[data-i="${tokens.length}"]`);
+    tokens.push({t:'text', v: inp ? inp.value : tok.v});
+  }
+  return tokens;
+}
+
+function previewItem(fp){
+  const tokens = collectTokens(fp);
+  const it = ITEMS.find(x => x.fp === fp);
+  if (!tokens || !it) return;
+  const slotValues = extractSlots(it.sample, it.anchors);
+  const out = tokens.map(t => t.t === 'slot' ? (slotValues[t.i] ?? PLACEHOLDER) : t.v).join('');
+  const box = $('detail').querySelector(`[data-previewbox="${fp}"]`);
+  if (box) box.innerHTML = '预览：' + esc(out);
+}
+
+function extractSlots(sample, anchors){
+  // 用锚点从样本里取回动态值，供预览使用
+  const out = [];
+  let cursor = 0;
+  for (let i = 0; i < anchors.length - 1; i++){
+    const a = anchors[i], b = anchors[i+1];
+    const s = sample.indexOf(a, cursor);
+    if (s < 0) return out;
+    const start = s + a.length;
+    const e = b ? sample.indexOf(b, start) : sample.length;
+    if (e < 0) return out;
+    out.push(sample.slice(start, e));
+    cursor = e;
+  }
+  return out;
+}
+
+async function saveItem(fp){
+  const tokens = collectTokens(fp);
+  const it = ITEMS.find(x => x.fp === fp);
+  if (!tokens || !it) return;
+  try{
+    const r = await fetch(API_SAVE, {
+      method:'POST', credentials:'same-origin',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ cmd: it.cmd, fp, tokens, anchors: it.anchors, sample: it.sample }),
+    });
+    const d = await r.json();
+    if (!d.success) throw new Error(d.message || '保存失败');
+    toast('已保存，下条消息即生效', 'ok');
+    await loadSummary(); await openCmd(CUR);
+  }catch(e){ toast('保存失败：' + e.message, 'err'); }
+}
+
+async function resetItem(fp){
+  const it = ITEMS.find(x => x.fp === fp);
+  try{
+    const r = await fetch(API_RESET, {
+      method:'POST', credentials:'same-origin',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ cmd: it.cmd, fp }),
+    });
+    const d = await r.json();
+    if (!d.success) throw new Error(d.message || '恢复失败');
+    toast('已恢复默认', 'ok');
+    await loadSummary(); await openCmd(CUR);
+  }catch(e){ toast('恢复失败：' + e.message, 'err'); }
+}
+
+/* ---------- 顶部操作 ---------- */
+$('q').addEventListener('input', renderCmdList);
+$('btnReload').onclick = () => { loadSummary(); if (CUR) openCmd(CUR); };
+$('globalSwitch').onchange = async () => {
+  const on = $('globalSwitch').checked;
+  try{
+    await fetch(API_TOGGLE, { method:'POST', credentials:'same-origin',
+      headers:{'Content-Type':'application/json'}, body: JSON.stringify({ enabled: on }) });
+    toast(on ? '已启用自定义' : '已停用（全部使用原始文案）', 'ok');
+  }catch(e){ toast('切换失败：' + e.message, 'err'); }
+};
+$('btnResetAll').onclick = async () => {
+  if (!confirm('恢复全部指令的默认文案？已保存的自定义会全部删除。')) return;
+  await fetch(API_RESET, { method:'POST', credentials:'same-origin',
+    headers:{'Content-Type':'application/json'}, body: JSON.stringify({}) });
+  toast('已全部恢复默认', 'ok'); loadSummary(); if (CUR) openCmd(CUR);
+};
+$('btnClearSamples').onclick = async () => {
+  if (!confirm('清空采集数据？（不影响已保存的自定义）')) return;
+  await fetch(API_CLEAR, { method:'POST', credentials:'same-origin' });
+  toast('采集数据已清空', 'ok'); loadSummary();
+};
+$('btnExport').onclick = async () => {
+  const r = await fetch(API_EXPORT, { credentials:'same-origin' });
+  const d = await r.json();
+  const blob = new Blob([JSON.stringify(d, null, 1)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'xiuxian-replies.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+$('btnImport').onclick = () => {
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = '.json';
+  inp.onchange = async () => {
+    const file = inp.files[0];
+    if (!file) return;
+    try{
+      const text = await file.text();
+      const data = JSON.parse(text);
+      const r = await fetch(API_IMPORT, { method:'POST', credentials:'same-origin',
+        headers:{'Content-Type':'application/json'}, body: JSON.stringify(data) });
+      const d = await r.json();
+      if (!d.success) throw new Error(d.message || '导入失败');
+      toast(d.message, 'ok'); loadSummary(); if (CUR) openCmd(CUR);
+    }catch(e){ toast('导入失败：' + e.message, 'err'); }
+  };
+  inp.click();
+};
+
+loadSummary();
+</script>
+</body>
+</html>

@@ -3628,6 +3628,16 @@ class XiuXianPlugin(Star):
         v3.25.1：上限提到 40 行，超出时在卡片尾部明确提示截断。
         v3.52.6：card_key 提供后受 IMAGE_CARDS 对应开关控制（None 保持旧行为总是渲染）。"""
         try:
+            # 卡片正文同样支持自定义（key 用「指令·卡片」与文本回复分开）
+            if text:
+                _card_cmd = f"{_CURRENT_CMD.get()}·卡片" if _CURRENT_CMD.get() else ""
+                _orig_card_text = text
+                if _card_cmd:
+                    text = _reply_customizer.apply(_card_cmd, _orig_card_text)
+                    try:
+                        await _reply_customizer.record(_card_cmd, _orig_card_text)
+                    except Exception:
+                        pass
             if card_key:
                 from .utils.image_generator import card_enabled
                 if not card_enabled(card_key):
@@ -5105,7 +5115,15 @@ async def _reply_text(raw, text: str, cmd: str = "", *, first: bool = True):
     """
     if text is None or str(text).strip() == "":
         return
-    content = str(text)
+    raw_text = str(text)
+    # 回复文案自定义：命中模板则替换（未命中/异常自动回退原文）
+    content = _reply_customizer.apply(cmd, raw_text)
+    if first:
+        try:
+            await _reply_customizer.record(
+                cmd, raw_text, dynamic_names=(await _caller_name(raw),))
+        except Exception:
+            pass
     buttons = _command_buttons(cmd) if first else None
     if _use_markdown(getattr(raw, "appid", None)):
         # 所有指令：正文里的 /指令 一律转成可点击蓝字
@@ -5263,6 +5281,7 @@ def _make_command(plugin, cmd, desc, func):
     async def _cmd(event, match):
         shim = _ShimEvent(event)
         shim._cmd = cmd          # 供回复增强（快捷按钮 / 可点击指令）识别来源指令
+        _cmd_token = _CURRENT_CMD.set(cmd)   # 供卡片渲染等深层逻辑识别来源指令
         # 回填当前 AppID，供定时任务/广播定位机器人
         try:
             from .compat.api.star import set_current_appid
@@ -5272,8 +5291,11 @@ def _make_command(plugin, cmd, desc, func):
         remaining = match.group(1) if match and match.groups() else ""
         has_mention = bool(getattr(event, "mentions", None))
         kwargs = _parse_command_args(func, remaining, mention_offset=has_mention)
-        async for r in func(plugin, shim, **kwargs):
-            await _send_result(shim, r)
+        try:
+            async for r in func(plugin, shim, **kwargs):
+                await _send_result(shim, r)
+        finally:
+            _CURRENT_CMD.reset(_cmd_token)
 
     return _cmd
 
@@ -5316,6 +5338,22 @@ def _normalize_event_mentions(event):
 _XIUXIAN_HOOK_OWNER = "xiuxian-promax-elaina"
 
 
+def _init_reply_customizer():
+    """初始化回复文案自定义引擎：数据目录 + 已知物品名（用于自动切占位）。"""
+    try:
+        _reply_customizer.db = _plugin.db
+        _reply_customizer.set_data_dir(
+            getattr(_PLUGIN_CTX, "data_dir", None) if _PLUGIN_CTX else None)
+        try:
+            _reply_customizer.set_known_names([c["name"] for c in _build_item_catalog()])
+        except Exception:
+            pass
+        _reply_customizer.load()
+        _logger.info(f"【修仙插件】回复文案自定义已加载：{len(_reply_customizer._overrides)} 条指令有自定义")
+    except Exception as e:
+        _logger.warning(f"【修仙插件】回复自定义初始化失败（将保持默认文案）: {e}")
+
+
 def _register_event_hooks():
     try:
         from core.module.hook import get_hook_manager
@@ -5339,6 +5377,7 @@ def _unregister_event_hooks():
 async def _xiuxian_on_load():
     await _plugin.initialize()
     _register_event_hooks()
+    _init_reply_customizer()
 
 
 @on_unload
@@ -5348,6 +5387,8 @@ async def _xiuxian_on_unload():
         _unregister_event_hooks()
         _unregister_config_page()
         _unregister_players_page()
+        from core.plugin.web_pages import unregister_page as _unreg
+        _unreg(_REPLIES_PAGE_KEY)
     except Exception:
         pass
 
@@ -5477,6 +5518,29 @@ def _players_page_path() -> str:
     return str(Path(__file__).parent / "resources" / "players_panel.html")
 
 
+_REPLIES_PAGE_KEY = "xiuxian-replies"
+
+
+def _replies_page_path() -> str:
+    return str(Path(__file__).parent / "resources" / "replies_panel.html")
+
+
+def _register_replies_page():
+    try:
+        from core.plugin.web_pages import register_page
+
+        register_page(
+            _REPLIES_PAGE_KEY,
+            "修仙 · 回复文案",
+            source="plugin",
+            source_name=_PLUGIN_CTX.name if _PLUGIN_CTX else "",
+            html_file=_replies_page_path(),
+            icon="message-square",
+        )
+    except Exception as e:  # pragma: no cover
+        _logger.warning(f"【修仙插件】回复文案页注册失败: {e}")
+
+
 def _register_players_page():
     try:
         from core.plugin.web_pages import register_page
@@ -5500,6 +5564,7 @@ def _unregister_players_page():
 
 
 _register_players_page()
+_register_replies_page()
 
 
 async def _player_columns() -> list:
@@ -5535,6 +5600,11 @@ from .handlers.utils import (
     validate_dao_name as _validate_dao_name,
     resolve_target_id,
     strip_at_markers as _strip_at_markers,
+)
+from .managers.reply_customizer import (
+    CURRENT_CMD as _CURRENT_CMD,
+    PLACEHOLDER,
+    customizer as _reply_customizer,
 )
 
 try:
@@ -5979,6 +6049,117 @@ try:
                 return bool(await cur.fetchone())
         except Exception:
             return False
+
+    # ---------- 回复文案自定义 ----------
+
+    @_register_admin_route("GET", "/api/ext/xiuxian/replies")
+    async def _api_replies(request):
+        """回复文案：按指令列采集到的结构（含自定义状态与编辑器要用的 token）。"""
+        from aiohttp import web as _web
+
+        cmd = (request.query.get("cmd") or "").strip()
+        try:
+            limit = min(1000, int(request.query.get("limit") or 500))
+        except ValueError:
+            limit = 500
+        items = await _reply_customizer.list_samples(cmd or None, limit) if cmd else []
+        summary = await _reply_customizer.summary()
+        return _web.json_response({
+            "success": True,
+            "enabled": _reply_customizer.enabled,
+            "placeholder": PLACEHOLDER,
+            "stats": _reply_customizer.stats(),
+            "summary": summary,
+            "items": items,
+        })
+
+    @_register_admin_route("POST", "/api/ext/xiuxian/replies/save")
+    async def _api_replies_save(request):
+        """保存单条文案的自定义模板。"""
+        from aiohttp import web as _web
+
+        try:
+            body = await request.json()
+        except Exception:
+            return _web.json_response({"success": False, "message": "请求体不是合法 JSON"}, status=400)
+        cmd = str(body.get("cmd") or "").strip()
+        fp = str(body.get("fp") or "").strip()
+        tokens = body.get("tokens")
+        if not cmd or not fp or not isinstance(tokens, list):
+            return _web.json_response({"success": False, "message": "缺少 cmd / fp / tokens"}, status=400)
+        ok, err = _reply_customizer.save_override(cmd, fp, tokens, anchors=body.get("anchors"),
+                                                  sample=body.get("sample", ""))
+        if not ok:
+            return _web.json_response({"success": False, "message": err}, status=400)
+        return _web.json_response({"success": True, "message": "已保存"})
+
+    @_register_admin_route("POST", "/api/ext/xiuxian/replies/reset")
+    async def _api_replies_reset(request):
+        """恢复默认：全部 / 单指令 / 单结构。"""
+        from aiohttp import web as _web
+
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        cmd = str(body.get("cmd") or "").strip() or None
+        fp = str(body.get("fp") or "").strip() or None
+        _reply_customizer.reset(cmd, fp)
+        scope = "全部" if not cmd else (f"{cmd}/{fp}" if fp else cmd)
+        return _web.json_response({"success": True, "message": f"已恢复默认：{scope}"})
+
+    @_register_admin_route("POST", "/api/ext/xiuxian/replies/toggle")
+    async def _api_replies_toggle(request):
+        """全局开关：关闭后一律使用原始文案。"""
+        from aiohttp import web as _web
+
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        _reply_customizer.set_enabled(bool(body.get("enabled", True)))
+        return _web.json_response({"success": True, "enabled": _reply_customizer.enabled})
+
+    @_register_admin_route("POST", "/api/ext/xiuxian/replies/clear_samples")
+    async def _api_replies_clear(request):
+        """清空采集数据（不影响已保存的自定义）。"""
+        from aiohttp import web as _web
+
+        try:
+            await _plugin.db.conn.execute("DELETE FROM reply_samples")
+            await _plugin.db.conn.commit()
+        except Exception as e:
+            return _web.json_response({"success": False, "message": f"清空失败: {e}"}, status=500)
+        return _web.json_response({"success": True, "message": "采集数据已清空"})
+
+    @_register_admin_route("GET", "/api/ext/xiuxian/replies/export")
+    async def _api_replies_export(request):
+        """导出全部自定义（JSON 下载）。"""
+        from aiohttp import web as _web
+
+        return _web.json_response({
+            "version": 1,
+            "enabled": _reply_customizer.enabled,
+            "commands": _reply_customizer._overrides,
+        }, dumps=lambda o: json.dumps(o, ensure_ascii=False, indent=1))
+
+    @_register_admin_route("POST", "/api/ext/xiuxian/replies/import")
+    async def _api_replies_import(request):
+        """导入自定义（覆盖）。"""
+        from aiohttp import web as _web
+
+        try:
+            body = await request.json()
+        except Exception:
+            return _web.json_response({"success": False, "message": "请求体不是合法 JSON"}, status=400)
+        commands = body.get("commands") if isinstance(body, dict) else None
+        if not isinstance(commands, dict):
+            return _web.json_response({"success": False, "message": "缺少 commands 字段"}, status=400)
+        _reply_customizer._overrides = commands
+        if "enabled" in body:
+            _reply_customizer._enabled = bool(body["enabled"])
+        _reply_customizer.save()
+        return _web.json_response({"success": True, "message": f"已导入 {len(commands)} 条指令的自定义"})
 
     @_register_admin_route("POST", "/api/ext/xiuxian/player/action")
     async def _api_player_action(request):
