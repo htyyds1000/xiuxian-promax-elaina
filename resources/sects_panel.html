@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>模拟修仙 · 宗门管理</title>
+<style>
+  :root{--bg:#0f1420;--panel:#161d2c;--panel2:#1c2435;--line:#2a3448;--line2:#202a3c;
+        --text:#e6ebf5;--muted:#93a1bd;--accent:#6ea8fe;--ok:#3fbf7f;--warn:#f0b429;--err:#ef5f5f}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  header{position:sticky;top:0;z-index:20;background:rgba(15,20,32,.95);backdrop-filter:blur(8px);
+         border-bottom:1px solid var(--line);padding:12px 18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  h1{font-size:16px;margin:0;font-weight:600}
+  .sub{color:var(--muted);font-size:12px}
+  .grow{flex:1}
+  input,select,textarea,button{font:inherit}
+  input,select,textarea{background:#0b1120;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:6px 10px}
+  input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent)}
+  button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#08101f;font-weight:600}
+  button.danger{border-color:#5b2b2b;color:#ff9a9a}
+  button.mini{padding:3px 8px;font-size:12px;border-radius:6px}
+  main{padding:14px 18px 60px}
+  table{width:100%;border-collapse:collapse;background:var(--panel);border-radius:10px;overflow:hidden}
+  th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line2);font-size:13px}
+  th{background:var(--panel2);color:var(--muted);font-weight:500}
+  td.num{text-align:right;font-variant-numeric:tabular-nums}
+  tbody tr:hover{background:#1a2334}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;margin-bottom:14px}
+  .card>h3{margin:0;padding:10px 14px;background:var(--panel2);border-bottom:1px solid var(--line);
+           font-size:13px;font-weight:600;border-radius:10px 10px 0 0}
+  .card>.body{padding:12px 14px}
+  .editrow{display:grid;grid-template-columns:170px 1fr auto;gap:8px;align-items:center;margin-bottom:6px}
+  .editrow .k{color:var(--muted);font-size:12px}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .hint{color:var(--muted);font-size:12px}
+  .badge{background:#2a3448;color:var(--muted);border-radius:999px;padding:1px 8px;font-size:11px}
+  .badge.ok{background:#1d3a2a;color:#7ee0a6}
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#1d2739;
+         border:1px solid var(--line);padding:9px 16px;border-radius:10px;z-index:40;font-size:13px;
+         opacity:0;transition:.2s;pointer-events:none}
+  .toast.show{opacity:1}
+  .toast.ok{border-color:#2c6b46;color:#8fe9b3}
+  .toast.err{border-color:#6b2c2c;color:#ff9a9a}
+  .empty{padding:30px;text-align:center;color:var(--muted)}
+  .tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;background:#2a3448;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <h1>🏯 宗门管理</h1>
+  <span class="sub" id="stats"></span>
+  <span class="grow"></span>
+  <input id="newName" placeholder="新宗门名（2-16 字）" style="width:180px">
+  <input id="newOwner" placeholder="宗主（道号或ID）" style="width:170px">
+  <button class="primary" id="btnCreate">新建宗门</button>
+  <button id="btnReload">刷新</button>
+</header>
+
+<main>
+  <div id="listBox"></div>
+  <div id="detailBox"></div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API_LIST='/api/ext/xiuxian/sects';
+const API_SECT='/api/ext/xiuxian/sect';
+const API_UPDATE='/api/ext/xiuxian/sect/update';
+const API_ACTION='/api/ext/xiuxian/sect/action';
+
+const POSITIONS = ['宗主', '副宗主', '长老', '内门弟子', '外门弟子'];
+let SECTS = [], CUR = null, COLS = [];
+
+const $ = (id) => document.getElementById(id);
+function toast(msg, kind){
+  const el = $('toast'); el.textContent = msg; el.className = 'toast show ' + (kind||'');
+  clearTimeout(el._t); el._t = setTimeout(() => el.className = 'toast ' + (kind||''), 2600);
+}
+function esc(s){
+  return String(s === null || s === undefined ? '' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+const fmt = (n) => Number(n || 0).toLocaleString('en-US');
+
+async function loadList(){
+  try{
+    const r = await fetch(API_LIST, {credentials:'same-origin'});
+    const d = await r.json();
+    if (!d.success) throw new Error(d.message || '读取失败');
+    SECTS = d.items || [];
+    $('stats').textContent = `共 ${SECTS.length} 个宗门 · ${fmt(SECTS.reduce((a,b)=>a+b.members,0))} 名弟子`;
+    renderList();
+  }catch(e){ toast('读取失败：' + e.message, 'err'); }
+}
+
+function renderList(){
+  if (!SECTS.length){
+    $('listBox').innerHTML = '<div class="card"><div class="empty">还没有任何宗门，用右上角「新建宗门」创建一个</div></div>';
+    return;
+  }
+  const rows = SECTS.map(s => `
+    <tr>
+      <td>${s.sect_id}</td>
+      <td><b>${esc(s.sect_name)}</b></td>
+      <td>${esc(s.owner_name)} <span class="hint">${esc(s.sect_owner)}</span></td>
+      <td class="num">${fmt(s.members)}</td>
+      <td class="num">${s.sect_scale}</td>
+      <td class="num">${fmt(s.sect_used_stone)}</td>
+      <td class="num">${fmt(s.contribution)}</td>
+      <td>${Object.entries(s.buildings||{}).map(([k,v])=>`${esc(k)} Lv.${v}`).join(' · ') || '<span class="hint">无</span>'}</td>
+      <td><button class="mini" data-open="${s.sect_id}">查看/编辑</button></td>
+    </tr>`).join('');
+  $('listBox').innerHTML = `<div class="card">
+    <h3>宗门列表</h3>
+    <table><thead><tr>
+      <th>ID</th><th>宗门名</th><th>宗主</th><th>成员</th><th>规模</th><th>宗门资金</th><th>总贡献</th><th>建筑</th><th>操作</th>
+    </tr></thead><tbody>${rows}</tbody></table></div>`;
+  $('listBox').querySelectorAll('button[data-open]').forEach(b => {
+    b.onclick = () => openSect(b.dataset.open);
+  });
+}
+
+async function openSect(id){
+  try{
+    const r = await fetch(API_SECT + '?id=' + encodeURIComponent(id), {credentials:'same-origin'});
+    const d = await r.json();
+    if (!d.success) throw new Error(d.message || '读取失败');
+    CUR = d.sect; COLS = d.columns || [];
+    renderDetail(d.members || []);
+    $('detailBox').scrollIntoView({behavior:'smooth', block:'start'});
+  }catch(e){ toast('读取失败：' + e.message, 'err'); }
+}
+
+function renderDetail(members){
+  const s = CUR;
+  const field = (key, label, type='text') => `
+    <div class="editrow">
+      <div class="k">${label} <span class="hint">${key}</span></div>
+      <input data-f="${key}" type="${type}" value="${esc(s[key])}">
+      <span></span>
+    </div>`;
+
+  const memberRows = members.map(m => `
+    <tr>
+      <td>${esc(m.user_name || '无名道友')} <span class="hint">${esc(m.user_id)}</span></td>
+      <td class="num">${m.level_index}</td>
+      <td>${esc(m.cultivation_type || '')}</td>
+      <td>
+        <select data-pos="${esc(m.user_id)}">
+          ${POSITIONS.map((p,i)=>`<option value="${i}" ${i===m.sect_position?'selected':''}>${i} ${p}</option>`).join('')}
+        </select>
+      </td>
+      <td class="num">${fmt(m.sect_contribution)}</td>
+      <td class="num">${fmt(m.gold)}</td>
+      <td>${esc(m.state || '')}</td>
+      <td>
+        <button class="mini" data-setpos="${esc(m.user_id)}">改职位</button>
+        <button class="mini" data-makeowner="${esc(m.user_id)}">设为宗主</button>
+        <button class="mini danger" data-kick="${esc(m.user_id)}">移出</button>
+      </td>
+    </tr>`).join('');
+
+  $('detailBox').innerHTML = `
+    <div class="card">
+      <h3>宗门详情 · ${esc(s.sect_name)}（ID ${s.sect_id}）
+        <span class="grow"></span>
+        <button class="mini primary" id="btnSaveSect" style="float:right">保存修改</button>
+      </h3>
+      <div class="body">
+        <div class="row2">
+          <div>
+            ${field('sect_name','宗门名')}
+            ${field('sect_owner','宗主（ID/道号）')}
+            ${field('sect_scale','宗门规模','number')}
+            ${field('sect_used_stone','宗门资金','number')}
+            ${field('sect_materials','宗门资材','number')}
+          </div>
+          <div>
+            ${field('sect_fairyland','洞天福地等级','number')}
+            ${field('elixir_room_level','炼丹房等级','number')}
+            ${field('mainbuff','主加成 mainbuff')}
+            ${field('secbuff','副加成 secbuff')}
+          </div>
+        </div>
+        <div class="editrow" style="grid-template-columns:170px 1fr auto;margin-top:8px">
+          <div class="k">建筑 buildings <span class="hint">JSON</span></div>
+          <textarea data-f="buildings" rows="3" spellcheck="false">${esc(JSON.stringify(s.buildings_obj || {}, null, 1))}</textarea>
+          <span class="hint">如 {"藏经阁":3,"炼丹房":5}</span>
+        </div>
+        <div class="hint" style="margin-top:8px">改宗主会自动把新宗主设为该宗宗主（职位 0），旧宗主降为外门弟子。</div>
+        <div style="margin-top:10px">
+          <button class="mini danger" id="btnDisband">解散宗门</button>
+          <span class="hint">解散后所有成员转为散修，不可恢复</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>成员（${members.length}）</h3>
+      <table><thead><tr>
+        <th>道号</th><th>境界</th><th>职业</th><th>职位</th><th>贡献</th><th>灵石</th><th>状态</th><th>操作</th>
+      </tr></thead><tbody>${memberRows || '<tr><td colspan="8" class="empty">暂无成员</td></tr>'}</tbody></table>
+      <div class="body" style="display:flex;gap:8px;align-items:center">
+        <input id="joinUid" placeholder="道号或用户ID" style="width:240px">
+        <select id="joinPos">${POSITIONS.map((p,i)=>`<option value="${i}">${i} ${p}</option>`).join('')}</select>
+        <button class="mini primary" id="btnJoin">拉入本宗</button>
+        <span class="hint">用于补数据 / 迁移玩家</span>
+      </div>
+    </div>`;
+
+  $('btnSaveSect').onclick = saveSect;
+  $('btnDisband').onclick = disbandSect;
+  $('btnJoin').onclick = () => act('join', { uid: $('joinUid').value, position: $('joinPos').value });
+  $('detailBox').querySelectorAll('button[data-setpos]').forEach(b => {
+    b.onclick = () => {
+      const uid = b.dataset.setpos;
+      const sel = $('detailBox').querySelector(`select[data-pos="${uid}"]`);
+      act('set_position', { uid, position: sel.value });
+    };
+  });
+  $('detailBox').querySelectorAll('button[data-makeowner]').forEach(b => {
+    b.onclick = () => updateSect({ sect_owner: b.dataset.makeowner });
+  });
+  $('detailBox').querySelectorAll('button[data-kick]').forEach(b => {
+    b.onclick = () => { if (confirm('把该玩家移出宗门？')) act('kick', { uid: b.dataset.kick }); };
+  });
+}
+
+async function saveSect(){
+  const fields = {};
+  $('detailBox').querySelectorAll('[data-f]').forEach(el => {
+    const key = el.dataset.f;
+    let val = el.value;
+    if (key === 'buildings'){
+      try { val = JSON.parse(val || '{}'); }
+      catch(e){ toast('buildings JSON 格式错误', 'err'); throw e; }
+    }
+    fields[key] = val;
+  });
+  await updateSect(fields);
+}
+
+async function updateSect(fields){
+  try{
+    const r = await fetch(API_UPDATE, {
+      method:'POST', credentials:'same-origin',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ sect_id: CUR.sect_id, fields }),
+    });
+    const d = await r.json();
+    if (!d.success) throw new Error(d.message || '保存失败');
+    toast('已保存：' + (d.applied || []).join(', '), 'ok');
+    await loadList(); await openSect(CUR.sect_id);
+  }catch(e){ toast('保存失败：' + e.message, 'err'); }
+}
+
+async function act(action, extra){
+  try{
+    const r = await fetch(API_ACTION, {
+      method:'POST', credentials:'same-origin',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(Object.assign({ action, sect_id: CUR ? CUR.sect_id : null }, extra || {})),
+    });
+    const d = await r.json();
+    if (!d.success) throw new Error(d.message || '操作失败');
+    toast(d.message || '已完成', 'ok');
+    await loadList();
+    if (CUR && action !== 'disband') await openSect(CUR.sect_id);
+    else if (action === 'disband'){ CUR = null; $('detailBox').innerHTML = ''; }
+  }catch(e){ toast('操作失败：' + e.message, 'err'); }
+}
+
+function disbandSect(){
+  if (!CUR) return;
+  if (!confirm(`确定解散【${CUR.sect_name}】？所有成员将变为散修，不可恢复。`)) return;
+  act('disband', {});
+}
+
+$('btnReload').onclick = loadList;
+$('btnCreate').onclick = async () => {
+  const name = ($('newName').value || '').trim();
+  const owner = ($('newOwner').value || '').trim();
+  if (!name || !owner){ toast('请填写宗门名与宗主', 'err'); return; }
+  try{
+    const r = await fetch(API_ACTION, {
+      method:'POST', credentials:'same-origin',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ action:'create', name, uid: owner }),
+    });
+    const d = await r.json();
+    if (!d.success) throw new Error(d.message || '创建失败');
+    toast(d.message, 'ok');
+    $('newName').value = ''; $('newOwner').value = '';
+    await loadList();
+  }catch(e){ toast('创建失败：' + e.message, 'err'); }
+};
+
+loadList();
+</script>
+</body>
+</html>

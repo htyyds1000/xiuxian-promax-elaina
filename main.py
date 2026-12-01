@@ -5389,6 +5389,8 @@ async def _xiuxian_on_unload():
         _unregister_players_page()
         from core.plugin.web_pages import unregister_page as _unreg
         _unreg(_REPLIES_PAGE_KEY)
+        _unreg(_SECTS_PAGE_KEY)
+        _unreg(_TABLES_PAGE_KEY)
     except Exception:
         pass
 
@@ -5518,6 +5520,40 @@ def _players_page_path() -> str:
     return str(Path(__file__).parent / "resources" / "players_panel.html")
 
 
+def _coerce_card_value(value):
+    """通用表写入时的宽松类型转换：空串→None，数字串→int/float。"""
+    if value is None or value == "":
+        return None
+    if isinstance(value, str):
+        text = value.strip()
+        if re.fullmatch(r"-?\d+", text):
+            return int(text)
+        if re.fullmatch(r"-?\d+\.\d+", text):
+            return float(text)
+        return value
+    return value
+
+
+_SECTS_PAGE_KEY = "xiuxian-sects"
+_TABLES_PAGE_KEY = "xiuxian-tables"
+
+
+def _register_extra_pages():
+    """宗门管理 + 数据表 两个管理页。"""
+    try:
+        from core.plugin.web_pages import register_page
+
+        base = Path(__file__).parent / "resources"
+        register_page(_SECTS_PAGE_KEY, "修仙 · 宗门管理", source="plugin",
+                      source_name=_PLUGIN_CTX.name if _PLUGIN_CTX else "",
+                      html_file=str(base / "sects_panel.html"), icon="users-2")
+        register_page(_TABLES_PAGE_KEY, "修仙 · 数据表", source="plugin",
+                      source_name=_PLUGIN_CTX.name if _PLUGIN_CTX else "",
+                      html_file=str(base / "tables_panel.html"), icon="database")
+    except Exception as e:  # pragma: no cover
+        _logger.warning(f"【修仙插件】管理页注册失败: {e}")
+
+
 _REPLIES_PAGE_KEY = "xiuxian-replies"
 
 
@@ -5565,6 +5601,7 @@ def _unregister_players_page():
 
 _register_players_page()
 _register_replies_page()
+_register_extra_pages()
 
 
 async def _player_columns() -> list:
@@ -6049,6 +6086,399 @@ try:
                 return bool(await cur.fetchone())
         except Exception:
             return False
+
+    # ---------- 宗门管理 ----------
+
+    _SECT_EDITABLE = {"sect_name", "sect_owner", "sect_scale", "sect_used_stone",
+                      "sect_fairyland", "sect_materials", "mainbuff", "secbuff",
+                      "elixir_room_level", "buildings"}
+
+    async def _sect_owner_name(uid):
+        try:
+            player = await _plugin.db.get_player_by_id(str(uid or ""))
+            if player:
+                return (player.user_name or "无名道友"), player.user_id
+        except Exception:
+            pass
+        return "无名道友", str(uid or "")
+
+    def _json_safe(value):
+        if isinstance(value, (bytes, bytearray)):
+            return value.decode("utf-8", "ignore")
+        return value
+
+    @_register_admin_route("GET", "/api/ext/xiuxian/sects")
+    async def _api_sects(request):
+        """宗门列表：名称/宗主/规模/资金/成员数/建筑。"""
+        from aiohttp import web as _web
+
+        db = _plugin.db
+        rows = []
+        try:
+            async with db.conn.execute(
+                "SELECT s.sect_id, s.sect_name, s.sect_owner, s.sect_scale, s.sect_used_stone,"
+                " s.sect_materials, s.sect_fairyland, s.elixir_room_level, s.buildings,"
+                " (SELECT COUNT(*) FROM players p WHERE p.sect_id = s.sect_id) AS members,"
+                " (SELECT COALESCE(SUM(p.sect_contribution),0) FROM players p WHERE p.sect_id = s.sect_id) AS contribution"
+                " FROM sects s ORDER BY s.sect_id"
+            ) as cur:
+                rows = await cur.fetchall()
+        except Exception as e:
+            return _web.json_response({"success": False, "message": f"读取失败: {e}"}, status=500)
+
+        items = []
+        for r in rows:
+            owner_name, owner_id = await _sect_owner_name(r[2])
+            try:
+                buildings = json.loads(r[8]) if r[8] else {}
+            except Exception:
+                buildings = {}
+            items.append({
+                "sect_id": r[0], "sect_name": r[1], "sect_owner": r[2],
+                "owner_name": owner_name, "sect_scale": r[3], "sect_used_stone": r[4],
+                "sect_materials": r[5], "sect_fairyland": r[6], "elixir_room_level": r[7],
+                "buildings": buildings, "members": r[9], "contribution": r[10],
+            })
+        return _web.json_response({"success": True, "total": len(items), "items": items})
+
+    @_register_admin_route("GET", "/api/ext/xiuxian/sect")
+    async def _api_sect_detail(request):
+        """宗门详情：全字段 + 成员列表。"""
+        from aiohttp import web as _web
+
+        try:
+            sect_id = int(request.query.get("id") or 0)
+        except ValueError:
+            sect_id = 0
+        if not sect_id:
+            return _web.json_response({"success": False, "message": "缺少 id"}, status=400)
+        db = _plugin.db
+        async with db.conn.execute("SELECT * FROM sects WHERE sect_id = ?", (sect_id,)) as cur:
+            row = await cur.fetchone()
+            cols = [d[0] for d in cur.description] if cur.description else []
+        if not row:
+            return _web.json_response({"success": False, "message": "宗门不存在"}, status=404)
+        sect = dict(zip(cols, [_json_safe(v) for v in row]))
+        owner_name, _ = await _sect_owner_name(sect.get("sect_owner"))
+        sect["owner_name"] = owner_name
+        try:
+            sect["buildings_obj"] = json.loads(sect.get("buildings") or "{}")
+        except Exception:
+            sect["buildings_obj"] = {}
+
+        members = []
+        try:
+            async with db.conn.execute(
+                "SELECT user_id, user_name, level_index, cultivation_type, sect_position,"
+                " sect_contribution, gold, state FROM players WHERE sect_id = ?"
+                " ORDER BY sect_position ASC, sect_contribution DESC", (sect_id,)
+            ) as cur:
+                mrows = await cur.fetchall()
+                mcols = [d[0] for d in cur.description]
+            members = [dict(zip(mcols, [_json_safe(v) for v in r])) for r in mrows]
+        except Exception:
+            pass
+        return _web.json_response({"success": True, "sect": sect, "members": members,
+                                   "columns": cols})
+
+    @_register_admin_route("POST", "/api/ext/xiuxian/sect/update")
+    async def _api_sect_update(request):
+        """宗门字段修改（含宗主转移）。"""
+        from aiohttp import web as _web
+
+        try:
+            body = await request.json()
+        except Exception:
+            return _web.json_response({"success": False, "message": "请求体不是合法 JSON"}, status=400)
+        try:
+            sect_id = int(body.get("sect_id") or 0)
+        except (TypeError, ValueError):
+            sect_id = 0
+        fields = body.get("fields") or {}
+        if not sect_id or not isinstance(fields, dict) or not fields:
+            return _web.json_response({"success": False, "message": "缺少 sect_id 或 fields"}, status=400)
+
+        db = _plugin.db
+        async with db.conn.execute("SELECT sect_id FROM sects WHERE sect_id = ?", (sect_id,)) as cur:
+            if not await cur.fetchone():
+                return _web.json_response({"success": False, "message": "宗门不存在"}, status=404)
+
+        sets, params, applied = [], [], []
+        for key, value in fields.items():
+            if key not in _SECT_EDITABLE:
+                return _web.json_response({"success": False, "message": f"字段不可修改: {key}"}, status=400)
+            if key == "sect_name":
+                name = str(value).strip()
+                if not (2 <= len(name) <= 16):
+                    return _web.json_response({"success": False, "message": "宗门名需 2-16 字"}, status=400)
+                async with db.conn.execute(
+                    "SELECT sect_id FROM sects WHERE sect_name = ? AND sect_id != ?", (name, sect_id)
+                ) as cur:
+                    if await cur.fetchone():
+                        return _web.json_response({"success": False, "message": "宗门名已存在"}, status=409)
+                value = name
+            elif key == "sect_owner":
+                new_owner = str(value).strip()
+                if not new_owner:
+                    return _web.json_response({"success": False, "message": "宗主不能为空"}, status=400)
+                player = await db.get_player_by_id(new_owner)
+                if not player:
+                    # 允许用道号指定
+                    player = await db.get_player_by_name(new_owner)
+                    if not player:
+                        return _web.json_response({"success": False, "message": "找不到该玩家"}, status=404)
+                    new_owner = player.user_id
+                value = new_owner
+                # 旧宗主降为普通成员
+                owner_before = None
+                async with db.conn.execute("SELECT sect_owner FROM sects WHERE sect_id = ?", (sect_id,)) as cur:
+                    r = await cur.fetchone()
+                    owner_before = r[0] if r else None
+                if owner_before and owner_before != new_owner:
+                    await db.conn.execute(
+                        "UPDATE players SET sect_position = 4 WHERE user_id = ? AND sect_id = ?",
+                        (owner_before, sect_id))
+                # 新宗主入宗并设为主位
+                await db.conn.execute(
+                    "UPDATE players SET sect_id = ?, sect_position = 0 WHERE user_id = ?",
+                    (sect_id, new_owner))
+            elif key == "buildings":
+                if isinstance(value, str):
+                    try:
+                        value = json.loads(value)
+                    except Exception as e:
+                        return _web.json_response({"success": False, "message": f"buildings JSON 错误: {e}"}, status=400)
+                value = json.dumps(value, ensure_ascii=False)
+            elif key in ("sect_scale", "sect_used_stone", "sect_materials", "sect_fairyland",
+                         "elixir_room_level"):
+                try:
+                    value = int(value)
+                except (TypeError, ValueError):
+                    return _web.json_response({"success": False, "message": f"{key} 需要整数"}, status=400)
+            else:
+                value = "" if value is None else str(value)
+            sets.append(f"{key} = ?")
+            params.append(value)
+            applied.append(key)
+
+        await db.conn.execute(f"UPDATE sects SET {', '.join(sets)} WHERE sect_id = ?", params + [sect_id])
+        await db.conn.commit()
+        _logger.info(f"【修仙插件】管理面板修改宗门 {sect_id}: {applied}")
+        return _web.json_response({"success": True, "applied": applied})
+
+    @_register_admin_route("POST", "/api/ext/xiuxian/sect/action")
+    async def _api_sect_action(request):
+        """宗门快捷操作：解散 / 踢成员 / 改职位 / 转移宗主 / 新建宗门 / 拉人入宗。"""
+        from aiohttp import web as _web
+
+        try:
+            body = await request.json()
+        except Exception:
+            return _web.json_response({"success": False, "message": "请求体不是合法 JSON"}, status=400)
+        action = (body.get("action") or "").strip()
+        db = _plugin.db
+
+        def _as_int(v):
+            try:
+                return int(v)
+            except (TypeError, ValueError):
+                return 0
+
+        async def _resolve_uid(raw):
+            """支持 user_id 或道号。"""
+            raw = str(raw or "").strip()
+            if not raw:
+                return None
+            p = await db.get_player_by_id(raw)
+            if not p:
+                p = await db.get_player_by_name(raw)
+            return p
+
+        if action == "disband":
+            sect_id = _as_int(body.get("sect_id"))
+            if not sect_id:
+                return _web.json_response({"success": False, "message": "缺少 sect_id"}, status=400)
+            await db.conn.execute("UPDATE players SET sect_id = 0, sect_position = 4 WHERE sect_id = ?", (sect_id,))
+            await db.conn.execute("DELETE FROM sects WHERE sect_id = ?", (sect_id,))
+            await db.conn.commit()
+            return _web.json_response({"success": True, "message": "宗门已解散，成员全部转为散修"})
+
+        if action == "kick":
+            sect_id = _as_int(body.get("sect_id"))
+            player = await _resolve_uid(body.get("uid"))
+            if not sect_id or not player:
+                return _web.json_response({"success": False, "message": "参数不完整"}, status=400)
+            await db.conn.execute(
+                "UPDATE players SET sect_id = 0, sect_position = 4 WHERE user_id = ? AND sect_id = ?",
+                (player.user_id, sect_id))
+            await db.conn.commit()
+            return _web.json_response({"success": True, "message": f"已将【{player.user_name or player.user_id}】移出宗门"})
+
+        if action == "join":
+            sect_id = _as_int(body.get("sect_id"))
+            player = await _resolve_uid(body.get("uid"))
+            if not sect_id or not player:
+                return _web.json_response({"success": False, "message": "参数不完整"}, status=400)
+            position = _as_int(body.get("position") or 4)
+            await db.conn.execute(
+                "UPDATE players SET sect_id = ?, sect_position = ? WHERE user_id = ?",
+                (sect_id, position, player.user_id))
+            await db.conn.commit()
+            return _web.json_response({"success": True, "message": f"已把【{player.user_name or player.user_id}】加入宗门"})
+
+        if action == "set_position":
+            sect_id = _as_int(body.get("sect_id"))
+            player = await _resolve_uid(body.get("uid"))
+            position = _as_int(body.get("position"))
+            if not sect_id or not player or position < 0 or position > 4:
+                return _web.json_response({"success": False, "message": "参数不完整（职位 0-4）"}, status=400)
+            await db.conn.execute(
+                "UPDATE players SET sect_position = ? WHERE user_id = ? AND sect_id = ?",
+                (position, player.user_id, sect_id))
+            await db.conn.commit()
+            return _web.json_response({"success": True, "message": "职位已更新"})
+
+        if action == "create":
+            owner = await _resolve_uid(body.get("uid"))
+            name = str(body.get("name") or "").strip()
+            if not owner or not (2 <= len(name) <= 16):
+                return _web.json_response({"success": False, "message": "需要玩家（uid/道号）与 2-16 字宗门名"}, status=400)
+            try:
+                from .data.database_extended import Sect  # noqa: F401  (兼容不同模型位置)
+            except Exception:
+                pass
+            try:
+                await db.conn.execute(
+                    "INSERT INTO sects (sect_name, sect_owner, sect_scale, sect_used_stone,"
+                    " sect_fairyland, sect_materials, mainbuff, secbuff, elixir_room_level, buildings)"
+                    " VALUES (?,?,1,0,0,0,'','',1,'{}')", (name, owner.user_id))
+                async with db.conn.execute("SELECT last_insert_rowid()") as cur:
+                    sect_id = (await cur.fetchone())[0]
+                await db.conn.execute(
+                    "UPDATE players SET sect_id = ?, sect_position = 0 WHERE user_id = ?",
+                    (sect_id, owner.user_id))
+                await db.conn.commit()
+                return _web.json_response({"success": True, "message": f"已创建宗门【{name}】(ID {sect_id})",
+                                           "sect_id": sect_id})
+            except Exception as e:
+                return _web.json_response({"success": False, "message": f"创建失败: {e}"}, status=500)
+
+        return _web.json_response({"success": False, "message": f"未知操作: {action}"}, status=400)
+
+    # ---------- 通用数据表浏览（覆盖商店/秘境/Boss/悬赏/拍卖等所有表） ----------
+
+    _TABLE_BLOCKLIST = {"sqlite_sequence", "sqlite_master"}
+
+    async def _table_columns(name: str):
+        async with _plugin.db.conn.execute(f"PRAGMA table_info({name})") as cur:
+            rows = await cur.fetchall()
+        return [{"name": r[1], "type": r[2] or "", "notnull": bool(r[3]), "pk": bool(r[5])} for r in rows]
+
+    @_register_admin_route("GET", "/api/ext/xiuxian/tables")
+    async def _api_tables(request):
+        """所有数据表 + 行数。"""
+        from aiohttp import web as _web
+
+        items = []
+        try:
+            async with _plugin.db.conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"
+            ) as cur:
+                names = [r[0] for r in await cur.fetchall()]
+            for name in names:
+                if name in _TABLE_BLOCKLIST:
+                    continue
+                try:
+                    async with _plugin.db.conn.execute(f"SELECT COUNT(*) FROM {name}") as cur:
+                        count = (await cur.fetchone())[0]
+                except Exception:
+                    count = -1
+                items.append({"name": name, "rows": count})
+        except Exception as e:
+            return _web.json_response({"success": False, "message": str(e)}, status=500)
+        return _web.json_response({"success": True, "items": items})
+
+    @_register_admin_route("GET", "/api/ext/xiuxian/table")
+    async def _api_table_rows(request):
+        """分页读取任意表。"""
+        from aiohttp import web as _web
+
+        name = (request.query.get("name") or "").strip()
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name or "") or name in _TABLE_BLOCKLIST:
+            return _web.json_response({"success": False, "message": "非法表名"}, status=400)
+        try:
+            page = max(1, int(request.query.get("page") or 1))
+            size = min(500, max(10, int(request.query.get("size") or 50)))
+        except ValueError:
+            page, size = 1, 50
+        cols = await _table_columns(name)
+        if not cols:
+            return _web.json_response({"success": False, "message": "表不存在"}, status=404)
+        col_names = [c["name"] for c in cols]
+        try:
+            async with _plugin.db.conn.execute(f"SELECT COUNT(*) FROM {name}") as cur:
+                total = (await cur.fetchone())[0]
+            async with _plugin.db.conn.execute(
+                f"SELECT * FROM {name} LIMIT ? OFFSET ?", (size, (page - 1) * size)
+            ) as cur:
+                rows = await cur.fetchall()
+                rcols = [d[0] for d in cur.description]
+        except Exception as e:
+            return _web.json_response({"success": False, "message": str(e)}, status=500)
+        items = [dict(zip(rcols, [_json_safe(v) for v in r])) for r in rows]
+        return _web.json_response({"success": True, "name": name, "columns": cols,
+                                   "total": total, "page": page, "size": size, "items": items})
+
+    @_register_admin_route("POST", "/api/ext/xiuxian/table/write")
+    async def _api_table_write(request):
+        """通用写入：update / insert / delete（列名白名单来自 PRAGMA）。"""
+        from aiohttp import web as _web
+
+        try:
+            body = await request.json()
+        except Exception:
+            return _web.json_response({"success": False, "message": "请求体不是合法 JSON"}, status=400)
+        name = str(body.get("name") or "").strip()
+        action = (body.get("action") or "update").lower()
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name or "") or name in _TABLE_BLOCKLIST:
+            return _web.json_response({"success": False, "message": "非法表名"}, status=400)
+        cols = await _table_columns(name)
+        valid = {c["name"] for c in cols}
+        pk_cols = [c["name"] for c in cols if c["pk"]] or [cols[0]["name"] if cols else ""]
+        fields = body.get("fields") or {}
+        key = body.get("key") or {}
+        if not isinstance(fields, dict) or not isinstance(key, dict):
+            return _web.json_response({"success": False, "message": "fields/key 必须是对象"}, status=400)
+        fields = {k: _coerce_card_value(v) for k, v in fields.items() if k in valid}
+        key = {k: _coerce_card_value(v) for k, v in key.items() if k in valid}
+
+        try:
+            if action == "update":
+                if not fields or not key:
+                    return _web.json_response({"success": False, "message": "缺少 fields 或 key"}, status=400)
+                sets = ", ".join(f"{k} = ?" for k in fields)
+                where = " AND ".join(f"{k} = ?" for k in key)
+                await _plugin.db.conn.execute(
+                    f"UPDATE {name} SET {sets} WHERE {where}",
+                    list(fields.values()) + list(key.values()))
+            elif action == "insert":
+                if not fields:
+                    return _web.json_response({"success": False, "message": "缺少 fields"}, status=400)
+                c = ", ".join(fields)
+                ph = ", ".join("?" for _ in fields)
+                await _plugin.db.conn.execute(f"INSERT INTO {name} ({c}) VALUES ({ph})",
+                                              list(fields.values()))
+            elif action == "delete":
+                if not key:
+                    return _web.json_response({"success": False, "message": "缺少 key"}, status=400)
+                where = " AND ".join(f"{k} = ?" for k in key)
+                await _plugin.db.conn.execute(f"DELETE FROM {name} WHERE {where}", list(key.values()))
+            else:
+                return _web.json_response({"success": False, "message": f"未知操作: {action}"}, status=400)
+            await _plugin.db.conn.commit()
+            return _web.json_response({"success": True, "message": "已写入", "pk": pk_cols})
+        except Exception as e:
+            return _web.json_response({"success": False, "message": f"写入失败: {e}"}, status=500)
 
     # ---------- 回复文案自定义 ----------
 

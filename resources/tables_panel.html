@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>模拟修仙 · 数据表</title>
+<style>
+  :root{--bg:#0f1420;--panel:#161d2c;--panel2:#1c2435;--line:#2a3448;--line2:#202a3c;
+        --text:#e6ebf5;--muted:#93a1bd;--accent:#6ea8fe;--ok:#3fbf7f;--warn:#f0b429;--err:#ef5f5f}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  header{position:sticky;top:0;z-index:20;background:rgba(15,20,32,.95);backdrop-filter:blur(8px);
+         border-bottom:1px solid var(--line);padding:12px 18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  h1{font-size:16px;margin:0;font-weight:600}
+  .sub{color:var(--muted);font-size:12px}
+  .grow{flex:1}
+  input,select,button{font:inherit}
+  input,select{background:#0b1120;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:6px 10px}
+  input:focus,select:focus{outline:none;border-color:var(--accent)}
+  button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#08101f;font-weight:600}
+  button.danger{border-color:#5b2b2b;color:#ff9a9a}
+  button.mini{padding:3px 8px;font-size:12px;border-radius:6px}
+  main{display:grid;grid-template-columns:250px 1fr;gap:14px;padding:14px 18px 60px;height:calc(100vh - 58px)}
+  .col{min-height:0;display:flex;flex-direction:column}
+  .list{overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px}
+  .trow{display:flex;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:8px;cursor:pointer;font-size:13px}
+  .trow:hover{background:#1a2334}
+  .trow.active{background:#22314a;border:1px solid var(--accent)}
+  .trow .cnt{color:var(--muted);font-size:11px}
+  .tablewrap{overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+  table{border-collapse:collapse;width:100%}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line2);font-size:12px;white-space:nowrap;max-width:340px;
+        overflow:hidden;text-overflow:ellipsis}
+  th{background:var(--panel2);color:var(--muted);font-weight:500;position:sticky;top:0}
+  tbody tr:hover{background:#1a2334}
+  td input{width:100%;background:#0b1120;border:1px solid transparent;border-radius:4px;padding:3px 6px;color:var(--text)}
+  td input:focus{border-color:var(--accent);outline:none}
+  .toolbar{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+  .hint{color:var(--muted);font-size:12px}
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#1d2739;
+         border:1px solid var(--line);padding:9px 16px;border-radius:10px;z-index:40;font-size:13px;
+         opacity:0;transition:.2s;pointer-events:none}
+  .toast.show{opacity:1}
+  .toast.ok{border-color:#2c6b46;color:#8fe9b3}
+  .toast.err{border-color:#6b2c2c;color:#ff9a9a}
+  .empty{padding:30px;text-align:center;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <h1>🗃️ 数据表</h1>
+  <span class="sub" id="stats">所有游戏数据表，可直接查看与修改</span>
+  <span class="grow"></span>
+  <input id="q" type="search" placeholder="搜索表名…" style="width:180px">
+  <button id="btnReload">刷新</button>
+</header>
+
+<main>
+  <div class="col">
+    <div class="list" id="tableList"><div class="empty">加载中…</div></div>
+  </div>
+  <div class="col">
+    <div class="toolbar">
+      <b id="curName" class="hint">← 选择一张表</b>
+      <span class="grow" style="flex:1"></span>
+      <input id="pageInput" type="number" min="1" value="1" style="width:80px">
+      <select id="sizeSel">
+        <option value="25">25 / 页</option>
+        <option value="50" selected>50 / 页</option>
+        <option value="100">100 / 页</option>
+        <option value="200">200 / 页</option>
+      </select>
+      <button id="btnPrev">上一页</button>
+      <button id="btnNext">下一页</button>
+      <button class="primary" id="btnInsert">新增一行</button>
+    </div>
+    <div class="tablewrap" id="tableWrap"><div class="empty">← 左侧选择一张表</div></div>
+    <div class="hint" id="pageInfo" style="margin-top:6px"></div>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API_TABLES='/api/ext/xiuxian/tables';
+const API_TABLE='/api/ext/xiuxian/table';
+const API_WRITE='/api/ext/xiuxian/table/write';
+
+let TABLES=[], CUR='', COLS=[], PK=[], PAGE=1, SIZE=50, TOTAL=0, ROWS=[];
+
+const $ = (id) => document.getElementById(id);
+function toast(msg, kind){
+  const el=$('toast'); el.textContent=msg; el.className='toast show '+(kind||'');
+  clearTimeout(el._t); el._t=setTimeout(()=>el.className='toast '+(kind||''),2600);
+}
+function esc(s){return String(s===null||s===undefined?'':s)
+  .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+
+async function loadTables(){
+  try{
+    const r=await fetch(API_TABLES,{credentials:'same-origin'});
+    const d=await r.json();
+    if(!d.success) throw new Error(d.message||'读取失败');
+    TABLES=d.items||[];
+    $('stats').textContent=`${TABLES.length} 张表 · 所有游戏数据，可直接查看与修改`;
+    renderList();
+  }catch(e){ toast('读取失败：'+e.message,'err'); }
+}
+
+function renderList(){
+  const q=($('q').value||'').trim().toLowerCase();
+  const list=TABLES.filter(t=>!q||t.name.toLowerCase().includes(q));
+  $('tableList').innerHTML=list.map(t=>
+    `<div class="trow ${t.name===CUR?'active':''}" data-t="${esc(t.name)}">
+       <span>${esc(t.name)}</span><span class="cnt">${t.rows}</span></div>`).join('')
+    || '<div class="empty">没有匹配的表</div>';
+  $('tableList').querySelectorAll('.trow').forEach(el=>{
+    el.onclick=()=>openTable(el.dataset.t);
+  });
+}
+
+async function openTable(name, page){
+  CUR=name; PAGE=page||1;
+  renderList();
+  try{
+    const p=new URLSearchParams({name, page:PAGE, size:SIZE});
+    const r=await fetch(API_TABLE+'?'+p,{credentials:'same-origin'});
+    const d=await r.json();
+    if(!d.success) throw new Error(d.message||'读取失败');
+    COLS=d.columns||[]; PK=COLS.filter(c=>c.pk).map(c=>c.name); if(!PK.length&&COLS.length) PK=[COLS[0].name];
+    ROWS=d.items||[]; TOTAL=d.total||0;
+    $('curName').textContent=`${name} · ${COLS.length} 列 · 共 ${TOTAL} 行`;
+    $('pageInput').value=PAGE;
+    renderTable();
+  }catch(e){ toast('读取失败：'+e.message,'err'); }
+}
+
+function renderTable(){
+  if(!ROWS.length){
+    $('tableWrap').innerHTML='<div class="empty">没有数据</div>';
+    $('pageInfo').textContent='';
+    return;
+  }
+  const head=COLS.map(c=>`<th>${esc(c.name)}<span class="hint"> ${esc(c.type)}</span></th>`).join('')+'<th>操作</th>';
+  const body=ROWS.map((row,ri)=>{
+    const cells=COLS.map(c=>{
+      const val=row[c.name];
+      const isPk=c.pk;
+      return `<td><input data-r="${ri}" data-c="${esc(c.name)}" ${isPk?'readonly style="opacity:.6"':''}
+                 value="${esc(val===null?'':val)}" title="${esc(val)}"></td>`;
+    }).join('');
+    return `<tr>${cells}<td>
+      <button class="mini primary" data-save="${ri}">保存</button>
+      <button class="mini danger" data-del="${ri}">删除</button></td></tr>`;
+  }).join('');
+  $('tableWrap').innerHTML=`<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+
+  $('tableWrap').querySelectorAll('button[data-save]').forEach(b=>{
+    b.onclick=()=>saveRow(Number(b.dataset.save));
+  });
+  $('tableWrap').querySelectorAll('button[data-del]').forEach(b=>{
+    b.onclick=()=>deleteRow(Number(b.dataset.del));
+  });
+  const pages=Math.max(1, Math.ceil(TOTAL/SIZE));
+  $('pageInfo').textContent=`第 ${PAGE} / ${pages} 页 · 共 ${TOTAL} 行 · 主键 ${PK.join(' + ') || '（无，按首列）'}`;
+}
+
+function rowValues(ri){
+  const out={};
+  $('tableWrap').querySelectorAll(`input[data-r="${ri}"]`).forEach(inp=>{
+    out[inp.dataset.c]=inp.value;
+  });
+  return out;
+}
+
+async function saveRow(ri){
+  const vals=rowValues(ri);
+  const key={}; PK.forEach(k=>key[k]=vals[k]);
+  const fields={}; Object.entries(vals).forEach(([k,v])=>{ if(!PK.includes(k)) fields[k]=v; });
+  await write('update', fields, key);
+}
+
+async function deleteRow(ri){
+  const vals=rowValues(ri);
+  const key={}; PK.forEach(k=>key[k]=vals[k]);
+  if(!confirm('删除这一行？不可恢复')) return;
+  await write('delete', {}, key);
+}
+
+async function write(action, fields, key){
+  try{
+    const r=await fetch(API_WRITE,{
+      method:'POST', credentials:'same-origin',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({name:CUR, action, fields, key}),
+    });
+    const d=await r.json();
+    if(!d.success) throw new Error(d.message||'写入失败');
+    toast('已'+(action==='delete'?'删除':action==='insert'?'新增':'保存'),'ok');
+    await loadTables(); await openTable(CUR, PAGE);
+  }catch(e){ toast('写入失败：'+e.message,'err'); }
+}
+
+$('btnInsert').onclick=async ()=>{
+  if(!CUR){ toast('先选一张表','err'); return; }
+  const fields={};
+  for(const c of COLS){
+    if(c.notnull && !c.pk) fields[c.name]='';
+  }
+  // 让用户输入必填列
+  const input = Object.keys(fields).length
+    ? prompt('新增行：请输入 ' + Object.keys(fields).join(', ') + '（用逗号分隔，可留空）', '')
+    : '';
+  if(input === null) return;
+  const parts = (input || '').split(',');
+  Object.keys(fields).forEach((k,i)=>{ fields[k] = (parts[i] || '').trim(); });
+  await write('insert', fields, {});
+};
+
+$('q').addEventListener('input', renderList);
+$('btnReload').onclick=()=>{ loadTables(); if(CUR) openTable(CUR, PAGE); };
+$('btnPrev').onclick=()=>{ if(PAGE>1) openTable(CUR, PAGE-1); };
+$('btnNext').onclick=()=>{ const pages=Math.max(1,Math.ceil(TOTAL/SIZE)); if(PAGE<pages) openTable(CUR, PAGE+1); };
+$('pageInput').onchange=()=>openTable(CUR, Number($('pageInput').value)||1);
+$('sizeSel').onchange=()=>{ SIZE=Number($('sizeSel').value); openTable(CUR,1); };
+
+loadTables();
+</script>
+</body>
+</html>
