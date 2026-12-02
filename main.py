@@ -1239,6 +1239,12 @@ class XiuXianPlugin(Star):
     async def handle_search_item(self, event: MessageEvent, keyword: str = ""):
         async for r in self.storage_ring_handler.handle_search_item(event, keyword): yield r
 
+    @filter.command("放入", "把丹药或装备放回储物戒")
+    @require_whitelist
+    async def handle_put_item(self, event: MessageEvent, args: str = ""):
+        async for r in self.storage_ring_handler.handle_put_item(event, args):
+            yield r
+
     @filter.command(CMD_RETRIEVE_ALL, "批量取出物品")
     @require_whitelist
     async def handle_retrieve_all(self, event: MessageEvent, category: str = ""):

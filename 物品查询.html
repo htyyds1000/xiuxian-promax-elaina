@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>模拟修仙 · 物品查询</title>
+<style>
+  :root{
+    --bg:#0f1420; --panel:#161d2c; --panel2:#1c2435; --line:#2a3448; --line2:#202a3c;
+    --text:#e6ebf5; --muted:#93a1bd; --accent:#6ea8fe; --ok:#3fbf7f; --warn:#f0b429; --err:#ef5f5f;
+    --gold:#f0c869; --purple:#b98bff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  header{position:sticky;top:0;z-index:20;background:rgba(15,20,32,.96);backdrop-filter:blur(8px);
+         border-bottom:1px solid var(--line);padding:12px 18px}
+  h1{font-size:17px;margin:0 0 8px;font-weight:600}
+  .sub{color:var(--muted);font-size:12px}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}
+  input,select,button{font:inherit}
+  input,select{background:#0b1120;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:7px 11px}
+  input:focus,select:focus{outline:none;border-color:var(--accent)}
+  button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;
+         padding:7px 13px;cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#08101f;font-weight:600}
+  main{padding:16px 18px 70px;max-width:1500px;margin:0 auto}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+  .stat .k{color:var(--muted);font-size:12px}
+  .stat .v{font-size:17px;font-weight:600;margin-top:2px}
+  .guide{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin-bottom:16px;overflow:hidden}
+  .guide>summary{cursor:pointer;padding:12px 16px;background:var(--panel2);font-weight:600;list-style:none}
+  .guide>summary::-webkit-details-marker{display:none}
+  .guide .body{padding:14px 16px}
+  .guide h3{font-size:13px;color:var(--accent);margin:14px 0 6px}
+  .guide h3:first-child{margin-top:0}
+  .guide table{width:100%;border-collapse:collapse;font-size:13px}
+  .guide td,.guide th{padding:6px 8px;border-bottom:1px solid var(--line2);text-align:left;vertical-align:top}
+  .guide th{color:var(--muted);font-weight:500}
+  code{background:#0b1120;border:1px solid var(--line2);border-radius:5px;padding:1px 6px;font-size:12px;color:var(--gold)}
+  .filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  .chip{padding:4px 12px;border-radius:999px;border:1px solid var(--line);cursor:pointer;font-size:13px;color:var(--muted)}
+  .chip.on{background:var(--accent);border-color:var(--accent);color:#08101f;font-weight:600}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+  .item{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;
+        transition:.15s}
+  .item:hover{border-color:var(--accent);transform:translateY(-1px)}
+  .item .top{display:flex;align-items:center;gap:8px}
+  .item .ico{font-size:18px}
+  .item .nm{font-weight:600;font-size:14px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .item .meta{color:var(--muted);font-size:12px;margin-top:4px;display:flex;gap:8px;flex-wrap:wrap}
+  .item .eff{color:var(--gold);font-size:12px;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .badge{display:inline-block;padding:0 7px;border-radius:999px;font-size:11px;background:#2a3448;color:var(--muted)}
+  .badge.r-凡品,.badge.r-黄阶{background:#2b3348;color:#9fb2d0}
+  .badge.r-玄阶{background:#1f3550;color:#7ec8ff}
+  .badge.r-地阶{background:#25402a;color:#7ee0a6}
+  .badge.r-天阶{background:#452f52;color:#d79cff}
+  .badge.r-灵品,.badge.r-地品{background:#453a1f;color:var(--gold)}
+  .empty{padding:50px;text-align:center;color:var(--muted)}
+  /* 抽屉 */
+  .drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,96vw);background:var(--panel);
+          border-left:1px solid var(--line);transform:translateX(102%);transition:.2s;z-index:30;
+          display:flex;flex-direction:column}
+  .drawer.open{transform:none;box-shadow:-20px 0 60px rgba(0,0,0,.5)}
+  .drawer header{position:static;background:var(--panel2);border-bottom:1px solid var(--line);
+                 display:flex;align-items:center;gap:8px;padding:12px 14px}
+  .drawer .body{overflow:auto;padding:14px 16px;flex:1}
+  .kv{display:grid;grid-template-columns:110px 1fr;gap:6px 10px;font-size:13px}
+  .kv .k{color:var(--muted)}
+  .sec{margin-bottom:16px}
+  .sec h4{margin:0 0 8px;font-size:13px;color:var(--accent)}
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#1d2739;
+         border:1px solid var(--line);padding:9px 16px;border-radius:10px;z-index:40;font-size:13px;
+         opacity:0;transition:.2s;pointer-events:none}
+  .toast.show{opacity:1}
+  .toast.err{border-color:#6b2c2c;color:#ff9a9a}
+  .grow{flex:1}
+</style>
+</head>
+<body>
+<header>
+  <h1>📖 模拟修仙 · 物品查询</h1>
+  <div class="sub" id="loadState">正在读取同目录的 items.json…（若浏览器拦截本地文件，可点右侧「选择文件」手动导入）</div>
+  <div class="row">
+    <input id="q" type="search" placeholder="搜索物品名 / 效果…" style="width:260px">
+    <select id="typeSel"><option value="">全部类型</option></select>
+    <select id="rankSel"><option value="">全部阶位</option></select>
+    <select id="sortSel">
+      <option value="name">按名称</option>
+      <option value="price-desc">价格 高→低</option>
+      <option value="price-asc">价格 低→高</option>
+      <option value="rank-desc">阶位 高→低</option>
+    </select>
+    <button class="primary" id="btnFile">选择 items.json</button>
+    <span class="grow"></span>
+    <span class="sub" id="countInfo"></span>
+  </div>
+</header>
+
+<main>
+  <div class="stats" id="stats"></div>
+
+  <details class="guide" open>
+    <summary>📚 详细玩法速查（点开/收起）</summary>
+    <div class="body">
+      <h3>1. 物品有两大存放处</h3>
+      <table>
+        <tr><th style="width:130px">容器</th><th>放什么</th><th style="width:300px">怎么查看</th></tr>
+        <tr><td>🎒 储物戒</td><td>武器 / 防具 / 心法功法 / 材料 / 符箓 —— <b>空间无限</b>（v6.20 起不再有格数上限）</td><td><code>/储物戒</code>　<code>/搜索物品 关键词</code></td></tr>
+        <tr><td>💊 丹药背包</td><td>所有丹药（买的、掉的、奖励的都自动进这里）</td><td><code>/丹药背包</code></td></tr>
+      </table>
+      <p class="sub" style="margin:8px 0 0">⚠️ 丹药<b>不会</b>进储物戒：任何渠道获得的丹药都自动存入丹药背包，直接 <code>/服用丹药 名字</code> 就能用。</p>
+
+      <h3>2. 怎么获得物品</h3>
+      <table>
+        <tr><th style="width:150px">渠道</th><th>说明</th></tr>
+        <tr><td><code>/丹阁</code> <code>/器阁</code> <code>/百宝阁</code></td><td>三大货架，每 1 小时自动补货；<b>丹药只在丹阁卖</b>，武器在器阁，材料/符箓在百宝阁</td></tr>
+        <tr><td><code>/购买 物品名 数量</code></td><td>从三个货架购买（名字要和货架完全一致）</td></tr>
+        <tr><td><code>/除妖</code> <code>/镇妖塔</code> <code>/探索秘境</code></td><td>战斗掉落</td></tr>
+        <tr><td><code>/悬赏令</code> → <code>/完成悬赏</code></td><td>任务奖励</td></tr>
+        <tr><td><code>/坊市</code></td><td>玩家之间交易</td></tr>
+        <tr><td><code>/云游商人</code> <code>/黑市</code></td><td>限时特惠 / 每日黑市</td></tr>
+        <tr><td><code>/领丹会丹</code> <code>/领取任务奖励</code></td><td>宗门丹会、日常任务</td></tr>
+      </table>
+
+      <h3>3. 物品怎么用（重点）</h3>
+      <table>
+        <tr><th style="width:190px">物品类型</th><th>用法</th></tr>
+        <tr><td>武器 / 防具 / 心法 / 功法</td><td>直接 <code>/装备 物品名</code> —— 从储物戒扣 1 件穿上；换下来的旧装备自动回储物戒</td></tr>
+        <tr><td>丹药</td><td><code>/服用丹药 名字</code>；破境丹只能 <code>/突破 丹药名</code> 时用</td></tr>
+        <tr><td>材料</td><td>炼丹 <code>/炼制丹药</code>、强化 <code>/强化</code>、洗练 <code>/洗练</code>、储物戒附魔 <code>/储物戒附魔</code>、种植 <code>/种植</code></td></tr>
+        <tr><td>符箓（护体符 / 引雷符…）</td><td>自动生效：突破天劫会自动消耗护体符，无需手动使用</td></tr>
+      </table>
+
+      <h3>4. 储物戒相关指令</h3>
+      <table>
+        <tr><th style="width:210px">指令</th><th>作用</th></tr>
+        <tr><td><code>/储物戒</code></td><td>查看物品清单（空间无限）</td></tr>
+        <tr><td><code>/取出 物品名 数量</code></td><td><b>只对丹药有意义</b>（把储物戒里的丹药搬到丹药背包，历史数据用）；<br>其它物品本来就能直接用，不会因为"取出"而消失</td></tr>
+        <tr><td><code>/放入 物品名</code></td><td>把已穿戴的 <b>装备卸下并存进储物戒</b>；丹药固定放丹药背包，无需放入</td></tr>
+        <tr><td><code>/赠予 @道友 物品名 数量</code></td><td>送人（对方 <code>/接收</code>）</td></tr>
+        <tr><td><code>/丢弃 物品名 数量</code></td><td>真的丢掉，不可恢复</td></tr>
+        <tr><td><code>/搜索物品 关键词</code> <code>/物品信息 物品名</code></td><td>查找 / 看详情</td></tr>
+      </table>
+
+      <h3>5. 常见疑问</h3>
+      <table>
+        <tr><th style="width:250px">问题</th><th>答案</th></tr>
+        <tr><td>取出后东西去哪了？</td><td>储物戒就是背包，物品一直在身上；只有丹药"取出"会移进丹药背包。其它物品不会再被删除。</td></tr>
+        <tr><td>买了丹药却服不了？</td><td>核对名字是否完全一致（<code>/丹药背包</code> 里复制），并确认境界够（部分丹药有境界门槛）。</td></tr>
+        <tr><td>百宝阁的"丹药"是什么？</td><td>已修正：丹药统一在丹阁出售，百宝阁不再重复上架。</td></tr>
+        <tr><td>怎么把装备放回背包？</td><td><code>/放入 装备名</code>，或直接 <code>/卸下 武器</code>（会自动回到储物戒）。</td></tr>
+      </table>
+    </div>
+  </details>
+
+  <div class="filters" id="typeChips"></div>
+  <div class="grid" id="grid"><div class="empty">等待载入 items.json…</div></div>
+</main>
+
+<div class="drawer" id="drawer">
+  <header>
+    <b id="dTitle">物品详情</b>
+    <span class="grow"></span>
+    <button id="dClose">关闭</button>
+  </header>
+  <div class="body" id="dBody"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let ITEMS = [];         // [{id, name, type, subtype, rank, price, volume, description, effect:{}}]
+let VIEW = [];
+let TYPE = '', RANK = '';
+const RANK_ORDER = ['凡品','黄阶','玄阶','地阶','天阶','灵品','地品','天品','皇品','帝品','道品','仙品','混元先天'];
+const TYPE_ICON = {'法器':'⚔️','材料':'🧱','功法':'📜','符箓':'🧧','丹药':'💊'};
+const EFFECT_NAMES = {
+  add_experience:'修为', add_hp:'气血上限', add_mp:'灵力上限', add_attack:'攻击', add_defense:'防御',
+  add_magic_damage:'法伤', add_physical_damage:'物伤', add_magic_defense:'法防', add_physical_defense:'物防',
+  add_mental_power:'精神力', add_gold:'灵石', exp_gain:'修为',
+  physical_damage_multiplier:'物伤倍率', magic_damage_multiplier:'法伤倍率', duration_minutes:'持续(分钟)'
+};
+
+const $ = (id) => document.getElementById(id);
+function toast(msg, kind){
+  const el = $('toast'); el.textContent = msg; el.className = 'toast show ' + (kind||'');
+  clearTimeout(el._t); el._t = setTimeout(() => el.className = 'toast ' + (kind||''), 2600);
+}
+function esc(s){ return String(s===null||s===undefined?'':s)
+  .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+const fmt = (n) => Number(n||0).toLocaleString('en-US');
+
+/* ---------- 载入 ---------- */
+function normalize(raw){
+  const out = [];
+  const push = (v, id) => {
+    if (!v || typeof v !== 'object' || !v.name) return;
+    out.push({
+      id: id || v.id || '',
+      name: v.name,
+      type: v.type || '未知',
+      subtype: v.subtype || '',
+      rank: v.rank || '',
+      price: Number(v.price || 0),
+      volume: Number(v.volume || 1),
+      description: v.description || '',
+      effect: v.effect || extractFlatEffect(v),
+      raw: v,
+    });
+  };
+  if (Array.isArray(raw)) raw.forEach(v => push(v));
+  else Object.entries(raw).forEach(([k, v]) => push(v, k));
+  return out;
+}
+function extractFlatEffect(v){
+  const eff = {};
+  Object.keys(v).forEach(k => {
+    if (k.startsWith('add_') || k.endsWith('_multiplier') || k === 'exp_gain') eff[k] = v[k];
+  });
+  return Object.keys(eff).length ? eff : null;
+}
+
+async function loadAuto(){
+  try{
+    const r = await fetch('items.json', {cache:'no-store'});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const data = await r.json();
+    applyData(data, '已自动载入同目录 items.json');
+  }catch(e){
+    $('loadState').innerHTML = '⚠️ 无法自动读取 <code>items.json</code>（浏览器本地文件限制）。'
+      + '请把 items.json 与本页面放同一文件夹并用本地服务器打开，或点右上「选择 items.json」手动导入。';
+  }
+}
+function applyData(data, msg){
+  ITEMS = normalize(data);
+  buildFilters();
+  render();
+  $('loadState').textContent = msg + `　·　共 ${ITEMS.length} 件物品`;
+  toast('载入成功：' + ITEMS.length + ' 件物品', 'ok');
+}
+$('btnFile').onclick = () => {
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = '.json,application/json';
+  inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return;
+    try{
+      const text = await f.text();
+      applyData(JSON.parse(text), '已从文件载入 ' + f.name);
+    }catch(e){ toast('解析失败：' + e.message, 'err'); }
+  };
+  inp.click();
+};
+
+/* ---------- 筛选与统计 ---------- */
+function buildFilters(){
+  const types = [...new Set(ITEMS.map(i => i.type))];
+  const ranks = [...new Set(ITEMS.map(i => i.rank).filter(Boolean))]
+    .sort((a,b) => RANK_ORDER.indexOf(a) - RANK_ORDER.indexOf(b));
+  $('typeSel').innerHTML = '<option value="">全部类型</option>' +
+    types.map(t => `<option value="${esc(t)}">${esc(t)} (${ITEMS.filter(i=>i.type===t).length})</option>`).join('');
+  $('rankSel').innerHTML = '<option value="">全部阶位</option>' +
+    ranks.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
+  $('typeChips').innerHTML = ['', ...types].map(t => {
+    const n = t ? ITEMS.filter(i => i.type === t).length : ITEMS.length;
+    const label = t ? `${TYPE_ICON[t]||'📦'} ${t} ${n}` : `全部 ${n}`;
+    return `<span class="chip ${TYPE===t?'on':''}" data-type="${esc(t)}">${esc(label)}</span>`;
+  }).join('');
+  $('typeChips').querySelectorAll('.chip').forEach(c => {
+    c.onclick = () => { TYPE = c.dataset.type; $('typeSel').value = TYPE; buildFilters(); render(); };
+  });
+}
+
+function render(){
+  const q = ($('q').value||'').trim().toLowerCase();
+  VIEW = ITEMS.filter(it => {
+    if (TYPE && it.type !== TYPE) return false;
+    if (RANK && it.rank !== RANK) return false;
+    if (!q) return true;
+    const hay = [it.name, it.type, it.subtype, it.rank, it.description,
+                 it.effect ? JSON.stringify(it.effect) : ''].join(' ').toLowerCase();
+    return hay.includes(q);
+  });
+  const sort = $('sortSel').value;
+  VIEW.sort((a,b) => {
+    if (sort === 'price-desc') return b.price - a.price;
+    if (sort === 'price-asc') return a.price - b.price;
+    if (sort === 'rank-desc') return RANK_ORDER.indexOf(b.rank) - RANK_ORDER.indexOf(a.rank);
+    return a.name.localeCompare(b.name, 'zh');
+  });
+  $('countInfo').textContent = `当前显示 ${VIEW.length} / ${ITEMS.length} 件`;
+  renderStats();
+  if (!VIEW.length){
+    $('grid').innerHTML = '<div class="empty">没有匹配的物品</div>';
+    return;
+  }
+  $('grid').innerHTML = VIEW.slice(0, 600).map((it, i) => {
+    const eff = it.effect ? Object.entries(it.effect).map(([k,v]) =>
+      `${EFFECT_NAMES[k]||k} ${v}`).join(' · ') : '';
+    return `<div class="item" data-i="${i}">
+      <div class="top">
+        <span class="ico">${TYPE_ICON[it.type] || '📦'}</span>
+        <span class="nm">${esc(it.name)}</span>
+        ${it.rank ? `<span class="badge r-${esc(it.rank)}">${esc(it.rank)}</span>` : ''}
+      </div>
+      <div class="meta">
+        <span>${esc(it.type)}${it.subtype? '·'+esc(it.subtype):''}</span>
+        <span>${fmt(it.price)} 灵石</span>
+        <span>体积 ${it.volume}</span>
+      </div>
+      ${eff ? `<div class="eff">${esc(eff)}</div>` : ''}
+    </div>`;
+  }).join('') + (VIEW.length > 600 ? '<div class="empty">仅显示前 600 件，请用搜索缩小范围</div>' : '');
+  $('grid').querySelectorAll('.item').forEach(el => {
+    el.onclick = () => openDetail(VIEW[Number(el.dataset.i)]);
+  });
+}
+
+function renderStats(){
+  const byType = {};
+  ITEMS.forEach(i => byType[i.type] = (byType[i.type]||0)+1);
+  const cards = [
+    ['物品总数', fmt(ITEMS.length)],
+    ...Object.entries(byType).map(([t,n]) => [(TYPE_ICON[t]||'📦') + ' ' + t, fmt(n)]),
+  ];
+  $('stats').innerHTML = cards.map(([k,v]) =>
+    `<div class="stat"><div class="k">${esc(k)}</div><div class="v">${v}</div></div>`).join('');
+}
+
+/* ---------- 详情 ---------- */
+function openDetail(it){
+  if (!it) return;
+  $('dTitle').textContent = it.name;
+  const effRows = it.effect ? Object.entries(it.effect).map(([k,v]) =>
+    `<div class="k">${EFFECT_NAMES[k]||k}</div><div>${esc(v)}</div>`).join('') : '';
+  const usage = usageFor(it);
+  $('dBody').innerHTML = `
+    <div class="sec">
+      <h4>基础信息</h4>
+      <div class="kv">
+        <div class="k">名称</div><div>${esc(it.name)}</div>
+        <div class="k">类型</div><div>${TYPE_ICON[it.type]||'📦'} ${esc(it.type)}${it.subtype? ' · '+esc(it.subtype):''}</div>
+        <div class="k">阶位</div><div>${it.rank? `<span class="badge r-${esc(it.rank)}">${esc(it.rank)}</span>` : '—'}</div>
+        <div class="k">参考价</div><div>${fmt(it.price)} 灵石</div>
+        <div class="k">体积</div><div>${it.volume}</div>
+        <div class="k">编号</div><div class="sub">${esc(it.id)}</div>
+      </div>
+    </div>
+    ${effRows ? `<div class="sec"><h4>效果</h4><div class="kv">${effRows}</div></div>` : ''}
+    ${it.description ? `<div class="sec"><h4>描述</h4><div>${esc(it.description)}</div></div>` : ''}
+    <div class="sec"><h4>怎么用</h4>${usage}</div>`;
+  $('drawer').classList.add('open');
+}
+function usageFor(it){
+  const t = it.type, st = it.subtype || '';
+  if (t === '丹药') {
+    if (st === 'breakthrough') return '破境丹：只能在 <code>/突破 丹药名</code> 时使用，大幅提升成功率。';
+    if (st === 'resurrection') return '回生丹：被动持有，死亡时自动抵消一次。';
+    return `购买/获得后自动存入<b>丹药背包</b>，用 <code>/服用丹药 ${esc(it.name)}</code> 服用。`;
+  }
+  if (t === '法器' || t === '武器' || st === '武器' || st === '防具') {
+    return `用 <code>/装备 ${esc(it.name)}</code> 穿上（从储物戒扣 1 件）；<code>/卸下 武器</code> 会退回储物戒。`;
+  }
+  if (t === '功法' || st === '心法' || st === '功法') {
+    return `用 <code>/装备 ${esc(it.name)}</code> 作为心法/功法装上，提供修炼或战斗加成。`;
+  }
+  if (t === '符箓') {
+    return '符箓多为自动消耗：如 <b>护体符</b> 在渡劫时自动消耗（每张 +15% 存活率）；也可用于对应玩法。';
+  }
+  return `材料用于 <code>/炼制丹药</code>、<code>/强化</code>、<code>/洗练</code>、<code>/储物戒附魔</code>、<code>/种植</code> 等玩法。`;
+}
+$('dClose').onclick = () => $('drawer').classList.remove('open');
+
+/* ---------- 事件 ---------- */
+$('q').addEventListener('input', render);
+$('typeSel').onchange = () => { TYPE = $('typeSel').value; buildFilters(); render(); };
+$('rankSel').onchange = () => { RANK = $('rankSel').value; render(); };
+$('sortSel').onchange = render;
+
+loadAuto();
+</script>
+</body>
+</html>

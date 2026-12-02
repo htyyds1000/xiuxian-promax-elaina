@@ -420,11 +420,28 @@ class TestStorageRing(unittest.IsolatedAsyncioTestCase):
             await fire(env.ring.handle_storage_ring, ev)
             self.assertTrue(ev.text, "总览必须有回复（文本或图片）")
 
-            # 取出
+            # 取出（v3.56.1：非丹药不再"取出即销毁"，库存保持不变）
             ev2 = FakeEvent("r_1", text=f"{item_name} 1")
             await fire(env.ring.handle_retrieve_item, ev2, f"{item_name} 1")
             p2 = await env.get_player("r_1")
-            self.assertEqual(p2.get_storage_ring_items().get(item_name, 0), 2, "取出后库存-1")
+            self.assertEqual(p2.get_storage_ring_items().get(item_name, 0), 3,
+                             "非丹药取出不应扣库存（储物戒即背包）")
+            self.assertIn("不需要取出", ev2.text)
+
+            # 取出丹药 → 转入丹药背包（可直接 /服用丹药）
+            pill_name = next(iter(env.cm.exp_pills_data.keys()), None)
+            if pill_name:
+                ring_items = p2.get_storage_ring_items()
+                ring_items[pill_name] = 2
+                await env.db.update_player_fields(
+                    "r_1", storage_ring_items=json.dumps(ring_items, ensure_ascii=False))
+                ev2b = FakeEvent("r_1", text=f"{pill_name} 1")
+                await fire(env.ring.handle_retrieve_item, ev2b, f"{pill_name} 1")
+                p2b = await env.get_player("r_1")
+                self.assertEqual(p2b.get_storage_ring_items().get(pill_name, 0), 1,
+                                 "丹药取出后储物戒-1")
+                self.assertEqual(p2b.get_pills_inventory().get(pill_name, 0), 1,
+                                 "丹药取出后应进入丹药背包")
 
             # 搜索
             ev3 = FakeEvent("r_1", text=item_name[:1] if item_name else "")
@@ -435,7 +452,8 @@ class TestStorageRing(unittest.IsolatedAsyncioTestCase):
             ev4 = FakeEvent("r_1", text=f"{item_name} 1")
             await fire(env.ring.handle_discard_item, ev4, f"{item_name} 1")
             p4 = await env.get_player("r_1")
-            self.assertEqual(p4.get_storage_ring_items().get(item_name, 0), 1, "丢弃后库存-1")
+            # 取出不再扣库存，故丢弃 1 件后剩 2（原 3 件）
+            self.assertEqual(p4.get_storage_ring_items().get(item_name, 0), 2, "丢弃后库存-1")
 
 
 class TestSect(unittest.IsolatedAsyncioTestCase):

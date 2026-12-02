@@ -129,9 +129,13 @@ class PillManager:
         "读-改-写"互斥，且不产生事务纠缠。
         """
         # 快速校验走快照（仅用于无锁快速失败，真正的判定以加锁后的 fresh 为准）
+        # 注意：背包没有就**不能**在这里直接失败——历史数据里可能有丹药存在储物戒中，
+        # 加锁后会自动从储物戒取出，因此这里只做"两处都没有"的快速失败。
         inventory = player.get_pills_inventory()
         if pill_name not in inventory or inventory[pill_name] <= 0:
-            return False, f"你的背包中没有【{pill_name}】！"
+            ring = player.get_storage_ring_items()
+            if ring.get(pill_name, 0) <= 0:
+                return False, f"你的背包中没有【{pill_name}】！"
 
         pill_data = self.get_pill_by_name(pill_name)
         if not pill_data:
@@ -169,7 +173,28 @@ class PillManager:
 
             inventory = player.get_pills_inventory()
             if pill_name not in inventory or inventory[pill_name] <= 0:
-                return False, f"你的背包中没有【{pill_name}】！"
+                # v3.56.1：丹药可能还存在储物戒里（打怪/奖励掉落直接进储物戒），
+                # 这里自动取 1 颗到丹药背包再服用，避免"明明有丹却服不了"。
+                ring = player.get_storage_ring_items()
+                if ring.get(pill_name, 0) > 0:
+                    ring[pill_name] -= 1
+                    if ring[pill_name] <= 0:
+                        ring.pop(pill_name, None)
+                    inventory[pill_name] = inventory.get(pill_name, 0) + 1
+                    player.set_storage_ring_items(ring)
+                    player.set_pills_inventory(inventory)
+                    try:
+                        await self.db.update_player_fields(
+                            player.user_id,
+                            storage_ring_items=player.storage_ring_items,
+                            pills_inventory=player.pills_inventory)
+                        await self.db.conn.commit()
+                    except Exception as e:
+                        logger.warning(f"【丹药】从储物戒取出失败: {e}")
+                else:
+                    return False, (
+                        f"你的背包中没有【{pill_name}】！\n"
+                        f"💡 /丹药背包 查看持有丹药；打怪掉落的丹药也可能在储物戒里（/储物戒 查看）")
 
             # v3.52.8：每日限用机制落地（daily_pill_usage 此前是死字段，无任何读写）。
             # 跨自然日自动重置计数；配置了 daily_limit 的丹药达限拒服，

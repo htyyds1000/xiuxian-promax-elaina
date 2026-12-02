@@ -136,6 +136,19 @@ class StorageRingManager:
         if count <= 0:
             return False, "存入数量必须大于 0"
 
+        # v3.56.1：丹药一律自动进【丹药背包】，不再被储物戒拒收后凭空消失
+        # （打怪掉落/任务奖励/悬赏给的丹药此前会因 can_store_item 拒绝而丢掉）
+        if self.is_pill(item_name):
+            inventory = player.get_pills_inventory()
+            inventory[item_name] = inventory.get(item_name, 0) + count
+            player.set_pills_inventory(inventory)
+            await self.db.update_player_fields(
+                player.user_id, pills_inventory=player.pills_inventory,
+                commit=not external_transaction)
+            if not external_transaction:
+                await self.db.conn.commit()
+            return True, f"{item_name} x{count} 已存入丹药背包（/服用丹药 {item_name} 即可使用）"
+
         can_store, reason = self.can_store_item(item_name)
         if not can_store:
             return False, reason

@@ -50,17 +50,16 @@ class StorageRingHandler:
 
         # 获取储物戒信息
         ring_info = self.storage_ring_manager.get_storage_ring_info(player)
+        items = ring_info.get('items') or {}
 
         lines = [
             f"=== {display_name} 的储物戒 ===\n",
             f"【{ring_info['name']}】（{ring_info['rank']}）\n",
             f"{ring_info['description']}\n",
-            f"\n容量：{ring_info['used']}/{ring_info['capacity']}格\n",
+            f"\n空间：无限（已装 {len(items)} 种 / {sum(items.values())} 件）\n",
             "━━━━━━━━━━━━━━━\n",
         ]
 
-        # 按分类显示存储的物品
-        items = ring_info['items']
         if items:
             categorized = self._categorize_items(items)
             for category, cat_items in categorized.items():
@@ -103,13 +102,14 @@ class StorageRingHandler:
                     f"【{ring_info['name']}】({ring_info['rank']})",
                     sections=[
                         {"name": "容量", "rows": [
-                            ("容量", f"{ring_info['used']}/{ring_info['capacity']}"),
-                            ("空间附魔", f"+{enchant}" if enchant else "无"),
-                            ("剩余空间", f"{ring_info['available']}"),
+                            ("储物戒", ring_info["name"]),
+                            ("空间", "无限（v6.20 起不再受格数限制）"),
+                            ("已装入", f"{len(items)} 种 · {sum(items.values())} 件"),
+                            ("空间附魔", f"+{enchant}" if enchant else "无（仅影响品阶展示）"),
                         ]},
                         {"name": "物品清单", "rows": rows},
                     ],
-                    footer=f"共 {len(items)} 种物品 · /取出 物品名 [数量]",
+                    footer="共 {n} 种物品 · /取出 丹药名（丹药会进丹药背包）· /放入 放回".format(n=len(items)),
                 )
             if card_path:
                 yield event.image_result(card_path)
@@ -131,6 +131,111 @@ class StorageRingHandler:
             "  · 卸下装备\n"
             "\n⚠️ 不支持手动存入物品"
         )
+
+    def _is_pill(self, item_name: str) -> bool:
+        """该物品是否属于"丹药"（能进丹药背包直接服用）。"""
+        try:
+            cm = self.config_manager
+            if item_name in getattr(cm, "pills_data", {}):
+                return True
+            if item_name in getattr(cm, "exp_pills_data", {}):
+                return True
+            if item_name in getattr(cm, "utility_pills_data", {}):
+                return True
+            for cfg in (getattr(cm, "items_data", {}) or {}).values():
+                if cfg.get("name") == item_name:
+                    return cfg.get("type") == "丹药"
+        except Exception:
+            pass
+        return False
+
+    def _item_kind(self, item_name: str) -> str:
+        """返回"武器 / 防具 / 心法 / 功法"等用于提示的类别，未知返回空串。"""
+        try:
+            cm = self.config_manager
+            weapon = (getattr(cm, "weapons_data", {}) or {}).get(item_name)
+            if weapon:
+                sub = weapon.get("subtype") or weapon.get("type") or "武器"
+                return "防具" if sub in ("防具", "armor") else "武器"
+            for cfg in (getattr(cm, "items_data", {}) or {}).values():
+                if cfg.get("name") == item_name:
+                    sub = cfg.get("subtype") or cfg.get("type") or ""
+                    if cfg.get("type") == "功法" or sub in ("心法", "功法", "technique"):
+                        return "功法/心法"
+                    if sub in ("武器", "法器") or cfg.get("type") == "法器":
+                        return "武器"
+                    if sub == "防具":
+                        return "防具"
+        except Exception:
+            pass
+        return ""
+
+    @player_required
+    async def handle_put_item(self, player: Player, event: MessageEvent, args: str):
+        """放入：把丹药背包里的丹药（或身上已穿的装备）放回储物戒。"""
+        if not args or not args.strip():
+            yield event.plain_result(
+                "📥 放入储物戒\n"
+                "━━━━━━━━━━━━━━━\n"
+                "用法：/放入 <物品名> [数量]\n"
+                "  · 丹药 → 从丹药背包放回储物戒\n"
+                "  · 已穿戴的武器/防具/心法 → 卸下并存入储物戒\n"
+                "示例：/放入 炼气丹 5　/放入 乾坤伞"
+            )
+            return
+
+        args = args.strip()
+        parts = args.rsplit(" ", 1)
+        if len(parts) == 2 and parts[1].isdigit():
+            item_name, count = parts[0], int(parts[1])
+        else:
+            item_name, count = args, 1
+        if count <= 0:
+            yield event.plain_result("数量必须大于 0")
+            return
+
+        # 1) 已穿戴的装备 → 卸下存入
+        equipped_slot = None
+        if item_name and item_name in (player.weapon, player.armor, player.main_technique):
+            equipped_slot = ("weapon" if item_name == player.weapon
+                             else "armor" if item_name == player.armor else "main_technique")
+            await self.db.update_player_fields(player.user_id, **{equipped_slot: ""})
+            ok, _ = await self.storage_ring_manager.store_item(player, item_name, 1, silent=True)
+            yield event.plain_result(
+                f"📥 已把【{item_name}】从装备栏卸下并存入储物戒" if ok
+                else f"❌ 卸下成功，但存入储物戒失败，请重试")
+            return
+
+        # 2) 丹药固定存放于丹药背包（v3.56.1：储物戒不再拒收丹药，统一进背包）
+        if self._is_pill(item_name):
+            yield event.plain_result(
+                f"ℹ️【{item_name}】是丹药，固定存放在丹药背包里，不需要放入储物戒。\n"
+                f"💡 直接 /服用丹药 {item_name} 即可；/丹药背包 可查看全部持有丹药")
+            return
+
+        inventory = player.get_pills_inventory()
+        if item_name not in inventory or inventory[item_name] <= 0:
+            yield event.plain_result(
+                f"❌ 丹药背包里没有【{item_name}】\n"
+                f"💡 /丹药背包 查看持有丹药；储物戒里的物品无需放入")
+            return
+        move = min(count, inventory[item_name])
+        inventory[item_name] -= move
+        if inventory[item_name] <= 0:
+            inventory.pop(item_name, None)
+        player.set_pills_inventory(inventory)
+        await self.db.update_player_fields(player.user_id, pills_inventory=player.pills_inventory)
+        ok, msg = await self.storage_ring_manager.store_item(player, item_name, move, silent=True)
+        if not ok:
+            # 存回背包，避免丢失
+            inventory[item_name] = inventory.get(item_name, 0) + move
+            player.set_pills_inventory(inventory)
+            await self.db.update_player_fields(player.user_id, pills_inventory=player.pills_inventory)
+            yield event.plain_result(f"❌ 放入失败：{msg or '储物戒异常'}，丹药已退回背包")
+            return
+        yield event.plain_result(
+            f"📥 已把【{item_name}】x{move} 放入储物戒\n"
+            f"💡 需要服用时再 /取出 {item_name} {move}")
 
     @player_required
     async def handle_retrieve_item(self, player: Player, event: MessageEvent, args: str):
@@ -158,7 +263,60 @@ class StorageRingHandler:
             yield event.plain_result("数量必须大于0")
             return
 
-        # 取出物品
+        # ===== v3.56.1 修复：取出不再"凭空销毁" =====
+        # 储物戒从 v6.20 起就是无限容量的背包，取出的东西原本无处可放 → 直接蒸发。
+        # 现在按物品类型分流：
+        #   · 丹药  → 移入丹药背包（可直接 /服用丹药）
+        #   · 其它  → 原样留在储物戒，提示直接用 /装备、/赠予
+        items = player.get_storage_ring_items()
+        if item_name not in items:
+            yield event.plain_result(f"❌ 储物戒中没有【{item_name}】")
+            return
+        if count > items[item_name]:
+            yield event.plain_result(
+                f"❌ 储物戒中【{item_name}】数量不足（当前 {items[item_name]} 个）")
+            return
+
+        if self._is_pill(item_name):
+            inventory = player.get_pills_inventory()
+            inventory[item_name] = inventory.get(item_name, 0) + count
+            left = items[item_name] - count
+            if left > 0:
+                items[item_name] = left
+            else:
+                items.pop(item_name, None)
+            player.set_pills_inventory(inventory)
+            player.set_storage_ring_items(items)
+            await self.db.update_player_fields(
+                player.user_id,
+                pills_inventory=player.pills_inventory,
+                storage_ring_items=player.storage_ring_items)
+            await self.db.conn.commit()
+            yield event.plain_result(
+                f"✅ 已把【{item_name}】x{count} 从储物戒移到丹药背包\n"
+                f"━━━━━━━━━━━━━━━\n"
+                f"💊 现在可以 /服用丹药 {item_name}\n"
+                f"💡 也可以用 /放入 {item_name} 数量 放回储物戒"
+            )
+            return
+
+        # 非丹药：储物戒本身就是背包，不做任何删除
+        tip = ""
+        kind = self._item_kind(item_name)
+        if kind:
+            tip = f"\n💡 这是{kind}，直接 /装备 {item_name} 即可穿戴"
+        yield event.plain_result(
+            f"ℹ️【{item_name}】已经在你的储物戒（也就是背包）里了，不需要取出。\n"
+            f"━━━━━━━━━━━━━━━\n"
+            f"🎒 储物戒自 v6.20 起为【无限空间】，物品随取随用：\n"
+            f"  · 装备类 → /装备 {item_name}\n"
+            f"  · 查看详情 → /物品信息 {item_name}\n"
+            f"  · 送人 → /赠予 @道友 {item_name} 数量\n"
+            f"  · 丹药 → 会自动进丹药背包，也可用 /放入 转存"
+            f"{tip}"
+        )
+        return
+
         success, message = await self.storage_ring_manager.retrieve_item(player, item_name, count)
 
         if success:

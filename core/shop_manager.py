@@ -286,6 +286,10 @@ class ShopManager:
             if weapon.get('price', 0) > 0:
                 all_items.append({'name': weapon['name'], 'type': 'weapon', 'price': weapon['price'], 'rank': weapon.get('rank', '凡品'), 'data': weapon})
         for item in self.config_manager.items_data.values():
+            # v3.56.1：items.json 里 type=丹药 的条目统一由【丹阁】售卖，
+            # 百宝阁不再重复上架，避免买到"没有药力"的装饰丹药
+            if item.get('type') == '丹药':
+                continue
             if item.get('price', 0) > 0:
                 # 映射旧格式类型到新格式
                 item_type = self._map_legacy_item_type(item)
