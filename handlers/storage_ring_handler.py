@@ -422,11 +422,26 @@ class StorageRingHandler:
             yield event.plain_result("数量必须大于0")
             return
 
-        # 检查物品是否在储物戒中
-        if not self.storage_ring_manager.has_item(player, item_name, count):
+        # 检查持有：储物戒优先；丹药则在丹药背包里（v3.56.2 起丹药固定存背包）
+        in_ring = self.storage_ring_manager.has_item(player, item_name, count)
+        pill_stock = 0
+        if not in_ring and self._is_pill(item_name):
+            pill_stock = int(player.get_pills_inventory().get(item_name, 0))
+            if pill_stock < count:
+                if pill_stock == 0:
+                    yield event.plain_result(
+                        f"❌ 你的丹药背包和储物戒里都没有【{item_name}】\n"
+                        f"💡 /丹药背包 查看持有丹药")
+                else:
+                    yield event.plain_result(
+                        f"❌ 丹药背包中【{item_name}】数量不足（当前 {pill_stock} 个）")
+                return
+        elif not in_ring:
             current = self.storage_ring_manager.get_item_count(player, item_name)
             if current == 0:
-                yield event.plain_result(f"储物戒中没有【{item_name}】")
+                yield event.plain_result(
+                    f"❌ 储物戒中没有【{item_name}】\n"
+                    f"💡 丹药在 /丹药背包 里；其它物品用 /搜索物品 关键词 查找")
             else:
                 yield event.plain_result(f"储物戒中【{item_name}】数量不足（当前：{current}个）")
             return
@@ -448,12 +463,26 @@ class StorageRingHandler:
             fresh = await self.db.get_player_by_id(player.user_id)
             if fresh:
                 player = fresh
-            success, _ = await self.storage_ring_manager.retrieve_item(
-                player, item_name, count, external_transaction=True)
-            if not success:
-                await self.db.conn.rollback()
-                yield event.plain_result("赠予失败：无法取出物品")
-                return
+            if in_ring:
+                success, _ = await self.storage_ring_manager.retrieve_item(
+                    player, item_name, count, external_transaction=True)
+                if not success:
+                    await self.db.conn.rollback()
+                    yield event.plain_result("赠予失败：无法取出物品")
+                    return
+            else:
+                # 丹药：从丹药背包扣除并落库（与建单同一事务）
+                inventory = player.get_pills_inventory()
+                if inventory.get(item_name, 0) < count:
+                    await self.db.conn.rollback()
+                    yield event.plain_result(f"❌ 丹药背包中【{item_name}】数量不足")
+                    return
+                inventory[item_name] -= count
+                if inventory[item_name] <= 0:
+                    inventory.pop(item_name, None)
+                player.set_pills_inventory(inventory)
+                await self.db.update_player_fields(
+                    player.user_id, pills_inventory=player.pills_inventory, commit=False)
 
             # 存储待处理的赠予请求到数据库（commit=False：与扣物同事务）
             sender_name = player.user_name or "无名道友"
@@ -520,12 +549,17 @@ class StorageRingHandler:
             if success:
                 # store_item(external_transaction=True) 只改内存，必须在事务内落库，否则物品只存在到下次重启
                 await self.db.update_player_fields(
-                    player.user_id, storage_ring_items=player.storage_ring_items, commit=False
+                    player.user_id,
+                    storage_ring_items=player.storage_ring_items,
+                    pills_inventory=player.pills_inventory,   # 丹药会进丹药背包，必须一起落库
+                    commit=False
                 )
                 await self.db.conn.commit()
+                is_pill = self._is_pill(item_name)
                 yield event.plain_result(
                     f"✅ 已接收来自【{sender_name}】的赠予！\n"
-                    f"获得：【{item_name}】x{count}"
+                    f"获得：【{item_name}】x{count}" +
+                    (f"\n💊 已存入丹药背包，可直接 /服用丹药 {item_name}" if is_pill else "")
                 )
             else:
                 # 存入失败，回滚事务（这样 pending_gift 不会被删，物品还在）
@@ -583,6 +617,7 @@ class StorageRingHandler:
                 await self.db.update_player_fields(
                     sender_player.user_id,
                     storage_ring_items=sender_player.storage_ring_items,
+                    pills_inventory=sender_player.pills_inventory,   # 丹药返还进背包
                     commit=False
                 )
             # 发送者已注销时物品随赠予销毁（与原实现语义一致）
