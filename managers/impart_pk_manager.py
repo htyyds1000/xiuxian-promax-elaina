@@ -126,3 +126,23 @@ class ImpartPkManager:
                         "total_per": total_per
                     })
             return results
+
+    async def get_my_impart_rank(self, user_id: str) -> dict:
+        """v7.1：我的传承排行（名次 / 总人数 / 我的攻击加成）；未上榜 rank=None。"""
+        uid = str(user_id or "")
+        my_atk = None
+        total = 0
+        rank = None
+        try:
+            async with self.db.conn.execute(
+                "SELECT user_id, impart_atk_per FROM impart_info ORDER BY impart_atk_per DESC"
+            ) as cursor:
+                rows = await cursor.fetchall()
+            for i, (u, atk) in enumerate(rows, 1):
+                total = i
+                if str(u) == uid:
+                    rank = i
+                    my_atk = atk
+        except Exception:
+            return {"rank": None, "total": 0, "atk_per": None}
+        return {"rank": rank, "total": total, "atk_per": my_atk}

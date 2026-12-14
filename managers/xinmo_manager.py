@@ -203,7 +203,9 @@ class XinmoManager:
 
     async def get_board(self, player=None) -> str:
         """全服降魔榜文本"""
-        ranked = await self.get_ranking()
+        # v7.1：取全量榜单用于算「我的排名」，展示仍只取前 10
+        full = await self.get_ranking(limit=100000)
+        ranked = full[:10]
         lines = ["🧠【全服降魔榜】", "━━━━━━━━━━━━━━━"]
         if not ranked:
             lines.append("  暂无人降魔。/心魔挑战 打响第一战！")
@@ -220,4 +222,20 @@ class XinmoManager:
             if wins > 0:
                 lines.append(f"你的战绩：降魔 {wins} 次")
         lines.append("💡 /心魔挑战 每日 1 次，胜得修为，败损修行；道心可削弱心魔。")
-        return "\n".join(lines)
+
+        text = "\n".join(lines)
+        # v7.1 我的排名：全服降魔榜名次
+        if player is not None:
+            try:
+                from .self_rank import format_my_rank, append_my_rank
+                uid = str(player.user_id)
+                mine_wins = await self.db.ext.syscfg_get_number(f"{self.WINS_PREFIX}{uid}")
+                rank = next((i for i, (u, _) in enumerate(full, 1)
+                             if str(u) == uid), None) if full else None
+                mine = format_my_rank(
+                    rank, len(full), f"降魔 {mine_wins} 次",
+                    empty_note=f"降魔 {mine_wins} 次，/心魔挑战 取胜即可上榜")
+                text = append_my_rank(text, mine)
+            except Exception:
+                pass
+        return text

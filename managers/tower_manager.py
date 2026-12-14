@@ -268,8 +268,8 @@ class TowerManager:
         ]
         return "\n".join(lines)
 
-    async def get_ranking(self, limit: int = 10) -> str:
-        """全服登塔排行（扫描 tower_best_* 数值键）"""
+    async def get_ranking(self, limit: int = 10, user_id: str = None) -> str:
+        """全服登塔排行（扫描 tower_best_* 数值键）；v7.1 底部追加「我的排名」"""
         async with self.db.conn.execute(
             "SELECT key, value FROM system_config WHERE key LIKE 'tower_best_%'"
         ) as cursor:
@@ -299,4 +299,14 @@ class TowerManager:
         record = await self.db.ext.syscfg_get_number(self.GLOBAL_RECORD_KEY)
         lines.append("━━━━━━━━━━━━━━━")
         lines.append(f"🏆 全服纪录：第 {record} 层 · 发 /镇妖塔 挑战！")
-        return "\n".join(lines)
+        text = "\n".join(lines)
+
+        if user_id:
+            from .self_rank import format_my_rank, append_my_rank
+            uid = str(user_id)
+            my_floor = await self.db.ext.syscfg_get_number(f"tower_best_{uid}")
+            rank = next((i for i, (u, _) in enumerate(entries, 1) if u == uid), None)
+            mine = format_my_rank(rank, len(entries), f"最高第 {my_floor} 层",
+                                  empty_note=f"最高第 {my_floor} 层，/镇妖塔 挑战可上榜")
+            text = append_my_rank(text, mine)
+        return text

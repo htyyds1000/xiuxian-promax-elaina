@@ -89,8 +89,22 @@ class ImpartPkHandlers:
         for i, r in enumerate(rankings, 1):
             lines.append(f"{i}. {r['user_name']} - ATK+{r['atk_per']:.1%}")
         lines.append("━━━━━━━━━━━━━━━")
-        
-        yield event.plain_result("\n".join(lines))
+
+        # v7.1 我的排名：传承榜名次
+        text = "\n".join(lines)
+        try:
+            from ..managers.self_rank import format_my_rank, append_my_rank
+            mine = await self.impart_pk_mgr.get_my_impart_rank(player.user_id)
+            atk = mine.get("atk_per")
+            detail = f"ATK+{atk:.1%}" if isinstance(atk, (int, float)) else ""
+            line = format_my_rank(
+                mine.get("rank"), mine.get("total"), detail,
+                empty_note=(detail + "，参与传承即可上榜") if detail else "尚未参与传承")
+            text = append_my_rank(text, line)
+        except Exception:
+            pass
+
+        yield event.plain_result(text)
     
     def _extract_user_id(self, msg: str) -> str:
         """从消息中提取用户ID"""

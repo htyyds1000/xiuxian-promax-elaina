@@ -227,10 +227,12 @@ class SeasonManager:
             ]
 
             exp_data = await self._load_exp_scanned(season_no)
-            ranked = sorted(
+            # v7.1：全量排序（展示取前 10，另外用于算「我的排名」）
+            full_ranked = sorted(
                 ((uid, int(v)) for uid, v in exp_data.items() if isinstance(v, (int, float)) and v > 0),
                 key=lambda x: x[1], reverse=True,
-            )[:10]
+            )
+            ranked = full_ranked[:10]
 
             if not ranked:
                 lines.append("虚位以待，尚无天骄登榜！")
@@ -244,7 +246,22 @@ class SeasonManager:
 
             lines.append("━━━━━━━━━━━━━━━")
             lines.append("💡 赛季内修为增量实时累计，90 天一届；榜一可得 50000 灵石与称号【当代天骄】！")
-            yield event.plain_result("\n".join(lines))
+
+            text = "\n".join(lines)
+            if player is not None:
+                try:
+                    from .self_rank import format_my_rank, append_my_rank
+                    uid = str(player.user_id)
+                    my_gain = int(exp_data.get(uid, 0) or 0)
+                    rank = next((i for i, (u, _) in enumerate(full_ranked, 1)
+                                 if str(u) == uid), None)
+                    mine = format_my_rank(
+                        rank, len(full_ranked), f"本赛季修为 +{my_gain:,}",
+                        empty_note=f"本赛季修为 +{my_gain:,}，多闭关/历练即可上榜")
+                    text = append_my_rank(text, mine)
+                except Exception:
+                    pass
+            yield event.plain_result(text)
         except Exception as e:
             logger.warning(f"[season] handle_board 异常: {e}")
             yield event.plain_result("❌ 天骄榜查询失败，请稍后再试。")

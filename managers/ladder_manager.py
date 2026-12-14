@@ -142,7 +142,8 @@ class LadderManager:
             )
         return False, "❌ 暂无可领取的段位奖励（达标段位的奖励均已领取）。"
 
-    async def get_ranking(self, limit: int = 10) -> str:
+    async def get_ranking(self, limit: int = 10, user_id: str = None) -> str:
+        """全服天梯榜；v7.1 底部追加「我的排名」"""
         async with self.db.conn.execute(
             "SELECT key, value FROM system_config WHERE key LIKE 'ladder_pts_%'"
         ) as cursor:
@@ -169,4 +170,15 @@ class LadderManager:
             lines.append(f"{medal} {name} —— {pts} 分（{tname}）")
         lines.append("━━━━━━━━━━━━━━━")
         lines.append("💡 决斗/切磋累积积分，/天梯领取 段位奖励")
-        return "\n".join(lines)
+        text = "\n".join(lines)
+
+        if user_id:
+            from .self_rank import format_my_rank, append_my_rank
+            uid = str(user_id)
+            my_pts = await self.db.ext.syscfg_get_number(f"ladder_pts_{uid}")
+            rank = next((i for i, (u, _) in enumerate(entries, 1) if u == uid), None)
+            _, tier = self.tier_of(my_pts)
+            mine = format_my_rank(rank, len(entries), f"{my_pts} 分 · {tier}",
+                                  empty_note=f"{my_pts} 分 · {tier}，/决斗 攒分即可上榜")
+            text = append_my_rank(text, mine)
+        return text

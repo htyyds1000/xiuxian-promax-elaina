@@ -60,6 +60,8 @@ class SectCoopManager:
             lines.append(f"你的宗门排名：第 {my_rank if my_rank else '—'} 名")
             # 本宗成员贡献
             my_sect = next((s for s, _ in board if s.sect_id == player.sect_id), None)
+            my_personal_rank = None
+            my_personal_pts = 0
             if my_sect:
                 members = await self.db.ext.get_sect_members(player.sect_id)
                 rows = []
@@ -68,12 +70,31 @@ class SectCoopManager:
                     pv = await self.db.ext.get_system_config(pkey)
                     rows.append((mem, int(pv) if pv and pv.isdigit() else 0))
                 rows.sort(key=lambda x: x[1], reverse=True)
+                for i, (mem, val) in enumerate(rows, 1):
+                    if str(mem.user_id) == str(player.user_id):
+                        my_personal_rank = i if val > 0 else None
+                        my_personal_pts = val
+                        break
                 top = rows[:5]
                 if top and top[0][1] > 0:
                     lines.append("本宗贡献前5：")
                     for mem, val in top:
                         lines.append(f"  · {mem.user_name or '无名道友'} — {val}")
             lines.append("💡 成员完成日常任务即可为宗门+协作分（周一重置）")
+
+            # v7.1 我的排名：本宗贡献榜中的个人名次
+            try:
+                from .self_rank import format_my_rank, append_my_rank
+                total_members = 0
+                if my_sect:
+                    members = await self.db.ext.get_sect_members(player.sect_id)
+                    total_members = len(members)
+                mine = format_my_rank(
+                    my_personal_rank, total_members, f"本宗协作贡献 {my_personal_pts}",
+                    empty_note=f"本宗协作贡献 {my_personal_pts}，完成日常任务即可上榜")
+                return append_my_rank("\n".join(lines), mine)
+            except Exception:
+                return "\n".join(lines)
         else:
             lines.append("💡 加入宗门后即可为本宗贡献协作分！")
         return "\n".join(lines)

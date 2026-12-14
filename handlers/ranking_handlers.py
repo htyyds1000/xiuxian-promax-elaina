@@ -15,12 +15,29 @@ class RankingHandlers:
 
     async def _rank_reply(self, event: MessageEvent, kind: str, title: str,
                           bg: str, sect_id: int = None, card_key: str = "CARD_RANK"):
-        """榜单统一出口：优先图片卡片，失败/关闭降级为 manager 文本"""
+        """榜单统一出口：优先图片卡片，失败/关闭降级为 manager 文本。
+
+        v7.1：卡片与文本最底部都追加「我的排名」（玩家自己的当前名次）。
+        """
+        from ..managers.self_rank import append_my_rank
+
         # 文本路径（同时也是降级路径）
         if kind == "contribution":
             success, msg = await self.rank_mgr.get_contribution_ranking(sect_id)
         else:
             success, msg = await getattr(self.rank_mgr, f"get_{kind}_ranking")()
+
+        # 「我的排名」：数据缺失/查询异常都不影响榜单本身
+        my_line = ""
+        if success:
+            try:
+                uid = str(event.get_sender_id())
+                player = await self.db.get_player_by_id(uid)
+                my_line = await self.rank_mgr.my_rank_line(
+                    kind, uid, sect_id=sect_id, player=player)
+            except Exception as e:
+                from ..compat.api import logger
+                logger.warning(f"{title}『我的排名』计算失败（不影响榜单）: {e}")
 
         rows = None
         try:
@@ -33,10 +50,13 @@ class RankingHandlers:
                         f"{_MEDALS.get(idx, '')} {idx}. {name} · {detail}".strip()
                         for idx, name, detail in rows
                     ]
+                    sections = [{"name": "全服榜单", "lines": rank_lines}]
+                    if my_line:                     # 卡片最底部给出自己的名次
+                        sections.append({"name": "我的位置", "lines": [my_line]})
                     card_path = await render_card_async(
                         bg, title, f"TOP {len(rows)} · 全服实时",
                         # 分节名不要与卡片标题重复，否则卡面会出现两遍标题
-                        sections=[{"name": "全服榜单", "lines": rank_lines}],
+                        sections=sections,
                         footer="模拟修仙 · 数据每小时随玩法实时变动",
                     )
                     if card_path:
@@ -46,6 +66,8 @@ class RankingHandlers:
             from ..compat.api import logger
             logger.warning(f"{title}卡片生成失败（已降级为文本）: {e}")
 
+        if my_line:
+            msg = append_my_rank(msg, my_line)
         yield event.plain_result(msg)
 
     async def handle_rank_level(self, event: MessageEvent):

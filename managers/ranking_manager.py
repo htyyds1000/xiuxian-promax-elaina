@@ -350,77 +350,212 @@ class RankingManager:
 
     RANK_KINDS = ("level", "power", "wealth", "sect", "deposit", "contribution")
 
-    async def get_rank_rows(self, kind: str, limit: int = 10, sect_id: int = None):
-        """返回指定排行的结构化行 (名次, 名称, 详情)，供图片卡片使用。
+    async def _rank_entries(self, kind: str, sect_id: int = None) -> list:
+        """返回**完整**排行条目（未截断）：[{'uid','name','detail','value'}]。
 
-        返回 None 表示无数据（调用方应降级为文本路径）。"""
+        v7.1：`get_rank_rows`（取前 N 展示）与 `get_my_rank`（算自己名次）共用同一份
+        排序结果，保证「榜上看到的名次」和「我的排名」永远一致。
+        """
         kind = (kind or "").lower()
         if kind == "level":
             players = await self.db.get_all_players()
-            if not players:
-                return None
-            top = sorted(players, key=lambda p: p.experience, reverse=True)[:limit]
-            return [(i, _safe_name(p, p.user_id),
-                     f"境界：{p.get_level(self.config_manager)} | 修为：{int(p.experience):,}")
-                    for i, p in enumerate(top, 1)]
+            top = sorted(players, key=lambda p: p.experience, reverse=True)
+            return [{"uid": p.user_id, "name": _safe_name(p, p.user_id),
+                     "detail": f"境界：{p.get_level(self.config_manager)} | 修为：{int(p.experience):,}",
+                     "value": int(p.experience)} for p in top]
         if kind == "power":
             players = await self.db.get_all_players()
-            if not players:
-                return None
             rows = []
             for p in players:
                 combat = self.combat_mgr.calculate_atk(
                     p.experience, p.atkpractice, 0.0, p.physical_damage, p.magic_damage, p.cultivation_type
                 )
                 rows.append((combat, p))
-            top = sorted(rows, key=lambda x: x[0], reverse=True)[:limit]
-            return [(i, _safe_name(p, p.user_id), f"战力：{int(c):,}")
-                    for i, (c, p) in enumerate(top, 1)]
+            rows.sort(key=lambda x: x[0], reverse=True)
+            return [{"uid": p.user_id, "name": _safe_name(p, p.user_id),
+                     "detail": f"战力：{int(c):,}", "value": int(c)} for c, p in rows]
         if kind == "wealth":
             players = await self.db.get_all_players()
-            if not players:
-                return None
-            top = sorted(players, key=lambda p: p.gold, reverse=True)[:limit]
-            return [(i, _safe_name(p, p.user_id), f"灵石：{p.gold:,}")
-                    for i, p in enumerate(top, 1)]
+            top = sorted(players, key=lambda p: p.gold, reverse=True)
+            return [{"uid": p.user_id, "name": _safe_name(p, p.user_id),
+                     "detail": f"灵石：{p.gold:,}", "value": int(p.gold)} for p in top]
         if kind == "sect":
             sects = await self.db.ext.get_all_sects()
-            if not sects:
-                return None
-            top = sorted(sects, key=lambda s: s.sect_scale, reverse=True)[:limit]
             rows = []
-            for i, s in enumerate(top, 1):
+            for s in sorted(sects, key=lambda x: x.sect_scale, reverse=True):
                 owner = await self.db.get_player_by_id(s.sect_owner)
                 owner_name = _safe_name(owner, s.sect_owner)
                 members = await self.db.ext.get_sect_members(s.sect_id)
                 name = (s.sect_name or "").replace("@", "＠")
                 if len(name) > MAX_NAME_LENGTH:
                     name = name[:MAX_NAME_LENGTH] + "…"
-                rows.append((i, f"【{name}】",
-                             f"宗主：{owner_name} | 建设度：{s.sect_scale:,} | 成员：{len(members)}人"))
+                rows.append({"uid": str(s.sect_id), "name": f"【{name}】",
+                             "detail": f"宗主：{owner_name} | 建设度：{s.sect_scale:,} | 成员：{len(members)}人",
+                             "value": int(s.sect_scale)})
             return rows
         if kind == "deposit":
-            rankings = await self.db.ext.get_deposit_ranking(limit)
-            if not rankings:
-                return None
+            rankings = await self.db.ext.get_deposit_ranking(100000)
             rows = []
-            for i, item in enumerate(rankings, 1):
+            for item in rankings:
                 uid = item["user_id"]
                 player = await self.db.get_player_by_id(uid)
-                rows.append((i, _safe_name(player, uid), f"存款：{item['balance']:,} 灵石"))
+                rows.append({"uid": uid, "name": _safe_name(player, uid),
+                             "detail": f"存款：{item['balance']:,} 灵石",
+                             "value": int(item["balance"])})
             return rows
         if kind == "contribution":
             if not sect_id:
-                return None
+                return []
             sect = await self.db.ext.get_sect_by_id(sect_id)
             if not sect:
-                return None
+                return []
             members = await self.db.ext.get_sect_members(sect_id)
-            if not members:
+            rows = []
+            for m in sorted(members, key=lambda p: p.sect_contribution, reverse=True):
+                rows.append({
+                    "uid": m.user_id,
+                    "name": f"{_safe_name(m, m.user_id)}（{POSITION_MAP.get(m.sect_position, '成员')}）",
+                    "detail": f"贡献度：{m.sect_contribution:,}",
+                    "value": int(m.sect_contribution)})
+            return rows
+        return []
+
+    async def get_rank_rows(self, kind: str, limit: int = 10, sect_id: int = None):
+        """返回指定排行的结构化行 (名次, 名称, 详情)，供图片卡片使用。
+
+        返回 None 表示无数据（调用方应降级为文本路径）。"""
+        entries = await self._rank_entries(kind, sect_id)
+        if not entries:
+            return None
+        return [(i, e["name"], e["detail"]) for i, e in enumerate(entries[:limit], 1)]
+
+    # ===== v7.1 我的排名 =====
+
+    async def get_my_rank(self, kind: str, user_id: str, sect_id: int = None,
+                          player: "Player" = None) -> Optional[dict]:
+        """算玩家在指定榜单上的名次，返回 {'rank','total','detail','value'}。
+
+        - sect 榜：按「我所在宗门」的名次算；
+        - contribution 榜：按本宗成员贡献度算（未入宗则 None）；
+        - 未上榜（如存款余额为 0）时 rank 为 None，但仍返回 total/人数。
+        """
+        kind = (kind or "").lower()
+        uid = str(user_id) if user_id else ""
+        if not uid:
+            return None
+
+        if kind == "contribution" and not sect_id:
+            if player is None:
+                player = await self.db.get_player_by_id(uid)
+            sect_id = getattr(player, "sect_id", None) if player else None
+            if not sect_id:
                 return None
-            top = sorted(members, key=lambda p: p.sect_contribution, reverse=True)[:limit]
-            return [(i,
-                     f"{_safe_name(m, m.user_id)}（{POSITION_MAP.get(m.sect_position, '成员')}）",
-                     f"贡献度：{m.sect_contribution:,}")
-                    for i, m in enumerate(top, 1)]
-        return None
+
+        entries = await self._rank_entries(kind, sect_id)
+        if not entries:
+            return None
+
+        target = uid
+        if kind == "sect":
+            if player is None:
+                player = await self.db.get_player_by_id(uid)
+            my_sect = getattr(player, "sect_id", None) if player else None
+            if not my_sect:
+                return {"rank": None, "total": len(entries), "detail": "尚未加入宗门", "value": 0}
+            target = str(my_sect)
+
+        for i, e in enumerate(entries, 1):
+            if str(e["uid"]) == target:
+                return {"rank": i, "total": len(entries), "detail": e["detail"],
+                        "value": e.get("value", 0), "name": e["name"]}
+
+        # 没进榜（例如存款为 0、战力未计入）：给出当前数值说明
+        cur = ""
+        try:
+            p = player or await self.db.get_player_by_id(uid)
+            if kind == "level" and p:
+                cur = f"修为 {int(p.experience):,}"
+            elif kind == "wealth" and p:
+                cur = f"灵石 {p.gold:,}"
+            elif kind == "deposit":
+                acc = await self.db.ext.get_bank_account(uid)
+                cur = f"存款 {int((acc or {}).get('balance', 0)):,} 灵石"
+            elif kind == "contribution" and player:
+                cur = f"贡献度 {int(player.sect_contribution or 0):,}"
+        except Exception:
+            cur = ""
+        return {"rank": None, "total": len(entries), "detail": cur, "value": 0}
+
+    async def my_rank_line(self, kind: str, user_id: str, sect_id: int = None,
+                           player: "Player" = None) -> str:
+        """「我的排名」一行文本（卡片与文本共用）。"""
+        from .self_rank import format_my_rank, MY_RANK_EMPTY
+
+        kind = (kind or "").lower()
+        if kind in ("karma", "luck", "virtue"):
+            return await self._extra_my_rank_line(kind, user_id, player)
+
+        unit = "个宗门" if kind == "sect" else "人"
+        try:
+            info = await self.get_my_rank(kind, user_id, sect_id=sect_id, player=player)
+        except Exception:
+            info = None
+        if not info:
+            return MY_RANK_EMPTY
+        detail = info.get("detail", "")
+        if kind == "sect" and info.get("rank"):
+            detail = f"我的宗门，{detail}" if detail else ""
+        elif kind == "sect" and not info.get("rank"):
+            return format_my_rank(None, info.get("total"), empty_note=detail or "尚未加入宗门",
+                                  unit=unit)
+        empty = detail if detail else ""
+        if empty and unit == "个宗门":
+            empty = ""
+        return format_my_rank(info.get("rank"), info.get("total"), detail, unit=unit,
+                              empty_note=empty)
+
+    async def _extra_my_rank_line(self, kind: str, user_id: str, player=None) -> str:
+        """功德榜 / 气运榜 / 师德榜的「我的排名」。"""
+        from .self_rank import format_my_rank
+        uid = str(user_id or "")
+        if player is None:
+            player = await self.db.get_player_by_id(uid)
+        if not player:
+            return "🙋 我的排名：尚未踏入仙途"
+        all_players = await self.db.get_all_players()
+
+        if kind == "karma":
+            karma = int(player.karma or 0)
+            if karma > 0:
+                board = sorted([p for p in all_players if (p.karma or 0) > 0],
+                               key=lambda p: p.karma or 0, reverse=True)
+                rank = next((i for i, p in enumerate(board, 1) if p.user_id == uid), None)
+                return format_my_rank(rank, len(board), f"功德 {karma:+d}")
+            if karma < 0:
+                board = sorted([p for p in all_players if (p.karma or 0) < 0],
+                               key=lambda p: p.karma or 0)
+                rank = next((i for i, p in enumerate(board, 1) if p.user_id == uid), None)
+                return format_my_rank(rank, len(board), f"业力 {karma}")
+            return "🙋 我的排名：未上榜（功德 0，/行善 可积德）"
+
+        if kind == "luck":
+            scored = []
+            for p in all_players:
+                luck = max(0, (p.karma or 0)) * 3 + (p.reincarnation_count or 0) * 20 + p.level_index
+                if luck > 0:
+                    scored.append((p, luck))
+            scored.sort(key=lambda x: x[1], reverse=True)
+            rank = next((i for i, (p, _) in enumerate(scored, 1) if p.user_id == uid), None)
+            my_luck = max(0, (player.karma or 0)) * 3 + (player.reincarnation_count or 0) * 20 + player.level_index
+            return format_my_rank(rank, len(scored), f"气运 {my_luck}",
+                                  empty_note=f"气运 {my_luck}，多行善历练可上榜")
+
+        if kind == "virtue":
+            board = sorted([p for p in all_players if (getattr(p, "virtue_points", 0) or 0) > 0],
+                           key=lambda p: p.virtue_points or 0, reverse=True)
+            rank = next((i for i, p in enumerate(board, 1) if p.user_id == uid), None)
+            mine = getattr(player, "virtue_points", 0) or 0
+            return format_my_rank(rank, len(board), f"师德 {mine}",
+                                  empty_note=f"师德 {mine}，收徒并助弟子突破可累积")
+
+        return "🙋 我的排名：暂无数据"

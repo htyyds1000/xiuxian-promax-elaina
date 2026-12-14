@@ -22,19 +22,23 @@ class ImpartManager:
         if not impart_info:
             return False, "❌ 你还未开启传承系统！", None
         
-        msg = f"""
-✨ 传承信息
-━━━━━━━━━━━━━━━
+        # v7.1 修复：ImpartInfo 已无 impart_mix_exp 字段，原先直接取属性会抛
+        # AttributeError 导致 /传承信息 完全没有回复；现在按存在性显示。
+        mix_exp = getattr(impart_info, "impart_mix_exp", None)
+        lines = [
+            "✨ 传承信息",
+            "━━━━━━━━━━━━━━━",
+            "",
+            f"HP加成：{impart_info.impart_hp_per * 100:.1f}%",
+            f"MP加成：{impart_info.impart_mp_per * 100:.1f}%",
+            f"攻击加成：{impart_info.impart_atk_per * 100:.1f}%",
+            f"会心加成：{impart_info.impart_know_per * 100:.1f}%",
+            f"爆伤加成：{impart_info.impart_burst_per * 100:.1f}%",
+        ]
+        if mix_exp is not None:
+            lines += ["", f"混合经验：{mix_exp}"]
+        msg = "\n".join(lines)
 
-HP加成：{impart_info.impart_hp_per * 100:.1f}%
-MP加成：{impart_info.impart_mp_per * 100:.1f}%
-攻击加成：{impart_info.impart_atk_per * 100:.1f}%
-会心加成：{impart_info.impart_know_per * 100:.1f}%
-爆伤加成：{impart_info.impart_burst_per * 100:.1f}%
-
-混合经验：{impart_info.impart_mix_exp}
-        """.strip()
-        
         return True, msg, impart_info
 
     async def update_impart(self, user_id: str, type_name: str, value: float) -> Tuple[bool, str]:

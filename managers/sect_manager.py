@@ -468,6 +468,7 @@ class SectManager:
                 medal = medals[i - 1] if i <= 3 else f"{i}."
                 lines.append(f"{medal} {name} —— 本周捐献 {amt:,} 灵石")
         # 我的贡献
+        my_name = ""
         if player and player.sect_id:
             my_amt = await self.db.ext.syscfg_get_number(
                 f"sect_donate_user_{player.user_id}_{week}"
@@ -477,7 +478,24 @@ class SectManager:
             lines.append("━━━━━━━━━━━━━━━")
             lines.append(f"🪙 你的本周捐献：{my_amt:,} 灵石（{my_name}）")
         lines.append("💡 /宗门捐献 <灵石> 为宗门出力，灵石转化为贡献与建设度")
-        return "\n".join(lines)
+
+        text = "\n".join(lines)
+        # v7.1 我的排名：我所在宗门在本周捐献榜的名次
+        if player and player.sect_id:
+            try:
+                from .self_rank import format_my_rank, append_my_rank
+                rank = next((i for i, (sid, _) in enumerate(entries, 1)
+                             if str(sid) == str(player.sect_id)), None)
+                sect_amt = next((amt for sid, amt in entries
+                                 if str(sid) == str(player.sect_id)), 0)
+                mine = format_my_rank(
+                    rank, len(entries),
+                    f"我的宗门【{my_name}】本周捐献 {sect_amt:,} 灵石", unit="个宗门",
+                    empty_note=f"我的宗门【{my_name}】本周尚未捐献")
+                text = append_my_rank(text, mine)
+            except Exception:
+                pass
+        return text
 
     async def record_battle_result(self, user_id: str, is_winner: bool = True) -> str:
         """记录大比结果，胜利者发称号，失败/平局发保底"""

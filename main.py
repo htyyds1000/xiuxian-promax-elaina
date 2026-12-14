@@ -2679,19 +2679,19 @@ class XiuXianPlugin(Star):
     @require_whitelist
     async def handle_karma_rank(self, event: MessageEvent):
         success, msg = await self.rank_mgr.get_karma_ranking()
-        yield event.plain_result(msg)
+        yield event.plain_result(await self._with_my_rank(msg, "karma", event))
 
     @filter.command("气运榜", "查看全服气运之子")
     @require_whitelist
     async def handle_luck_rank(self, event: MessageEvent):
         success, msg = await self.rank_mgr.get_luck_ranking()
-        yield event.plain_result(msg)
+        yield event.plain_result(await self._with_my_rank(msg, "luck", event))
 
     @filter.command("师德榜", "查看传道真人排行")
     @require_whitelist
     async def handle_virtue_rank(self, event: MessageEvent):
         success, msg = await self.rank_mgr.get_virtue_ranking()
-        yield event.plain_result(msg)
+        yield event.plain_result(await self._with_my_rank(msg, "virtue", event))
 
         # ===== v6.20 宗门协作 & 悬赏助力 =====
     @filter.command("仙谱", "查看你在全服修士中的位置")
@@ -2848,7 +2848,9 @@ class XiuXianPlugin(Star):
     @filter.command("镇妖塔榜", "查看全服登塔排行")
     @require_whitelist
     async def handle_tower_rank(self, event: MessageEvent):
-        yield event.plain_result(await self.tower_mgr.get_ranking())
+        # v7.1：底部追加「我的排名」
+        yield event.plain_result(
+            await self.tower_mgr.get_ranking(user_id=str(event.get_sender_id())))
 
     # ===== v3.26.0 功德善堂 =====
     @filter.command("功德善堂", "查看功德货架（行善积德的回报）")
@@ -3009,7 +3011,9 @@ class XiuXianPlugin(Star):
     @filter.command("天梯榜", "查看全服天梯高手")
     @require_whitelist
     async def handle_ladder_rank(self, event: MessageEvent):
-        yield event.plain_result(await self.ladder_mgr.get_ranking())
+        # v7.1：底部追加「我的排名」
+        yield event.plain_result(
+            await self.ladder_mgr.get_ranking(user_id=str(event.get_sender_id())))
 
     # ===== v3.31.0 轮回天赋 =====
     @filter.command("轮回天赋", "查看轮回天赋树（需至少转生1次）")
@@ -3604,6 +3608,20 @@ class XiuXianPlugin(Star):
             return ""  # 图片结果没有可聚合的文本，由 _collect_card 透传
         text = getattr(r, "text", None)
         return text if isinstance(text, str) else ""
+
+    async def _with_my_rank(self, text: str, kind: str, event, sect_id: int = None) -> str:
+        """v7.1：在排行榜文本最底部追加「我的排名」一行（查询异常不影响榜单）。"""
+        from .managers.self_rank import append_my_rank
+        if not text:
+            return text
+        try:
+            uid = str(event.get_sender_id())
+            player = await self.db.get_player_by_id(uid)
+            line = await self.rank_mgr.my_rank_line(kind, uid, sect_id=sect_id, player=player)
+        except Exception as e:
+            _logger.warning(f"【修仙插件】『我的排名』计算失败（不影响榜单）: {e}")
+            return text
+        return append_my_rank(text, line)
 
     async def _collect_card(self, event, inner, bg: str, title: str, subtitle: str = "",
                             footer: str = "", card_key: str = None):
