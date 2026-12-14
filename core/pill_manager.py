@@ -16,9 +16,10 @@ __all__ = ["PillManager"]
 class PillManager:
     """丹药管理器 - 处理丹药效果、属性加成和限制机制"""
 
-    def __init__(self, db: DataBase, config_manager: ConfigManager):
+    def __init__(self, db: DataBase, config_manager: ConfigManager, config=None):
         self.db = db
         self.config_manager = config_manager
+        self.config = config or {}
         self.codex_mgr = None  # v3.53.0 丹药图鉴（main.initialize 注入，None 时收录关闭）
 
     def _ensure_non_negative_attributes(self, player: Player):
@@ -346,9 +347,16 @@ class PillManager:
     async def _use_exp_pill(self, player: Player, pill_name: str, pill_data: dict) -> Tuple[bool, str]:
         """使用修为丹"""
         exp_gain = pill_data.get("exp_gain", 0)
-        # v3.18.4 数值平衡：修为丹实际收益随境界衰减（每境界 -15%，等效于后期丹药涨价），
-        # 否则"10 exp/灵石"的固定定价会让 60B 的满级需求与全服灵石产出差 4 个数量级
-        level_decay = 1 + (player.level_index or 0) * 0.15
+        # v3.56.3：衰减从「每级 -15%、无上限」改为「每级 -5%、2 倍封顶」并可在配置页调整。
+        # 旧公式在境界 24 时是 ÷4.6、境界 35 时 ÷6.25，玩家买到标称 120 万的丹只得到 20 万，
+        # 观感上就是"诈骗"。现在衰减温和且封顶，同时在 /丹药信息 里直接写明当前实得值。
+        try:
+            from ..utils.conf import conf_float
+            decay_per_level = conf_float(self.config or {}, "VALUES", "EXP_PILL_DECAY_PER_LEVEL", 0.05)
+            decay_cap = conf_float(self.config or {}, "VALUES", "EXP_PILL_DECAY_CAP", 2.0)
+        except Exception:
+            decay_per_level, decay_cap = 0.05, 2.0
+        level_decay = min(decay_cap, 1 + (player.level_index or 0) * decay_per_level)
         effective_exp = max(1, int(exp_gain / level_decay))
         player.experience += effective_exp
 

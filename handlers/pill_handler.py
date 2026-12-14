@@ -17,10 +17,11 @@ __all__ = ["PillHandler"]
 class PillHandler:
     """丹药系统处理器 - 处理丹药使用和查看"""
 
-    def __init__(self, db: DataBase, config_manager: ConfigManager):
+    def __init__(self, db: DataBase, config_manager: ConfigManager, config=None):
         self.db = db
         self.config_manager = config_manager
-        self.pill_manager = PillManager(db, config_manager)
+        self.config = config or {}
+        self.pill_manager = PillManager(db, config_manager, config)
 
     def _format_required_level(self, level_index: int) -> str:
         """同时展示灵修/体修的需求境界名称"""
@@ -202,6 +203,7 @@ class PillHandler:
             event: 事件对象
             pill_name: 丹药名称
         """
+        self._view_level = int(getattr(player, "level_index", 0) or 0)   # 供效果描述算实得值
         if not pill_name or pill_name.strip() == "":
             yield event.plain_result(
                 "请指定要查看的丹药名称！\n"
@@ -242,9 +244,9 @@ class PillHandler:
         if price > 0:
             info_lines.append(f"价格：{price} 灵石")
 
-        # 效果描述
+        # 效果描述（v3.56.3：修为丹只有 subtype 没有 effect_type，此前整段效果被跳过）
         effect_type = pill_data.get('effect_type', '')
-        if effect_type:
+        if effect_type or pill_data.get('subtype'):
             info_lines.append("\n【效果】")
             info_lines.append(self._get_effect_description(pill_data))
 
@@ -277,7 +279,23 @@ class PillHandler:
 
         if subtype == "exp":
             exp_gain = pill_data.get('exp_gain', 0)
-            lines.append(f"  增加修为：{exp_gain}")
+            lines.append(f"  标称修为：{exp_gain:,}")
+            # v3.56.3：把"当前境界实际能拿到多少"直接写清楚，避免玩家以为被吞
+            try:
+                from ..utils.conf import conf_float
+                cfg = getattr(self, "config", None) or {}
+                per = conf_float(cfg, "VALUES", "EXP_PILL_DECAY_PER_LEVEL", 0.05)
+                cap = conf_float(cfg, "VALUES", "EXP_PILL_DECAY_CAP", 2.0)
+                lv = int(getattr(self, "_view_level", 0) or 0)
+                decay = min(cap, 1 + lv * per)
+                actual = max(1, int(exp_gain / decay))
+                if actual < exp_gain:
+                    lines.append(
+                        f"  你的境界实得：{actual:,}（境界衰减 ×{decay:.2f}，上限 ×{cap:.1f}）")
+                else:
+                    lines.append(f"  你的境界实得：{actual:,}")
+            except Exception:
+                pass
 
         elif subtype == "resurrection":
             lines.append("  抵消一次死亡，复活后属性减半")

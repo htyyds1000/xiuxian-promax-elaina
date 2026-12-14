@@ -24,6 +24,7 @@ class WanderMerchantManager:
     REFRESH_SECONDS = 7200   # 每 2 小时刷新
 
     # 特供池：(名称, 原价, 类型) —— 名称均存在于项目配置
+    # v3.56.3：池子 10 → 30 件，并补上中高境界的丹药/材料，避免"每天就那几样、没东西买"
     POOL = [
         ("引雷符", 3000, "item"),
         ("空间石", 6000, "item"),
@@ -35,7 +36,32 @@ class WanderMerchantManager:
         ("回气散", 2000, "pill"),
         ("灵草", 1500, "item"),
         ("血灵草", 4000, "item"),
+        # —— 中境界（境界 7+）——
+        ("碧灵丹", 6400, "pill"),
+        ("紫府丹", 9600, "pill"),
+        ("黄龙丹", 14400, "pill"),
+        ("青云丹", 20000, "pill"),
+        ("天元丹", 28000, "pill"),
+        ("玄冥丹", 56000, "pill"),
+        ("龙虎丹", 176000, "pill"),
+        ("化身傀儡", 180000, "item"),
+        ("血灵草", 4000, "item"),
+        ("噬魂草", 9000, "item"),
+        # —— 高境界（境界 18+）——
+        ("凤凰涅槃丹", 240000, "pill"),
+        ("麒麟圣丹", 360000, "pill"),
+        ("紫霄神丹", 520000, "pill"),
+        ("九天玄丹", 720000, "pill"),
+        ("星辰造化丹", 1040000, "pill"),
+        ("混元道丹", 1440000, "pill"),
+        ("太极阴阳丹", 2000000, "pill"),
+        ("先天造化丹", 2800000, "pill"),
+        ("鸿蒙紫气丹", 17600000, "pill"),
+        ("造化天道丹", 24000000, "pill"),
     ]
+
+    # 每次上架件数（v3.56.3：3 → 5）
+    GOODS_PER_PERIOD = 5
     GREETINGS = [
         "一位斗笠行者踏风而来，褡裢里透出灵光……",
         "驼铃叮当，云游商人卸下了行囊。",
@@ -55,10 +81,18 @@ class WanderMerchantManager:
         return int(time.time() // WanderMerchantManager.REFRESH_SECONDS)
 
     @classmethod
-    def _goods(cls) -> List[Dict]:
-        """当前期的 3 件货（确定性）：随机挑 3 件并各打随机折扣"""
+    def _goods(cls, max_price: int = None) -> List[Dict]:
+        """当前期的货品（确定性）：随机挑 N 件并各打随机折扣。
+
+        v3.56.3：按玩家境界筛掉"标价远超承受力"的货（max_price 为空则不过滤），
+        保证每个人看到的是自己能买的东西，而不是一堆买不起的高阶丹。
+        """
+        pool = cls.POOL
+        if max_price:
+            affordable = [g for g in pool if g[1] <= max_price]
+            pool = affordable if len(affordable) >= cls.GOODS_PER_PERIOD else pool
         rng = random.Random(cls._seed() * 7919)
-        picks = rng.sample(cls.POOL, 3)
+        picks = rng.sample(pool, min(cls.GOODS_PER_PERIOD, len(pool)))
         goods = []
         for idx, (name, base, gtype) in enumerate(picks):
             discount = rng.choice([0.5, 0.6, 0.7, 0.8])
@@ -77,8 +111,24 @@ class WanderMerchantManager:
 
     # ===== 公开 =====
 
-    async def get_board(self) -> str:
-        goods = self._goods()
+    @staticmethod
+    def _affordable_price(player) -> int:
+        """可买上限：取"当前灵石 × 3"与"按境界的参考线"中的较大值。
+
+        纯按灵石会看不到想攒钱买的好货，纯按境界又可能刷出远超身家的货，
+        因此取两者的较大值，并保证不低于 5 万（新手期也能看到基础货）。
+        """
+        if player is None:
+            return 0
+        try:
+            gold = int(getattr(player, "gold", 0) or 0)
+            lv = int(getattr(player, "level_index", 0) or 0)
+            return max(50_000, gold * 3, lv * lv * 8000)
+        except Exception:
+            return 0
+
+    async def get_board(self, player: Player = None) -> str:
+        goods = self._goods(self._affordable_price(player))
         remain = self.REFRESH_SECONDS - (int(time.time()) % self.REFRESH_SECONDS)
         lines = [
             f"🧳【云游商人】{random.Random(self._seed()).choice(self.GREETINGS)}",
@@ -95,7 +145,7 @@ class WanderMerchantManager:
         return "\n".join(lines)
 
     async def buy(self, player: Player, idx: int) -> Tuple[bool, str]:
-        goods = self._goods()
+        goods = self._goods(self._affordable_price(player))
         target = next((g for g in goods if g["idx"] == idx), None)
         if not target:
             return False, "❌ 无效的编号。发 /云游商人 查看当前货品。"

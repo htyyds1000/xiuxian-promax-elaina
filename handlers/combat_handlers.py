@@ -7,14 +7,24 @@ from ..managers.combat_manager import CombatManager, CombatStats
 from ..data.data_manager import DataBase
 from ..core import EquipmentManager, PillManager
 
-DUEL_COOLDOWN = 300
-SPAR_COOLDOWN = 60
+DUEL_COOLDOWN = 300      # 默认值；实际以配置 VALUES.COMBAT_DUEL_COOLDOWN 为准
+SPAR_COOLDOWN = 60       # 默认值；实际以配置 VALUES.COMBAT_SPAR_COOLDOWN 为准
+
+
+def _cooldown(name: str, default: int, config=None) -> int:
+    """v3.56.3：切磋/决斗冷却可由配置调整（原 60s / 300s 让日常任务极难完成）。"""
+    try:
+        from ..utils.conf import conf_int
+        return max(0, conf_int(config or {}, "VALUES", name, default))
+    except Exception:
+        return default
 
 class CombatHandlers:
-    def __init__(self, db: DataBase, combat_mgr: CombatManager, config_manager=None, ladder_mgr=None):
+    def __init__(self, db: DataBase, combat_mgr: CombatManager, config_manager=None, ladder_mgr=None, config=None):
         self.db = db
         self.combat_mgr = combat_mgr
         self.config_manager = config_manager
+        self.config = config or {}
         self.ladder_mgr = ladder_mgr  # v3.30.0 段位天梯
         self.equipment_mgr = EquipmentManager(db, config_manager)
         self.pill_mgr = PillManager(db, config_manager)
@@ -163,7 +173,7 @@ class CombatHandlers:
 
         cooldowns = await self._get_combat_cooldown(user_id)
         now = int(time.time())
-        remaining_cd = DUEL_COOLDOWN - (now - cooldowns["last_duel_time"])
+        remaining_cd = _cooldown("COMBAT_DUEL_COOLDOWN", DUEL_COOLDOWN, self.config) - (now - cooldowns["last_duel_time"])
         if cooldowns["last_duel_time"] and remaining_cd > 0:
             yield event.plain_result(f"❌ 决斗调息中，请 {remaining_cd // 60} 分 {remaining_cd % 60} 秒后再战。")
             return
@@ -238,7 +248,7 @@ class CombatHandlers:
 
         cooldowns = await self._get_combat_cooldown(user_id)
         now = int(time.time())
-        remaining_cd = SPAR_COOLDOWN - (now - cooldowns["last_spar_time"])
+        remaining_cd = _cooldown("COMBAT_SPAR_COOLDOWN", SPAR_COOLDOWN, self.config) - (now - cooldowns["last_spar_time"])
         if cooldowns["last_spar_time"] and remaining_cd > 0:
             yield event.plain_result(f"❌ 切磋调息中，请 {remaining_cd // 60} 分 {remaining_cd % 60} 秒后再战。")
             return

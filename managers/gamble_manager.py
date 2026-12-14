@@ -17,13 +17,17 @@ _BLACK_MARKET_POOL = [
     {"name": "天阶·混元道果", "price": 100000, "desc": "吃了直接修为暴增（购买即服）。", "fake": False, "effect": "exp_burst"},
     {"name": "地阶·洗髓丹", "price": 1000, "desc": "永久加属性（购买即服）。", "fake": False, "effect": "perm_attrs"},
     {"name": "神秘的葫芦", "price": 5000, "desc": "不知道装了什么。", "fake": True},
+    {"name": "九转还魂草", "price": 22000, "desc": "药香扑鼻，据说是炼丹至宝。", "fake": False, "effect": "perm_attrs"},
+    {"name": "太乙仙露", "price": 60000, "desc": "瓶身温润，灵气自溢。", "fake": False, "effect": "exp_burst"},
+    {"name": "玄天残卷", "price": 36000, "desc": "上古功法残页，记载着神通。", "fake": False},
+    {"name": "极品洗练石", "price": 8000, "desc": "灵光内敛，锻造师的最爱。", "fake": False},
     {"name": "诛仙仙剑", "price": 50000, "desc": "绝世神兵（仙品真剑，可装备）。", "fake": False},
-    {"name": "劣质回气散", "price": 200, "desc": "闻起来有点刺鼻。", "fake": True},
+    {"name": "劣质回气散", "price": 200, "desc": "闻起来有点刺鼻。", "fake": False},
     {"name": "引雷符", "price": 1500, "desc": "雷纹隐现，炼丹保命必备。", "fake": False},
     {"name": "空间石", "price": 4200, "desc": "触手冰凉，蕴着空间之力。", "fake": False},
     {"name": "化身傀儡", "price": 180000, "desc": "眉心有一道灵光缓缓流转。", "fake": False},
     {"name": "护府令", "price": 30000, "desc": "真正的护府大阵符令。", "fake": False},
-    {"name": "来路不明的傀儡", "price": 20000, "desc": "看起来像化身傀儡……真的吗？", "fake": True}
+    {"name": "来路不明的傀儡", "price": 20000, "desc": "看起来像化身傀儡……真的吗？", "fake": False, "effect": "perm_attrs"}
 ]
 
 class GambleManager:
@@ -92,12 +96,15 @@ class GambleManager:
         ]
         return True, "\n".join(msg)
 
+    @staticmethod
+    def _today_goods() -> list:
+        """今日黑市货品（确定性：同一天内 /黑市 与 /黑市购买 必须看到同一批）"""
+        rng = random.Random(int(time.strftime("%Y%m%d")))
+        return rng.sample(_BLACK_MARKET_POOL, min(5, len(_BLACK_MARKET_POOL)))
+
     def get_black_market(self) -> Tuple[bool, str]:
         """获取今日黑市"""
-        today_seed = int(time.strftime("%Y%m%d"))
-        rng = random.Random(today_seed)
-
-        items = rng.sample(_BLACK_MARKET_POOL, 3)
+        items = self._today_goods()
         
         msg = ["🕶️ 今日黑市（每天0点刷新）", "━━━━━━━━━━━━━━━"]
         for i, item in enumerate(items, 1):
@@ -112,10 +119,7 @@ class GambleManager:
         """购买黑市商品
         v3.52.7：即食类商品（effect）购买时直接以原子增量生效；
         入包类商品 store_item 失败即退款，不再静默吞钱。"""
-        today_seed = int(time.strftime("%Y%m%d"))
-        rng = random.Random(today_seed)
-
-        items = rng.sample(_BLACK_MARKET_POOL, 3)
+        items = self._today_goods()
 
         if index < 1 or index > len(items):
             return False, "❌ 无效的商品编号。"
@@ -135,10 +139,14 @@ class GambleManager:
         player.gold -= target["price"]
 
         if target["fake"]:
-            penalty_hp = int(player.hp * 0.2) if player.hp > 0 else 0
-            player.hp = max(1, player.hp - penalty_hp)
-            await self.db.update_player_fields(player.user_id, hp=player.hp)
-            return True, f"🤢 你买下了【{target['name']}】，结果发现是个假货！你被毒气所伤，损失了 {penalty_hp} 点气血。"
+            # v3.56.3：假货不再扣气血（玩家反馈"买了还要毒自己"），改为损失部分灵石
+            refund = int(target["price"] * 0.9)
+            await self.db.add_player_gold(player.user_id, refund)
+            loss = target["price"] - refund
+            return True, (
+                f"🤢 你买下了【{target['name']}】，结果发现是个假货！\n"
+                f"💸 所幸只亏了 {loss:,} 灵石（已退还 {refund:,}），没伤到根本。"
+            )
 
         effect = target.get("effect")
         if effect == "exp_burst":

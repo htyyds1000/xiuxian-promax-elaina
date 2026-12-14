@@ -248,7 +248,7 @@ class XiuXianPlugin(Star):
         self.player_handler = PlayerHandler(self.db, self.config, self.config_manager)
         self.equipment_handler = EquipmentHandler(self.db, self.config_manager)
         self.breakthrough_handler = BreakthroughHandler(self.db, self.config_manager, self.config)
-        self.pill_handler = PillHandler(self.db, self.config_manager)
+        self.pill_handler = PillHandler(self.db, self.config_manager, self.config)
         self.shop_handler = ShopHandler(self.db, self.config, self.config_manager)
         self.storage_ring_handler = StorageRingHandler(self.db, self.config_manager)
 
@@ -270,7 +270,7 @@ class XiuXianPlugin(Star):
 
         # ===== 功能处理器 =====
         self.sect_handlers = SectHandlers(self.db, self.sect_mgr, self.config_manager)
-        self.combat_handlers = CombatHandlers(self.db, self.combat_mgr, self.config_manager)
+        self.combat_handlers = CombatHandlers(self.db, self.combat_mgr, self.config_manager, config=self.config)
         # v3.55.0 心魔挑战：PVE 影子对决
         from .managers.xinmo_manager import XinmoManager
         self.xinmo_mgr = XinmoManager(self.db)
@@ -2961,7 +2961,8 @@ class XiuXianPlugin(Star):
     @filter.command("云游商人", "查看限时特惠货品（每2小时刷新）")
     @require_whitelist
     async def handle_wander_merchant(self, event: MessageEvent):
-        yield event.plain_result(await self.wmerch_mgr.get_board())
+        player = await self.db.get_player_by_id(event.get_sender_id())
+        yield event.plain_result(await self.wmerch_mgr.get_board(player))
 
     @filter.command("云游购买", "购买云游商人特惠 <编号>（每件限购1份）")
     @require_whitelist

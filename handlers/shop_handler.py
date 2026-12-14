@@ -47,17 +47,50 @@ class ShopHandler:
         """读取 VALUES 分组下的配置（schema 中 PAVILION_*/SHOP_* 嵌套在 VALUES 下），兼容顶层旧写法"""
         return self.config.get("VALUES", {}).get(key, self.config.get(key, default))
 
-    async def _ensure_pavilion_refreshed(self, pavilion_id: str, item_getter, count: int) -> None:
-        """确保阁楼已刷新"""
-        last_refresh_time, current_items = await self.db.get_shop_data(pavilion_id)
+    @staticmethod
+    def _shelf_id(pavilion_id: str, uid: str = None) -> str:
+        """货架标识：v3.56.3 起按玩家隔离 —— pavilion_id#uid；uid 为空时回退全局货架。"""
+        return f"{pavilion_id}#{uid}" if uid else pavilion_id
+
+    async def _player_level(self, uid: str) -> int:
+        try:
+            player = await self.db.get_player_by_id(str(uid))
+            return int(getattr(player, "level_index", 0) or 0) if player else 0
+        except Exception:
+            return 0
+
+    async def _ensure_pavilion_refreshed(self, pavilion_id: str, item_getter, count: int,
+                                         uid: str = None, level: int = None) -> None:
+        """确保阁楼已刷新（按玩家个人境界生成专属货架）。
+
+        补货策略（v3.56.3）：
+          - 到刷新周期 → 换一批新货（按玩家境界分档挑选）
+          - 未到周期但售罄率 ≥80% → **只补库存不换品类**，避免"一天刷七八回"
+        """
+        shelf_id = self._shelf_id(pavilion_id, uid)
+        if level is None:
+            level = await self._player_level(uid) if uid else None
+
+        last_refresh_time, current_items = await self.db.get_shop_data(shelf_id)
         if current_items:
             updated = self.shop_manager.ensure_items_have_stock(current_items)
             if updated:
-                await self.db.update_shop_data(pavilion_id, last_refresh_time, current_items)
+                await self.db.update_shop_data(shelf_id, last_refresh_time, current_items)
+
         refresh_hours = self._cfg("PAVILION_REFRESH_HOURS", 1)
         if not current_items or self.shop_manager.should_refresh_shop(last_refresh_time, refresh_hours):
-            new_items = self.shop_manager.generate_pavilion_items(item_getter, count)
-            await self.db.update_shop_data(pavilion_id, int(time.time()), new_items)
+            new_items = self.shop_manager.generate_pavilion_items(item_getter, count, player_level=level)
+            await self.db.update_shop_data(shelf_id, int(time.time()), new_items)
+            return
+
+        # 周期内：只在几乎卖空时补库存（不改品类、不重置刷新锚点）
+        total = len(current_items)
+        on_sale = sum(1 for it in current_items if it.get('stock', 0) > 0)
+        if total and on_sale / total < 0.2:
+            for it in current_items:
+                if it.get('stock', 0) <= 0:
+                    it['stock'] = max(1, int(it.get('max_stock') or 3))
+            await self.db.update_shop_data(shelf_id, last_refresh_time, current_items)
 
     async def auto_restock(self) -> Tuple[int, str]:
         """v6.17 自动上货（定时任务调用）：
@@ -105,8 +138,9 @@ class ShopHandler:
     async def handle_pill_pavilion(self, event: MessageEvent):
         """处理丹阁命令 - 展示丹药列表"""
         count = self._cfg("PAVILION_PILL_COUNT", 20)
-        await self._ensure_pavilion_refreshed("pill_pavilion", self.shop_manager.get_pills_for_display, count)
-        last_refresh, items = await self.db.get_shop_data("pill_pavilion")
+        uid = str(event.get_sender_id())
+        await self._ensure_pavilion_refreshed("pill_pavilion", self.shop_manager.get_pills_for_display, count, uid=uid)
+        last_refresh, items = await self.db.get_shop_data(self._shelf_id("pill_pavilion", uid))
         if not items:
             yield event.plain_result("丹阁暂无丹药出售。")
             return
@@ -122,8 +156,9 @@ class ShopHandler:
     async def handle_weapon_pavilion(self, event: MessageEvent):
         """处理器阁命令 - 展示武器列表"""
         count = self._cfg("PAVILION_WEAPON_COUNT", 20)
-        await self._ensure_pavilion_refreshed("weapon_pavilion", self.shop_manager.get_weapons_for_display, count)
-        last_refresh, items = await self.db.get_shop_data("weapon_pavilion")
+        uid = str(event.get_sender_id())
+        await self._ensure_pavilion_refreshed("weapon_pavilion", self.shop_manager.get_weapons_for_display, count, uid=uid)
+        last_refresh, items = await self.db.get_shop_data(self._shelf_id("weapon_pavilion", uid))
         if not items:
             yield event.plain_result("器阁暂无武器出售。")
             return
@@ -138,8 +173,9 @@ class ShopHandler:
     async def handle_treasure_pavilion(self, event: MessageEvent):
         """处理百宝阁命令 - 展示所有物品"""
         count = self._cfg("PAVILION_TREASURE_COUNT", 25)
-        await self._ensure_pavilion_refreshed("treasure_pavilion", self.shop_manager.get_all_items_for_display, count)
-        last_refresh, items = await self.db.get_shop_data("treasure_pavilion")
+        uid = str(event.get_sender_id())
+        await self._ensure_pavilion_refreshed("treasure_pavilion", self.shop_manager.get_all_items_for_display, count, uid=uid)
+        last_refresh, items = await self.db.get_shop_data(self._shelf_id("treasure_pavilion", uid))
         if not items:
             yield event.plain_result("百宝阁暂无物品出售。")
             return
@@ -187,14 +223,17 @@ class ShopHandler:
         except Exception:
             return None
 
-    async def _find_item_in_pavilions(self, item_name: str):
-        """在所有阁楼中查找物品"""
-        for pavilion_id in ["pill_pavilion", "weapon_pavilion", "treasure_pavilion"]:
-            _, items = await self.db.get_shop_data(pavilion_id)
+    async def _find_item_in_pavilions(self, item_name: str, uid: str = None):
+        """在所有阁楼中查找物品（v3.56.3：优先玩家个人货架，找不到再看全局货架）"""
+        pavilions = ["pill_pavilion", "weapon_pavilion", "treasure_pavilion"]
+        shelf_ids = [self._shelf_id(p, uid) for p in pavilions] if uid else []
+        shelf_ids += pavilions          # 全局货架兜底（兼容旧数据）
+        for shelf_id in shelf_ids:
+            _, items = await self.db.get_shop_data(shelf_id)
             if items:
                 for item in items:
                     if item['name'] == item_name and item.get('stock', 0) > 0:
-                        return pavilion_id, item
+                        return shelf_id, item
         return None, None
 
     @player_required
@@ -242,7 +281,8 @@ class ShopHandler:
 
         item_name = item_part
 
-        pavilion_id, target_item = await self._find_item_in_pavilions(item_name)
+        _buyer_uid = str(event.get_sender_id())
+        pavilion_id, target_item = await self._find_item_in_pavilions(item_name, _buyer_uid)
         if not target_item:
             yield event.plain_result(
                 f"没有找到【{item_name}】。\n"

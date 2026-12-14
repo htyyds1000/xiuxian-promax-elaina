@@ -113,6 +113,24 @@ class BreakthroughHandler:
         if death_reduce > 0:
             info_lines.append(f"突破死亡概率降低：{death_reduce:.1%}\n")
 
+        # v3.56.3 每日护道剩余次数
+        try:
+            import time as _t
+            from ..utils.conf import conf_bool, conf_int
+            _cfg = getattr(self, "config", None) or {}
+            _shield_on = conf_bool(_cfg, "VALUES", "BREAKTHROUGH_DEATH_SHIELD", True)
+            _total = max(0, conf_int(_cfg, "VALUES", "BREAKTHROUGH_DEATH_SHIELD_TIMES", 1))
+            if _shield_on and _total > 0:
+                _key = f"death_shield_{player.user_id}_{_t.strftime('%Y%m%d')}"
+                _used = int(await self.db.ext.get_system_config(_key) or 0)
+                _left = max(0, _total - _used)
+                info_lines.append(
+                    f"🛡️ 今日护道：{_left}/{_total} 次"
+                    + ("（致死时自动免死，只损修为不掉装备）\n" if _left else "（已用尽，再陨落即真死）\n")
+                )
+        except Exception:
+            pass
+
         if available_pills:
             info_lines.append("\n【可用破境丹】\n")
             for pill in available_pills:

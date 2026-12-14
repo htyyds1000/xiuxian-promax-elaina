@@ -422,9 +422,56 @@ class BreakthroughManager:
             died = random.random() < death_rate
 
             if died:
+                # ===== v3.56.3 每日护道：突破致死时先用护道免死（默认 1 次/天）=====
+                shield_used = False
+                shield_total = 0
+                try:
+                    from ..utils.conf import conf_bool, conf_int
+                    shield_enabled = conf_bool(self.config, "VALUES", "BREAKTHROUGH_DEATH_SHIELD", True)
+                    shield_total = max(0, conf_int(self.config, "VALUES", "BREAKTHROUGH_DEATH_SHIELD_TIMES", 1))
+                    if shield_enabled and shield_total > 0:
+                        day = time.strftime("%Y%m%d")
+                        key = f"death_shield_{player.user_id}_{day}"
+                        used = int(await self.db.ext.get_system_config(key) or 0)
+                        if used < shield_total:
+                            await self.db.ext.set_system_config(key, str(used + 1))
+                            shield_used = True
+                            shield_left = shield_total - used - 1
+                except Exception as e:
+                    logger.warning(f"【护道】判定异常，按无护道处理: {e}")
+
+                if shield_used:
+                    exp_loss = int(player.experience * 0.10)
+                    player.experience = max(0, player.experience - exp_loss)
+                    player.hp = max(1, int((player.hp or 1) * 0.2))
+                    await self.db.update_player_fields(
+                        player.user_id, experience=player.experience, hp=player.hp)
+                    shield_msg = (
+                        f"💀 突破失败，走火入魔！💀\n"
+                        f"━━━━━━━━━━━━━━━\n"
+                        f"{rate_info}\n"
+                        f"━━━━━━━━━━━━━━━\n"
+                        f"你在突破【{next_level_name}】时走火入魔，眼看道基将崩……\n"
+                        f"\n"
+                        f"🛡️ 天道护道生效！\n"
+                        f"━━━━━━━━━━━━━━━\n"
+                        f"🌟 一缕道韵护住了你的真灵，捡回一条命。\n"
+                        f"💔 修为 -{exp_loss:,}（-10%），气血仅余 20%\n"
+                        f"🎒 装备与储物戒物品全部保留\n"
+                        f"🛡️ 今日护道剩余：{shield_left}/{shield_total} 次\n"
+                        f"━━━━━━━━━━━━━━━\n"
+                        f"⚠️ 护道每日仅 {shield_total} 次，用完之后再陨落就是真死。\n"
+                        f"💡 稳妥起见：先攒破境丹 / 叠功德再冲境界。"
+                    )
+                    logger.info(
+                        f"玩家 {player.user_id} 突破致死被每日护道救下（剩余 {shield_left}/{shield_total}）")
+                    await self._record_breakthrough(
+                        player, current_level_name, next_level_name, False, pill_name)
+                    return False, shield_msg, False
+
                 # 死亡逻辑
                 from .pill_manager import PillManager
-                pill_manager = PillManager(self.db, self.config_manager)
+                pill_manager = PillManager(self.db, self.config_manager, self.config)
                 resurrected = await pill_manager.handle_resurrection(player)
 
                 if resurrected:

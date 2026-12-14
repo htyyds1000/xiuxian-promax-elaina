@@ -45,7 +45,7 @@ class DailyTaskManager:
         "天": [
             {"title": "弑神之战", "type": "boss_damage", "count": 1, "desc": "对世界Boss造成 1 次伤害"},
             {"title": "越级挑战", "type": "win_pvp", "count": 1, "desc": "在决斗中击败一名玩家"},
-            {"title": "斗法名家", "type": "spar", "count": 3, "desc": "切磋 3 场"},
+            {"title": "斗法名家", "type": "spar", "count": 2, "desc": "切磋 2 场"},
             {"title": "丹成九转", "type": "craft_pill", "count": 3, "desc": "成功炼制 3 枚丹药"},
         ],
     }
@@ -63,18 +63,55 @@ class DailyTaskManager:
         day = time.strftime("%Y%m%d")
         return int(hashlib.md5(f"{day}_{user_id}".encode()).hexdigest()[:8], 16)
 
-    def get_daily_pool(self, user_id: str, level: str, picks: int = 3):
+    @staticmethod
+    def _task_available(task_type: str, ctx: dict) -> bool:
+        """任务当前是否可完成（v3.56.3）。
+
+        `弑神之战` 需要世界 Boss 在场，而 Boss 每周随机降临 3 次 × 24 小时——
+        约 4/7 天没有 Boss，抽到就整天做不了。这里按可用性把不可做的任务剔出池子。
+        """
+        if task_type == "boss_damage":
+            return bool(ctx.get("boss_alive"))
+        if task_type == "win_pvp":
+            return bool(ctx.get("pvp_available", True))
+        return True
+
+    def get_daily_pool(self, user_id: str, level: str, picks: int = 3, ctx: dict = None):
         """该玩家今日该品阶可接的随机任务（每日固定，不会因查看变化）
         v3.25.5：改用稳定哈希——原 hash(level) 受 PYTHONHASHSEED 随机化，
-        进程重启后当日任务池会漂移"""
+        进程重启后当日任务池会漂移
+        v3.56.3：按 ctx（如 world_boss 是否存活）过滤掉当前做不了的任务；
+                 过滤后不足 picks 时用剩余任务补位，保证每天都能接满。
+        """
         import random as _random
         import zlib
         pool = self.TASK_POOL.get(level, [])
         if not pool:
             return []
+        ctx = ctx or {}
+        indexed = [(i, t) for i, t in enumerate(pool) if self._task_available(t["type"], ctx)]
+        if len(indexed) < min(picks, len(pool)):
+            # 可完成的任务不够时，把被过滤掉的按原顺序补回来（不重复）
+            picked_ids = {i for i, _ in indexed}
+            for i, t in enumerate(pool):
+                if i not in picked_ids:
+                    indexed.append((i, t))
         rng = _random.Random(self._daily_seed(user_id) + zlib.crc32(level.encode("utf-8")) % 10000)
-        idx = rng.sample(range(len(pool)), min(picks, len(pool)))
-        return [(i, pool[i]) for i in idx]
+        rng.shuffle(indexed)
+        return indexed[:min(picks, len(indexed))]
+
+    async def _world_boss_alive(self) -> bool:
+        """世界 Boss 是否在场（决定 boss_damage 任务是否可完成）。"""
+        try:
+            async with self.db.conn.execute(
+                "SELECT 1 FROM world_boss WHERE status = 1 LIMIT 1"
+            ) as cur:
+                return bool(await cur.fetchone())
+        except Exception:
+            return False
+
+    async def _pool_ctx(self) -> dict:
+        return {"boss_alive": await self._world_boss_alive()}
 
     async def show_board(self, player: Player) -> str:
         """任务榜 v2：今日可接任务（随机池）+ 已接任务进度"""
@@ -93,6 +130,7 @@ class DailyTaskManager:
 
         # 今日可接（每品阶随机 3 个）
         msg.append("")
+        _ctx = await self._pool_ctx()
         msg.append("【今日可接】（每人每日随机，明早刷新）")
         for level in self.LEVEL_LIMITS:
             active_count = sum(1 for t in active_tasks if t["task_level"] == level)
@@ -100,7 +138,7 @@ class DailyTaskManager:
             if active_count >= max_limit:
                 msg.append(f"  [{level}阶] 今日该品阶名额已满（{max_limit}）")
                 continue
-            pool = self.get_daily_pool(player.user_id, level)
+            pool = self.get_daily_pool(player.user_id, level, ctx=_ctx)
             if pool:
                 names = " / ".join(t["title"] for _, t in pool)
                 msg.append(f"  [{level}阶] {names}")
@@ -151,7 +189,7 @@ class DailyTaskManager:
             return False, f"❌ 你今日的【{level}阶】任务接取次数已用尽（上限 {max_limit} 次）。"
 
         # 从今日随机池中抽取（去掉已在进行中的同名任务）
-        daily_pool = self.get_daily_pool(player.user_id, level)
+        daily_pool = self.get_daily_pool(player.user_id, level, ctx=await self._pool_ctx())
         doing_titles = {t["title"] for t in active_tasks}
         candidates = [(i, tpl) for i, tpl in daily_pool if tpl["title"] not in doing_titles]
         if not candidates:

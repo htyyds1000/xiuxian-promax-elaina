@@ -135,6 +135,38 @@ class ShopManager:
 
         return selected
 
+    def _tiered_random_choice(self, items: List[Dict], count: int) -> List[Dict]:
+        """分档保底 + 加权随机：按 req_level 切档，每档保底若干件，其余按权重抽。"""
+        if len(items) <= count:
+            return items.copy()
+        tier_min = int(self._cfg("PAVILION_TIER_MIN", 3))
+        tier_span = max(1, int(self._cfg("PAVILION_TIER_LEVEL_SPAN", 3)))
+
+        # 按需求境界分档
+        buckets: Dict[int, List[Dict]] = {}
+        for it in items:
+            buckets.setdefault(it['req_level'] // tier_span, []).append(it)
+
+        selected, taken = [], set()
+        tier_mins = max(1, min(tier_min, max(1, count // max(1, len(buckets)))))
+
+        # 1) 每档保底
+        for key in sorted(buckets):
+            bucket = buckets[key]
+            quota = min(tier_mins, len(bucket), count - len(selected))
+            if quota > 0:
+                for pick in self._weighted_random_choice(bucket, quota):
+                    selected.append(pick)
+                    taken.add(id(pick))
+
+        # 2) 剩余名额按权重抽
+        remain = count - len(selected)
+        if remain > 0:
+            pool = [it for it in items if id(it) not in taken]
+            if pool:
+                selected.extend(self._weighted_random_choice(pool, remain))
+        return selected
+
     def _calculate_stock(self, weight: int) -> int:
         """根据权重计算库存数量
 
@@ -238,12 +270,39 @@ class ShopManager:
             return False
         return (int(time.time()) - last_refresh_time) >= (refresh_hours * 3600)
 
-    def generate_pavilion_items(self, item_getter, count: int) -> List[Dict]:
-        """生成阁楼物品列表（带库存和折扣）"""
-        base_items = item_getter(count * 2)  # 获取更多以便随机选择
-        selected = self._weighted_random_choice(
-            [{'weight': i.get('data', {}).get('shop_weight', 100), **i} for i in base_items], count
-        )
+    def generate_pavilion_items(self, item_getter, count: int, player_level: int = None) -> List[Dict]:
+        """生成阁楼物品列表（带库存和折扣）。
+
+        v3.56.3：按**玩家个人境界**分级上架。
+        - player_level 非 None 时，只保留 required_level_index <= 境界 + 容忍档 的物品，
+          避免低境界玩家看到一堆买不起也用不了的高阶货（如大罗金丹）；
+        - 采用"分档保底 + 加权随机"：把合格池按需求境界切成若干档，每档至少上架
+          TIER_MIN 件，剩余名额再按 shop_weight 随机 —— 保证高低境界都有可买的东西，
+          而不是被权重 1000 的低阶丹刷屏、权重 1 的高阶丹永远不出现。
+        """
+        base_items = item_getter(max(count * 3, 60))  # 多取一些，便于按境界过滤
+
+        prepared = []
+        for i in base_items:
+            data = i.get('data') or {}
+            prepared.append({
+                'weight': data.get('shop_weight', 100),
+                'req_level': int(data.get('required_level_index', 0) or 0),
+                **i,
+            })
+
+        if player_level is not None:
+            span = int(self._cfg("PAVILION_LEVEL_SPAN", 2))
+            capped = [it for it in prepared if it['req_level'] <= player_level + span]
+            # 兜底：过滤后不足 count 件时，按需求境界从低到高补足
+            if len(capped) < count:
+                rest = sorted((it for it in prepared if it not in capped),
+                              key=lambda x: x['req_level'])
+                capped.extend(rest[:max(0, count - len(capped))])
+            prepared = capped
+
+        selected = self._tiered_random_choice(prepared, count)
+
         discount_min = self._cfg("SHOP_DISCOUNT_MIN", 0.8)
         discount_max = self._cfg("SHOP_DISCOUNT_MAX", 1.2)
         result = []
