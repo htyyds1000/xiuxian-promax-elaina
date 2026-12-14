@@ -619,5 +619,17 @@
         "hint": "存储在 data/plugin_data/{插件名}/ 目录下。"
       }
     }
+  },
+  "INTERACTION": {
+    "description": "🔘 交互与快捷操作",
+    "type": "object",
+    "items": {
+      "STATE_EXIT_BUTTON": {
+        "description": "状态下自动给出「结束状态」按钮",
+        "type": "bool",
+        "default": true,
+        "hint": "玩家处于闭关/历练/秘境/宗门任务/押镖等忙碌状态时，回复的第一行按钮会变成 /出关、/完成历练、/提前退出 等结束指令，并补一行剩余时间提示；关闭后按钮与旧版完全一致。"
+      }
+    }
   }
 }

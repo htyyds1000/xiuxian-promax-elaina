@@ -371,6 +371,15 @@ class DatabaseExtended:
             (user_cd.type, user_cd.create_time, user_cd.scheduled_time, user_cd.extra_data, user_cd.user_id)
         )
         await self.conn.commit()
+        self._invalidate_state_cache(user_cd.user_id)
+
+    def _invalidate_state_cache(self, user_id: str):
+        """v7.0：状态变更后清掉「状态退出按钮」缓存，保证回复里的结束指令即时正确。"""
+        try:
+            from ..managers.state_actions import invalidate
+            invalidate(user_id)
+        except Exception:
+            pass
     
     async def set_user_busy(self, user_id: str, busy_type: int, scheduled_time: int = 0, extra_data: dict = None):
         """设置用户忙碌状态（防呆版）"""
@@ -391,6 +400,7 @@ class DatabaseExtended:
             (user_id, busy_type, int(time.time()), scheduled_time, extra_json)
         )
         await self.conn.commit()
+        self._invalidate_state_cache(user_id)
     
     async def set_user_free(self, user_id: str):
         """设置用户为空闲状态"""
@@ -409,6 +419,8 @@ class DatabaseExtended:
             (int(time.time()), user_id, expected_type)
         )
         await self.conn.commit()
+        if cursor.rowcount > 0:
+            self._invalidate_state_cache(user_id)
         return cursor.rowcount > 0
     
     # ===== Player扩展字段更新方法 =====

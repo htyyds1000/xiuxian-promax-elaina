@@ -82,6 +82,7 @@ from .managers import (
     AuctionManager, EscortManager, EncounterManager, LifeSkillManager, CalamityManager
 )
 from .models_extended import UserStatus
+from .managers import state_actions as _state_actions
 
 def require_whitelist(func):
     """装饰器：检查群聊白名单权限 + 强制指令前缀（/ 或 #）+ 指令参与度埋点"""
@@ -1890,7 +1891,14 @@ class XiuXianPlugin(Star):
         user_cd = await self.db.ext.get_user_cd(user_id)
         if user_cd and user_cd.type != UserStatus.IDLE:
             status_name = UserStatus.get_name(user_cd.type)
-            yield event.plain_result(f"❌ 道友当前正「{status_name}」，无法分心打理日常。")
+            # v7.0：附带该状态的结束指令（配合回复里的动态退出按钮）
+            try:
+                _info = await _state_actions.state_exit_info(self.db, user_id)
+                _hint = _state_actions.busy_hint_text(_info)
+            except Exception:
+                _hint = "💡 可使用「我的信息」「签到」「银行」等基础指令。"
+            yield event.plain_result(
+                f"❌ 道友当前正「{status_name}」，无法分心打理日常。\n{_hint}")
             return
 
         details = []
@@ -5119,6 +5127,8 @@ async def _reply_text(raw, text: str, cmd: str = "", *, first: bool = True):
     """统一文本回复：@触发者 + 指令可点击 + 快捷按钮。
 
     first=False 时（同一条指令的后续分段）不再重复 @ 与按钮，避免刷屏。
+    v7.0：玩家处于忙碌状态时，把「结束状态」指令前置为按钮第一行，
+    并在正文补一行提示，方便新用户一键收尾（空闲时行为与旧版完全一致）。
     """
     if text is None or str(text).strip() == "":
         return
@@ -5131,13 +5141,21 @@ async def _reply_text(raw, text: str, cmd: str = "", *, first: bool = True):
                 cmd, raw_text, dynamic_names=(await _caller_name(raw),))
         except Exception:
             pass
-    buttons = _command_buttons(cmd) if first else None
+    # ===== v7.0 状态退出按钮（忙碌状态才生效）=====
+    exit_info = await _state_exit_info(raw) if first else None
+    buttons = None
+    if first:
+        buttons = _prepend_state_exit_row(_state_actions.exit_row_from_info(exit_info),
+                                          _command_buttons(cmd))
+        state_line = _state_actions.state_exit_line(exit_info, cmd, content)
+        if state_line:
+            content = f"{content}\n{state_line}"
     if _use_markdown(getattr(raw, "appid", None)):
         # 所有指令：正文里的 /指令 一律转成可点击蓝字
         content = _linkify_commands(content)
         # 正文本身不含指令时，补一行推荐指令（保证每条回复都有可点击蓝字）
         if first and "<qqbot-cmd-input" not in content:
-            hint = _card_hint_line(cmd)
+            hint = _card_hint_line(cmd, exit_info)
             if hint:
                 content = f"{content}\n{hint}"
         if first:
@@ -5156,7 +5174,53 @@ async def _reply_text(raw, text: str, cmd: str = "", *, first: bool = True):
             await raw.reply(content)
     except Exception as e:  # 按钮/标签不被客户端支持时降级为纯文本
         _logger.warning(f"【修仙插件】富文本回复失败，降级纯文本: {e}")
+        # 按钮行数被客户端拒绝时，去掉普通行只留退出按钮再试一次
+        if buttons and len(buttons) > 2:
+            try:
+                await raw.reply(content, buttons=buttons[:1])
+                return
+            except Exception:
+                pass
         await raw.reply(str(text))
+
+
+def _state_exit_enabled() -> bool:
+    """配置开关：状态退出按钮（默认开）。"""
+    try:
+        group = _plugin.config.get("INTERACTION", {}) or {}
+        value = group.get("STATE_EXIT_BUTTON", True)
+        if isinstance(value, str):
+            return value.strip().lower() in ("1", "true", "yes", "on", "是", "开")
+        return bool(value)
+    except Exception:
+        return True
+
+
+async def _state_exit_info(raw):
+    """取触发者当前状态的退出指令信息；空闲/未开开关/异常一律 None。"""
+    if not _state_exit_enabled():
+        return None
+    try:
+        uid = getattr(raw, "user_id", None) or getattr(raw, "user_openid", None)
+        if not uid:
+            return None
+        return await _state_actions.state_exit_info(_plugin.db, uid)
+    except Exception:
+        return None
+
+
+def _prepend_state_exit_row(exit_row, buttons):
+    """把「结束状态」行放到快捷按钮最前面（总行数 ≤3，重复标签自动去掉）。"""
+    if not exit_row:
+        return buttons
+    exit_labels = {b.get("text") for b in exit_row}
+    rows = []
+    for row in (buttons or []):
+        kept = [b for b in row if b.get("text") not in exit_labels]
+        if kept:
+            rows.append(kept)
+    rows = rows[:2]                     # 普通按钮最多保留 2 行，合计 ≤3 行
+    return [exit_row] + rows
 
 
 async def _caller_name(raw_event) -> str:
@@ -5208,9 +5272,15 @@ def _card_cache_key(path, data) -> str:
     return f"bytes:{len(blob)}:{hash(blob)}"
 
 
-def _card_hint_line(cmd: str) -> str:
-    """卡片下方的可点击指令提示行（与按钮同源，保证每张卡片都有蓝字）。"""
-    labels = _command_actions(cmd)[:4]
+def _card_hint_line(cmd: str, exit_info=None) -> str:
+    """卡片下方的可点击指令提示行（与按钮同源，保证每张卡片都有蓝字）。
+
+    v7.0：忙碌状态下把「结束状态」指令排在最前面，点蓝字即可收尾。
+    """
+    labels = list(_command_actions(cmd))
+    if exit_info and exit_info.get("actions"):
+        labels = list(exit_info["actions"]) + [x for x in labels if x not in exit_info["actions"]]
+    labels = labels[:4]
     return _linkify_commands(" · ".join(f"/{label}" for label in labels))
 
 
@@ -5258,7 +5328,12 @@ async def _send_image(raw, path, cmd: str = "", first: bool = True):
                     elif error:
                         _logger.warning(f"【修仙插件】卡片素材上传失败，回退富媒体: {error}")
                 if url:
-                    buttons = _command_buttons(cmd) if first else None
+                    exit_info = await _state_exit_info(raw) if first else None
+                    buttons = None
+                    if first:
+                        buttons = _prepend_state_exit_row(
+                            _state_actions.exit_row_from_info(exit_info),
+                            _command_buttons(cmd))
                     parts = []
                     if first:
                         prefix = _mention_prefix(raw)
@@ -5266,7 +5341,7 @@ async def _send_image(raw, path, cmd: str = "", first: bool = True):
                             parts.append(prefix)
                     parts.append(f"![修仙卡片]({url})")
                     # 卡片里的指令在 Markdown 图片下方再给一份可点击蓝字，方便直接点
-                    hint = _card_hint_line(cmd)
+                    hint = _card_hint_line(cmd, exit_info)
                     if hint:
                         parts.append(hint)
                     try:

@@ -186,6 +186,8 @@ BUSY_STATE_ALLOWED_COMMANDS = [
     # 收菜与领奖（不打架，纯收益）
     CMD_CHECK_IN, "签到", "领取利息", "洞天收取", "收获", "灵眼收取", 
     "领取任务奖励", "完成悬赏", "完成探索", "完成历练", "完成宗门任务",
+    # v7.0 秘境自身结算/退出指令（原先缺失 → 秘境中发 /完成秘境探索、/退出秘境 会被拦）
+    "完成秘境探索", "退出秘境",
     
     # 榜单与状态
     "任务榜", "悬赏状态", "历练状态", "境界排行", "战力排行", "灵石排行", "宗门排行", "存款排行", "贡献排行", "传承排行",
@@ -245,14 +247,17 @@ def player_required(func: Callable[..., Coroutine[any, any, AsyncGenerator[any, 
             
             if not is_allowed:
                 status_name = UserStatus.get_name(user_cd.type)
-                yield event.plain_result(f"❌ 道友当前正在「{status_name}」，无法分心他顾。\n💡 可使用「我的信息」「签到」「银行」等基础指令。")
+                # v7.0：拦截提示列出该状态专属的结束指令 + 剩余时间（配合动态退出按钮）
+                hint = await _busy_state_hint(self.db, player.user_id)
+                yield event.plain_result(
+                    f"❌ 道友当前正在「{status_name}」，无法分心他顾。\n{hint}")
                 return
         
         # 状态检查（兼容旧版 player.state 的判断）
         if player.state == "修炼中":
             is_allowed = _is_command_allowed(message_text, BUSY_STATE_ALLOWED_COMMANDS)
             if not is_allowed:
-                yield event.plain_result(f"❌ 道友当前正在「{player.state}」中，无法分心他顾。\n💡 可使用「出关」「我的信息」「签到」等基础指令。")
+                yield event.plain_result(f"❌ 道友当前正在「{player.state}」中，无法分心他顾。\n💡 可使用「出关」「我的信息」「签到」「银行」等基础指令。")
                 return
 
         # 将 player 对象作为第一个参数传递给原始函数
@@ -274,6 +279,22 @@ def _is_command_allowed(message_text: str, allowed_commands: list) -> bool:
         if clean_text.startswith(cmd) or message_text.startswith(cmd):
             return True
     return False
+
+
+async def _busy_state_hint(db, user_id) -> str:
+    """v7.0 忙碌拦截提示：剩余时间 + 该状态专属的「结束状态」指令。
+
+    查不到状态时回落到通用基础指令提示，绝不影响拦截本身。
+    """
+    fallback = "💡 可使用「我的信息」「签到」「银行」等基础指令。"
+    try:
+        from ..managers.state_actions import state_exit_info, busy_hint_text
+        info = await state_exit_info(db, user_id)
+        if not info:
+            return fallback
+        return busy_hint_text(info)
+    except Exception:
+        return fallback
 
 
 async def _check_loan_status(db, player: Player) -> dict:
