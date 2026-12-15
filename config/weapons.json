@@ -41,7 +41,7 @@
     "physical_damage": 40,
     "physical_defense": 15,
     "mental_power": 25,
-    "price": 5670,
+    "price": 2832,
     "shop_weight": 200
   },
   {
@@ -56,7 +56,7 @@
     "physical_damage": 35,
     "physical_defense": 12,
     "mental_power": 30,
-    "price": 5676,
+    "price": 2834,
     "shop_weight": 200
   },
   {
@@ -71,7 +71,7 @@
     "physical_damage": 70,
     "physical_defense": 30,
     "mental_power": 60,
-    "price": 14280,
+    "price": 4930,
     "shop_weight": 80
   },
   {
@@ -86,7 +86,7 @@
     "physical_damage": 130,
     "physical_defense": 60,
     "mental_power": 120,
-    "price": 29100,
+    "price": 7557,
     "shop_weight": 30
   },
   {
@@ -101,7 +101,7 @@
     "physical_damage": 260,
     "physical_defense": 120,
     "mental_power": 250,
-    "price": 70290,
+    "price": 12827,
     "shop_weight": 10
   },
   {
@@ -116,7 +116,7 @@
     "physical_damage": 550,
     "physical_defense": 250,
     "mental_power": 500,
-    "price": 192000,
+    "price": 23441,
     "shop_weight": 3
   },
   {
@@ -131,7 +131,7 @@
     "physical_damage": 1100,
     "physical_defense": 500,
     "mental_power": 1000,
-    "price": 480000,
+    "price": 40620,
     "shop_weight": 1
   },
   {
@@ -146,7 +146,7 @@
     "physical_damage": 2300,
     "physical_defense": 1000,
     "mental_power": 2000,
-    "price": 1122000,
+    "price": 67608,
     "shop_weight": 0.3
   },
   {
@@ -161,7 +161,7 @@
     "physical_damage": 4800,
     "physical_defense": 2000,
     "mental_power": 4000,
-    "price": 2479000,
+    "price": 108784,
     "shop_weight": 0.1
   },
   {
@@ -176,7 +176,7 @@
     "physical_damage": 5000,
     "physical_defense": 2200,
     "mental_power": 4500,
-    "price": 2684350,
+    "price": 114105,
     "shop_weight": 0.1
   },
   {
@@ -221,7 +221,7 @@
     "physical_damage": 50,
     "physical_defense": 20,
     "mental_power": 20,
-    "price": 6060,
+    "price": 2948,
     "shop_weight": 200
   },
   {
@@ -236,7 +236,7 @@
     "physical_damage": 45,
     "physical_defense": 18,
     "mental_power": 25,
-    "price": 6114,
+    "price": 2963,
     "shop_weight": 200
   },
   {
@@ -251,7 +251,7 @@
     "physical_damage": 90,
     "physical_defense": 40,
     "mental_power": 50,
-    "price": 15190,
+    "price": 5116,
     "shop_weight": 80
   },
   {
@@ -266,7 +266,7 @@
     "physical_damage": 170,
     "physical_defense": 80,
     "mental_power": 100,
-    "price": 31050,
+    "price": 7857,
     "shop_weight": 30
   },
   {
@@ -281,7 +281,7 @@
     "physical_damage": 340,
     "physical_defense": 160,
     "mental_power": 200,
-    "price": 74520,
+    "price": 13285,
     "shop_weight": 10
   },
   {
@@ -296,7 +296,7 @@
     "physical_damage": 700,
     "physical_defense": 320,
     "mental_power": 400,
-    "price": 204720,
+    "price": 24361,
     "shop_weight": 3
   },
   {
@@ -311,7 +311,7 @@
     "physical_damage": 1400,
     "physical_defense": 650,
     "mental_power": 800,
-    "price": 513000,
+    "price": 42274,
     "shop_weight": 1
   },
   {
@@ -326,7 +326,7 @@
     "physical_damage": 2900,
     "physical_defense": 1300,
     "mental_power": 1600,
-    "price": 1196800,
+    "price": 70277,
     "shop_weight": 0.3
   },
   {
@@ -341,7 +341,7 @@
     "physical_damage": 6000,
     "physical_defense": 2600,
     "mental_power": 3200,
-    "price": 2678800,
+    "price": 113963,
     "shop_weight": 0.1
   },
   {
@@ -356,7 +356,7 @@
     "physical_damage": 6500,
     "physical_defense": 2800,
     "mental_power": 3500,
-    "price": 2865650,
+    "price": 118668,
     "shop_weight": 0.1
   },
   {
@@ -401,7 +401,7 @@
     "physical_damage": 60,
     "physical_defense": 30,
     "mental_power": 15,
-    "price": 6690,
+    "price": 3128,
     "shop_weight": 200
   },
   {
@@ -416,7 +416,7 @@
     "physical_damage": 65,
     "physical_defense": 35,
     "mental_power": 18,
-    "price": 7440,
+    "price": 3334,
     "shop_weight": 200
   },
   {
@@ -431,7 +431,7 @@
     "physical_damage": 110,
     "physical_defense": 70,
     "mental_power": 40,
-    "price": 17220,
+    "price": 5516,
     "shop_weight": 80
   },
   {
@@ -446,7 +446,7 @@
     "physical_damage": 200,
     "physical_defense": 140,
     "mental_power": 80,
-    "price": 35400,
+    "price": 8500,
     "shop_weight": 30
   },
   {
@@ -461,7 +461,7 @@
     "physical_damage": 400,
     "physical_defense": 280,
     "mental_power": 160,
-    "price": 84960,
+    "price": 14372,
     "shop_weight": 10
   },
   {
@@ -476,7 +476,7 @@
     "physical_damage": 850,
     "physical_defense": 580,
     "mental_power": 320,
-    "price": 236880,
+    "price": 26590,
     "shop_weight": 3
   },
   {
@@ -491,7 +491,7 @@
     "physical_damage": 1700,
     "physical_defense": 1160,
     "mental_power": 640,
-    "price": 592200,
+    "price": 46077,
     "shop_weight": 1
   },
   {
@@ -506,7 +506,7 @@
     "physical_damage": 3500,
     "physical_defense": 2400,
     "mental_power": 1300,
-    "price": 1388900,
+    "price": 76843,
     "shop_weight": 0.3
   },
   {
@@ -521,7 +521,7 @@
     "physical_damage": 7500,
     "physical_defense": 5000,
     "mental_power": 2700,
-    "price": 3209750,
+    "price": 127023,
     "shop_weight": 0.1
   },
   {
@@ -536,7 +536,7 @@
     "physical_damage": 8000,
     "physical_defense": 5400,
     "mental_power": 3000,
-    "price": 3426200,
+    "price": 132095,
     "shop_weight": 0.1
   },
   {
@@ -581,7 +581,7 @@
     "physical_damage": 10,
     "magic_defense": 25,
     "mental_power": 40,
-    "price": 5700,
+    "price": 2841,
     "shop_weight": 200
   },
   {
@@ -596,7 +596,7 @@
     "physical_damage": 12,
     "magic_defense": 28,
     "mental_power": 45,
-    "price": 6414,
+    "price": 3050,
     "shop_weight": 200
   },
   {
@@ -611,7 +611,7 @@
     "physical_damage": 25,
     "magic_defense": 60,
     "mental_power": 85,
-    "price": 14735,
+    "price": 5024,
     "shop_weight": 80
   },
   {
@@ -626,7 +626,7 @@
     "physical_damage": 50,
     "magic_defense": 120,
     "mental_power": 170,
-    "price": 30825,
+    "price": 7822,
     "shop_weight": 30
   },
   {
@@ -641,7 +641,7 @@
     "physical_damage": 100,
     "magic_defense": 240,
     "mental_power": 340,
-    "price": 73980,
+    "price": 13227,
     "shop_weight": 10
   },
   {
@@ -656,7 +656,7 @@
     "physical_damage": 200,
     "magic_defense": 480,
     "mental_power": 680,
-    "price": 197280,
+    "price": 23826,
     "shop_weight": 3
   },
   {
@@ -671,7 +671,7 @@
     "physical_damage": 400,
     "magic_defense": 960,
     "mental_power": 1360,
-    "price": 493200,
+    "price": 41287,
     "shop_weight": 1
   },
   {
@@ -686,7 +686,7 @@
     "physical_damage": 850,
     "magic_defense": 2000,
     "mental_power": 2800,
-    "price": 1164500,
+    "price": 69133,
     "shop_weight": 0.3
   },
   {
@@ -701,7 +701,7 @@
     "physical_damage": 1800,
     "magic_defense": 4200,
     "mental_power": 5800,
-    "price": 2638100,
+    "price": 112921,
     "shop_weight": 0.1
   },
   {
@@ -716,7 +716,7 @@
     "physical_damage": 2000,
     "magic_defense": 4500,
     "mental_power": 6200,
-    "price": 2812000,
+    "price": 117330,
     "shop_weight": 0.1
   },
   {
@@ -761,7 +761,7 @@
     "physical_damage": 55,
     "physical_defense": 10,
     "mental_power": 45,
-    "price": 7530,
+    "price": 3358,
     "shop_weight": 200
   },
   {
@@ -776,7 +776,7 @@
     "physical_damage": 50,
     "physical_defense": 12,
     "mental_power": 50,
-    "price": 7776,
+    "price": 3423,
     "shop_weight": 200
   },
   {
@@ -791,7 +791,7 @@
     "physical_damage": 100,
     "physical_defense": 25,
     "mental_power": 95,
-    "price": 17675,
+    "price": 5603,
     "shop_weight": 80
   },
   {
@@ -806,7 +806,7 @@
     "physical_damage": 190,
     "physical_defense": 50,
     "mental_power": 180,
-    "price": 36750,
+    "price": 8693,
     "shop_weight": 30
   },
   {
@@ -821,7 +821,7 @@
     "physical_damage": 380,
     "physical_defense": 100,
     "mental_power": 360,
-    "price": 88200,
+    "price": 14699,
     "shop_weight": 10
   },
   {
@@ -836,7 +836,7 @@
     "physical_damage": 760,
     "physical_defense": 200,
     "mental_power": 720,
-    "price": 235200,
+    "price": 26477,
     "shop_weight": 3
   },
   {
@@ -851,7 +851,7 @@
     "physical_damage": 1520,
     "physical_defense": 400,
     "mental_power": 1440,
-    "price": 588000,
+    "price": 45880,
     "shop_weight": 1
   },
   {
@@ -866,7 +866,7 @@
     "physical_damage": 3100,
     "physical_defense": 850,
     "mental_power": 2900,
-    "price": 1365100,
+    "price": 76050,
     "shop_weight": 0.3
   },
   {
@@ -881,7 +881,7 @@
     "physical_damage": 6400,
     "physical_defense": 1800,
     "mental_power": 6000,
-    "price": 3078400,
+    "price": 123878,
     "shop_weight": 0.1
   },
   {
@@ -896,7 +896,7 @@
     "physical_damage": 6800,
     "physical_defense": 2000,
     "mental_power": 6400,
-    "price": 3256000,
+    "price": 128118,
     "shop_weight": 0.1
   },
   {
@@ -941,7 +941,7 @@
     "physical_damage": 8,
     "magic_defense": 35,
     "mental_power": 35,
-    "price": 6510,
+    "price": 3077,
     "shop_weight": 200
   },
   {
@@ -956,7 +956,7 @@
     "physical_damage": 10,
     "magic_defense": 38,
     "mental_power": 38,
-    "price": 7164,
+    "price": 3259,
     "shop_weight": 200
   },
   {
@@ -971,7 +971,7 @@
     "physical_damage": 20,
     "magic_defense": 75,
     "mental_power": 75,
-    "price": 15575,
+    "price": 5193,
     "shop_weight": 80
   },
   {
@@ -986,7 +986,7 @@
     "physical_damage": 40,
     "magic_defense": 150,
     "mental_power": 150,
-    "price": 32625,
+    "price": 8093,
     "shop_weight": 30
   },
   {
@@ -1001,7 +1001,7 @@
     "physical_damage": 80,
     "magic_defense": 300,
     "mental_power": 300,
-    "price": 78300,
+    "price": 13685,
     "shop_weight": 10
   },
   {
@@ -1016,7 +1016,7 @@
     "physical_damage": 160,
     "magic_defense": 600,
     "mental_power": 600,
-    "price": 208800,
+    "price": 24651,
     "shop_weight": 3
   },
   {
@@ -1031,7 +1031,7 @@
     "physical_damage": 320,
     "magic_defense": 1200,
     "mental_power": 1200,
-    "price": 522000,
+    "price": 42717,
     "shop_weight": 1
   },
   {
@@ -1046,7 +1046,7 @@
     "physical_damage": 680,
     "magic_defense": 2500,
     "mental_power": 2500,
-    "price": 1229100,
+    "price": 71409,
     "shop_weight": 0.3
   },
   {
@@ -1061,7 +1061,7 @@
     "physical_damage": 1400,
     "magic_defense": 5200,
     "mental_power": 5200,
-    "price": 2767600,
+    "price": 116215,
     "shop_weight": 0.1
   },
   {
@@ -1076,7 +1076,7 @@
     "physical_damage": 1600,
     "magic_defense": 5600,
     "mental_power": 5600,
-    "price": 2974800,
+    "price": 121360,
     "shop_weight": 0.1
   },
   {
@@ -1121,7 +1121,7 @@
     "physical_damage": 30,
     "magic_defense": 40,
     "mental_power": 25,
-    "price": 6750,
+    "price": 3145,
     "shop_weight": 200
   },
   {
@@ -1136,7 +1136,7 @@
     "physical_damage": 35,
     "magic_defense": 45,
     "mental_power": 28,
-    "price": 7620,
+    "price": 3382,
     "shop_weight": 200
   },
   {
@@ -1151,7 +1151,7 @@
     "physical_damage": 65,
     "magic_defense": 85,
     "mental_power": 55,
-    "price": 16695,
+    "price": 5414,
     "shop_weight": 80
   },
   {
@@ -1166,7 +1166,7 @@
     "physical_damage": 130,
     "magic_defense": 170,
     "mental_power": 110,
-    "price": 35700,
+    "price": 8543,
     "shop_weight": 30
   },
   {
@@ -1181,7 +1181,7 @@
     "physical_damage": 260,
     "magic_defense": 340,
     "mental_power": 220,
-    "price": 85680,
+    "price": 14445,
     "shop_weight": 10
   },
   {
@@ -1196,7 +1196,7 @@
     "physical_damage": 520,
     "magic_defense": 680,
     "mental_power": 440,
-    "price": 228480,
+    "price": 26020,
     "shop_weight": 3
   },
   {
@@ -1211,7 +1211,7 @@
     "physical_damage": 1040,
     "magic_defense": 1360,
     "mental_power": 880,
-    "price": 571200,
+    "price": 45089,
     "shop_weight": 1
   },
   {
@@ -1226,7 +1226,7 @@
     "physical_damage": 2200,
     "magic_defense": 2800,
     "mental_power": 1800,
-    "price": 1349800,
+    "price": 75537,
     "shop_weight": 0.3
   },
   {
@@ -1241,7 +1241,7 @@
     "physical_damage": 4600,
     "magic_defense": 5800,
     "mental_power": 3800,
-    "price": 3059900,
+    "price": 123431,
     "shop_weight": 0.1
   },
   {
@@ -1256,7 +1256,7 @@
     "physical_damage": 4800,
     "magic_defense": 6200,
     "mental_power": 4200,
-    "price": 3230100,
+    "price": 127506,
     "shop_weight": 0.1
   },
   {
@@ -1301,7 +1301,7 @@
     "physical_damage": 48,
     "physical_defense": 28,
     "mental_power": 22,
-    "price": 6564,
+    "price": 3092,
     "shop_weight": 200
   },
   {
@@ -1316,7 +1316,7 @@
     "physical_damage": 52,
     "physical_defense": 32,
     "mental_power": 25,
-    "price": 7326,
+    "price": 3303,
     "shop_weight": 200
   },
   {
@@ -1331,7 +1331,7 @@
     "physical_damage": 95,
     "physical_defense": 65,
     "mental_power": 50,
-    "price": 16590,
+    "price": 5394,
     "shop_weight": 80
   },
   {
@@ -1346,7 +1346,7 @@
     "physical_damage": 180,
     "physical_defense": 130,
     "mental_power": 100,
-    "price": 34800,
+    "price": 8413,
     "shop_weight": 30
   },
   {
@@ -1361,7 +1361,7 @@
     "physical_damage": 360,
     "physical_defense": 260,
     "mental_power": 200,
-    "price": 83520,
+    "price": 14226,
     "shop_weight": 10
   },
   {
@@ -1376,7 +1376,7 @@
     "physical_damage": 720,
     "physical_defense": 520,
     "mental_power": 400,
-    "price": 222720,
+    "price": 25625,
     "shop_weight": 3
   },
   {
@@ -1391,7 +1391,7 @@
     "physical_damage": 1440,
     "physical_defense": 1040,
     "mental_power": 800,
-    "price": 556800,
+    "price": 44404,
     "shop_weight": 1
   },
   {
@@ -1406,7 +1406,7 @@
     "physical_damage": 3000,
     "physical_defense": 2200,
     "mental_power": 1700,
-    "price": 1327700,
+    "price": 74793,
     "shop_weight": 0.3
   },
   {
@@ -1421,7 +1421,7 @@
     "physical_damage": 6400,
     "physical_defense": 4600,
     "mental_power": 3600,
-    "price": 3048800,
+    "price": 123162,
     "shop_weight": 0.1
   },
   {
@@ -1436,7 +1436,7 @@
     "physical_damage": 6800,
     "physical_defense": 4800,
     "mental_power": 4000,
-    "price": 3226400,
+    "price": 127418,
     "shop_weight": 0.1
   },
   {
@@ -1481,7 +1481,7 @@
     "physical_damage": 52,
     "physical_defense": 18,
     "mental_power": 28,
-    "price": 6744,
+    "price": 3143,
     "shop_weight": 200
   },
   {
@@ -1496,7 +1496,7 @@
     "physical_damage": 56,
     "physical_defense": 20,
     "mental_power": 32,
-    "price": 7440,
+    "price": 3334,
     "shop_weight": 200
   },
   {
@@ -1511,7 +1511,7 @@
     "physical_damage": 102,
     "physical_defense": 42,
     "mental_power": 62,
-    "price": 16702,
+    "price": 5416,
     "shop_weight": 80
   },
   {
@@ -1526,7 +1526,7 @@
     "physical_damage": 195,
     "physical_defense": 85,
     "mental_power": 125,
-    "price": 35287,
+    "price": 8483,
     "shop_weight": 30
   },
   {
@@ -1541,7 +1541,7 @@
     "physical_damage": 390,
     "physical_defense": 170,
     "mental_power": 250,
-    "price": 84690,
+    "price": 14345,
     "shop_weight": 10
   },
   {
@@ -1556,7 +1556,7 @@
     "physical_damage": 780,
     "physical_defense": 340,
     "mental_power": 500,
-    "price": 225840,
+    "price": 25839,
     "shop_weight": 3
   },
   {
@@ -1571,7 +1571,7 @@
     "physical_damage": 1560,
     "physical_defense": 680,
     "mental_power": 1000,
-    "price": 564600,
+    "price": 44776,
     "shop_weight": 1
   },
   {
@@ -1586,7 +1586,7 @@
     "physical_damage": 3200,
     "physical_defense": 1400,
     "mental_power": 2100,
-    "price": 1320900,
+    "price": 74563,
     "shop_weight": 0.3
   },
   {
@@ -1601,7 +1601,7 @@
     "physical_damage": 6800,
     "physical_defense": 2900,
     "mental_power": 4400,
-    "price": 3019200,
+    "price": 122443,
     "shop_weight": 0.1
   },
   {
@@ -1616,7 +1616,7 @@
     "physical_damage": 7200,
     "physical_defense": 3200,
     "mental_power": 4800,
-    "price": 3211600,
+    "price": 127067,
     "shop_weight": 0.1
   },
   {
@@ -1661,7 +1661,7 @@
     "physical_damage": 15,
     "magic_defense": 30,
     "mental_power": 45,
-    "price": 6810,
+    "price": 3161,
     "shop_weight": 200
   },
   {
@@ -1676,7 +1676,7 @@
     "physical_damage": 18,
     "magic_defense": 35,
     "mental_power": 50,
-    "price": 7740,
+    "price": 3414,
     "shop_weight": 200
   },
   {
@@ -1691,7 +1691,7 @@
     "physical_damage": 35,
     "magic_defense": 68,
     "mental_power": 95,
-    "price": 16723,
+    "price": 5420,
     "shop_weight": 80
   },
   {
@@ -1706,7 +1706,7 @@
     "physical_damage": 70,
     "magic_defense": 135,
     "mental_power": 180,
-    "price": 34725,
+    "price": 8402,
     "shop_weight": 30
   },
   {
@@ -1721,7 +1721,7 @@
     "physical_damage": 140,
     "magic_defense": 270,
     "mental_power": 360,
-    "price": 83340,
+    "price": 14207,
     "shop_weight": 10
   },
   {
@@ -1736,7 +1736,7 @@
     "physical_damage": 280,
     "magic_defense": 540,
     "mental_power": 720,
-    "price": 222240,
+    "price": 25591,
     "shop_weight": 3
   },
   {
@@ -1751,7 +1751,7 @@
     "physical_damage": 560,
     "magic_defense": 1080,
     "mental_power": 1440,
-    "price": 555600,
+    "price": 44346,
     "shop_weight": 1
   },
   {
@@ -1766,7 +1766,7 @@
     "physical_damage": 1200,
     "magic_defense": 2300,
     "mental_power": 2900,
-    "price": 1307300,
+    "price": 74101,
     "shop_weight": 0.3
   },
   {
@@ -1781,7 +1781,7 @@
     "physical_damage": 2500,
     "magic_defense": 4800,
     "mental_power": 6000,
-    "price": 2948900,
+    "price": 120725,
     "shop_weight": 0.1
   },
   {
@@ -1796,7 +1796,7 @@
     "physical_damage": 2800,
     "magic_defense": 5200,
     "mental_power": 6500,
-    "price": 3183850,
+    "price": 126407,
     "shop_weight": 0.1
   }
 ]

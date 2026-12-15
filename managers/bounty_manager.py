@@ -52,9 +52,11 @@ class BountyManager:
         }
     }
 
-    def __init__(self, db: DataBase, storage_ring_manager: Optional["StorageRingManager"] = None):
+    def __init__(self, db: DataBase, storage_ring_manager: Optional["StorageRingManager"] = None,
+                 config_manager=None):
         self.db = db
         self.storage_ring_manager = storage_ring_manager
+        self.config_manager = config_manager      # v7.4：读 level_config 按境界算悬赏奖励
         self._bounty_cache: Dict[str, Dict] = {}
         self.difficulties: Dict[str, dict] = {}
         self.templates_by_id: Dict[int, dict] = {}
@@ -129,24 +131,43 @@ class BountyManager:
 
         plan = self._get_difficulty_plan(player.level_index)
         bounties: List[dict] = []
+        used_ids = set()
         for diff in plan:
-            entry = self._build_bounty_entry(diff, player)
+            entry = self._build_bounty_entry(diff, player, exclude_ids=used_ids)
             if entry:
                 bounties.append(entry)
+                used_ids.add(entry["id"])
 
         self._set_cached_bounties(player.user_id, bounties)
         return bounties
 
     def _get_difficulty_plan(self, level_index: int) -> List[str]:
-        plan = ["easy", "normal"]
-        if level_index >= 7:
-            plan.append("hard")
-        if level_index >= 12:
-            plan.append("elite")
-        return [diff for diff in plan if diff in self.difficulties]
+        """v7.4：按玩家境界只发**当前能做的最高两档**（不再给高境界塞 F 级巡山）。"""
+        avail = [
+            (key, int(cfg.get("min_level", 0) or 0))
+            for key, cfg in self.difficulties.items()
+        ]
+        avail.sort(key=lambda x: x[1])
+        unlocked = [key for key, need in avail if level_index >= need]
+        if not unlocked:
+            return avail[:1] and [avail[0][0]] or []
+        top2 = unlocked[-2:]
+        if len(top2) == 1:
+            top2 = [top2[0], top2[0]]      # 只有一档可用时，同一档抽两条不同模板
+        return top2
 
-    def _pick_template(self, difficulty: str) -> Optional[dict]:
-        templates = self.templates_by_diff.get(difficulty)
+    def _template_available(self, template: dict, level_index: int) -> bool:
+        """v7.4：模板自带 min_level（秘境/押镖类任务要求对应玩法已开放）。"""
+        return level_index >= int(template.get("min_level", 0) or 0)
+
+    def _pick_template(self, difficulty: str, level_index: int = None,
+                       exclude_ids: Optional[set] = None) -> Optional[dict]:
+        templates = list(self.templates_by_diff.get(difficulty) or [])
+        if level_index is not None:
+            templates = [t for t in templates if self._template_available(t, level_index)]
+        if exclude_ids:
+            filtered = [t for t in templates if t.get("id") not in exclude_ids]
+            templates = filtered or templates
         if not templates:
             return None
         total = sum(max(1, tpl.get("weight", 1)) for tpl in templates)
@@ -158,8 +179,9 @@ class BountyManager:
                 return tpl
         return templates[0]
 
-    def _build_bounty_entry(self, difficulty: str, player: Player) -> Optional[dict]:
-        template = self._pick_template(difficulty)
+    def _build_bounty_entry(self, difficulty: str, player: Player,
+                            exclude_ids: Optional[set] = None) -> Optional[dict]:
+        template = self._pick_template(difficulty, player.level_index, exclude_ids)
         if not template:
             return None
         diff_cfg = self.difficulties.get(difficulty, {})
@@ -181,16 +203,43 @@ class BountyManager:
             "item_table": template.get("item_table", "gather")
         }
 
+    def _exp_needed_at(self, level_index: int) -> int:
+        """该境界的突破需求（读 level_config；取不到返回 0）。"""
+        try:
+            level_data = self.config_manager.get_level_data() if self.config_manager else []
+            if not level_data:
+                return 0
+            idx = min(max(0, int(level_index or 0)), len(level_data) - 1)
+            need = int(level_data[idx].get("exp_needed", 0) or 0)
+            if need <= 0 and len(level_data) > 1:      # 炼气一层 need=0 → 用下一层
+                need = int(level_data[1].get("exp_needed", 0) or 0)
+            return need
+        except Exception:
+            return 0
+
     def _calculate_reward(self, template: dict, diff_cfg: dict, player: Player, target: int) -> Dict[str, int]:
-        base_reward = template.get("reward", {"stone": 200, "exp": 2000})
-        stone = base_reward.get("stone", 0)
-        exp = base_reward.get("exp", 0)
-        level_bonus = 1 + max(0, player.level_index - 3) * 0.06
+        """v7.4：奖励 = 当前境界突破需求的百分比。
+
+        exp   = max(2000, round(exp_needed[level] × tier_ratio × progress_factor))
+        stone = max(200,  round(exp × 0.35))
+        progress_factor = 步数 / 模板最少步数（1.0–2.0，步数越多给越多）
+
+        原实现是模板写死 2200~9000 × (1+等级×0.06)，高境界玩家做一次只得几万，
+        对比亿级突破需求等于白干 —— 所以整体改为按境界百分比。
+        """
+        base_reward = template.get("reward", {"stone": 200, "exp": 2000}) or {}
+        tier_ratio = diff_cfg.get("tier_ratio")
+        if tier_ratio is None:                      # 兼容旧配置：无 tier_ratio 时用 exp_scale 折算
+            tier_ratio = 0.15 * float(diff_cfg.get("exp_scale", 1.0) or 1.0)
         progress_factor = max(1, target) / max(1, template.get("min_target", 1))
-        stone_scale = diff_cfg.get("stone_scale", 1.0)
-        exp_scale = diff_cfg.get("exp_scale", 1.0)
-        final_stone = int(stone * stone_scale * progress_factor * level_bonus)
-        final_exp = int(exp * exp_scale * progress_factor * level_bonus)
+        need = self._exp_needed_at(getattr(player, "level_index", 0))
+        if need <= 0:
+            # 没有境界数据时回落到模板旧口径
+            exp = int(base_reward.get("exp", 0) * float(diff_cfg.get("exp_scale", 1.0) or 1.0) * progress_factor)
+            stone = int(base_reward.get("stone", 0) * float(diff_cfg.get("stone_scale", 1.0) or 1.0) * progress_factor)
+            return {"stone": max(0, stone), "exp": max(0, exp)}
+        final_exp = max(2000, int(round(need * float(tier_ratio) * progress_factor)))
+        final_stone = max(200, int(round(final_exp * 0.35)))
         return {"stone": final_stone, "exp": final_exp}
 
     def _calculate_time_limit(self, template: dict, target: int) -> int:

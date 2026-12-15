@@ -76,17 +76,22 @@ class SpiritFarmHandlers:
     async def handle_plant(self, player: Player, event: MessageEvent, herb_name: str = ""):
         """种植灵草"""
         if not herb_name.strip():
-            yield event.plain_result(
-                "🌱 可种植的灵草\n"
-                "━━━━━━━━━━━━━━━\n"
-                "灵草 - 1小时 (修为+500)\n"
-                "血灵草 - 2小时 (修为+1500)\n"
-                "冰心草 - 4小时 (修为+4000)\n"
-                "火焰花 - 8小时 (修为+10000)\n"
-                "九叶灵芝 - 24小时 (修为+30000)\n"
-                "━━━━━━━━━━━━━━━\n"
-                "💡 使用 /种植 <灵草名> 或 /种植 <灵草名><数量> 或 /种植 <灵草名> <数量>"
-            )
+            herbs = getattr(self.mgr, "herbs", {}) or {}
+            rows = self.mgr.list_seeds() if hasattr(self.mgr, "list_seeds") else []
+            by_rank = {}
+            for r in rows:
+                by_rank.setdefault(r["rank"], []).append(r)
+            lines = [f"🌱 可种植清单（共 {len(herbs)} 种，各种材料都能种）", "━━━━━━━━━━━━━━━"]
+            for rk in ("黄阶", "玄阶", "地阶", "天阶"):
+                items = by_rank.get(rk) or []
+                if not items:
+                    continue
+                sample = "、".join(x["name"] for x in items[:6])
+                lines.append(f"【{rk}】{len(items)} 种 · 例：{sample}")
+            lines.append("━━━━━━━━━━━━━━━")
+            lines.append("💡 /种植 <材料名> [数量] 下种（种子＝材料本体，从储物戒扣）")
+            lines.append("💡 没有种子？/种子商店 【品阶】 或 /买种子 <材料名> <数量>")
+            yield event.plain_result("\n".join(lines))
             return
         
         # 解析数量后缀
@@ -122,4 +127,51 @@ class SpiritFarmHandlers:
     async def handle_upgrade_farm(self, player: Player, event: MessageEvent):
         """升级灵田"""
         success, msg = await self.mgr.upgrade_farm(player)
+        yield event.plain_result(msg)
+
+    # ===== v7.4 种子商店 =====
+
+    @player_required
+    async def handle_seed_shop(self, player: Player, event: MessageEvent, arg: str = ""):
+        """/种子商店 [品阶|关键词]"""
+        arg = (arg or "").strip()
+        rows = self.mgr.list_seeds(rank=arg)
+        if not rows and arg:
+            rows = self.mgr.list_seeds(keyword=arg)
+        if not rows:
+            yield event.plain_result(f"❌ 没有找到与【{arg}】匹配的种子。发 /种子商店 看全部品阶。")
+            return
+        lines = [f"🌰【种子商店】{('· ' + arg) if arg else '· 全部品阶'}", "━━━━━━━━━━━━━━━"]
+        for r in rows[:24]:
+            lines.append(
+                f"{r['name']}（{r['rank']}）{r['price']:,} 灵石/颗 · "
+                f"{r['grow_minutes']} 分钟熟 · 修为+{r['exp_yield']:,}"
+            )
+        if len(rows) > 24:
+            lines.append(f"…共 {len(rows)} 种，用 /种子商店 黄阶|玄阶|地阶|天阶 或 /种子商店 <关键词> 缩小范围")
+        lines.append("━━━━━━━━━━━━━━━")
+        lines.append("💡 /买种子 <材料名> <数量>（种子＝材料本体，买完直接 /种植）")
+        yield event.plain_result("\n".join(lines))
+
+    @player_required
+    async def handle_buy_seed(self, player: Player, event: MessageEvent, arg: str = ""):
+        """/买种子 <材料名> [数量]"""
+        arg = (arg or "").strip()
+        if not arg:
+            yield event.plain_result("用法：/买种子 <材料名> [数量]，例如 /买种子 万古铁 3\n💡 /种子商店 查看可买种子")
+            return
+        import re
+        match = re.match(r"(.*?)(\d+)$", arg)
+        if match:
+            name = match.group(1).strip()
+            count = max(1, int(match.group(2)))
+        else:
+            parts = arg.split()
+            if len(parts) == 2 and parts[1].isdigit():
+                name = parts[0].strip()
+                count = max(1, int(parts[1]))
+            else:
+                name = arg
+                count = 1
+        success, msg = await self.mgr.buy_seed(player, name, count)
         yield event.plain_result(msg)

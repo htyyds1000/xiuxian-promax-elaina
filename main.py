@@ -197,6 +197,8 @@ CMD_SPIRIT_FARM_CREATE = "开垦灵田"
 CMD_SPIRIT_FARM_PLANT = "种植"
 CMD_SPIRIT_FARM_HARVEST = "收获"
 CMD_SPIRIT_FARM_UPGRADE = "升级灵田"
+CMD_SEED_SHOP = "种子商店"
+CMD_BUY_SEED = "买种子"
 CMD_DUAL_CULT_REQUEST = "双修"
 CMD_DUAL_CULT_ACCEPT = "接受双修"
 CMD_DUAL_CULT_REJECT = "拒绝双修"
@@ -266,7 +268,8 @@ class XiuXianPlugin(Star):
         self.rift_mgr = RiftManager(self.db, self.config_manager, self.storage_ring_mgr)
         self.rank_mgr = RankingManager(self.db, self.combat_mgr, self.config_manager)
         self.adventure_mgr = AdventureManager(self.db, self.storage_ring_mgr)
-        self.alchemy_mgr = AlchemyManager(self.db, self.config_manager, self.storage_ring_mgr)
+        self.alchemy_mgr = AlchemyManager(self.db, self.config_manager, self.storage_ring_mgr,
+                                          config=self.config)
         self.impart_mgr = ImpartManager(self.db)
 
         # ===== 功能处理器 =====
@@ -284,7 +287,8 @@ class XiuXianPlugin(Star):
         self.nickname_handler = NicknameHandler(self.db)
 
         self.bank_mgr = BankManager(self.db, self.config)
-        self.bounty_mgr = BountyManager(self.db, self.storage_ring_mgr)
+        self.bounty_mgr = BountyManager(self.db, self.storage_ring_mgr,
+                                        config_manager=self.config_manager)
         self.bank_handlers = BankHandlers(self.db, self.bank_mgr)
         self.bounty_handlers = BountyHandlers(self.db, self.bounty_mgr)
 
@@ -293,7 +297,8 @@ class XiuXianPlugin(Star):
 
         self.blessed_land_mgr = BlessedLandManager(self.db)
         self.blessed_land_handlers = BlessedLandHandlers(self.db, self.blessed_land_mgr)
-        self.spirit_farm_mgr = SpiritFarmManager(self.db, self.storage_ring_mgr)
+        self.spirit_farm_mgr = SpiritFarmManager(self.db, self.storage_ring_mgr,
+                                                 config=self.config, config_manager=self.config_manager)
         self.spirit_farm_handlers = SpiritFarmHandlers(self.db, self.spirit_farm_mgr)
         self.dual_cult_mgr = DualCultivationManager(self.db)
         self.dual_cult_handlers = DualCultivationHandlers(self.db, self.dual_cult_mgr)
@@ -305,7 +310,13 @@ class XiuXianPlugin(Star):
         self.robbery_handlers = RobberyHandlers(self.db, self.robbery_mgr)
         self.daily_task_mgr = DailyTaskManager(self.db)
         self.daily_task_handlers = DailyTaskHandlers(self.db, self.daily_task_mgr, self.storage_ring_mgr)
-        self.world_boss_mgr = WorldBossManager(self.db, self.config_manager, self.storage_ring_mgr)
+        self.world_boss_mgr = WorldBossManager(self.db, self.config_manager, self.storage_ring_mgr,
+                                               config=self.config)
+        # v7.4：把插件配置注入 CombatManager（PVP 回合数上限等）
+        try:
+            CombatManager.set_config(self.config)
+        except Exception:
+            pass
         self.world_boss_handlers = WorldBossHandlers(self.db, self.world_boss_mgr)
         self.reinc_mgr = ReincarnationManager(self.db, self.config_manager, self.storage_ring_mgr)
         self.reinc_handlers = ReincarnationHandlers(self.db, self.reinc_mgr)
@@ -323,7 +334,7 @@ class XiuXianPlugin(Star):
         self.demon_handlers.context = self.context
 
         # v6.5 灵兽系统
-        self.pet_mgr = PetManager(self.db, self.storage_ring_mgr)
+        self.pet_mgr = PetManager(self.db, self.storage_ring_mgr, config=self.config)
         self.pet_handlers = PetHandlers(self.db, self.pet_mgr)
 
         # v3.26.0 镇妖塔 & 功德善堂
@@ -343,7 +354,9 @@ class XiuXianPlugin(Star):
 
         # v3.29.0 云游商人
         from .managers.wander_merchant_manager import WanderMerchantManager
-        self.wmerch_mgr = WanderMerchantManager(self.db, self.storage_ring_mgr, self.pill_handler.pill_manager)
+        self.wmerch_mgr = WanderMerchantManager(self.db, self.storage_ring_mgr,
+                                               self.pill_handler.pill_manager,
+                                               config_manager=self.config_manager)
 
         # v3.30.0 段位天梯
         from .managers.ladder_manager import LadderManager
@@ -647,7 +660,13 @@ class XiuXianPlugin(Star):
 
 
     async def _schedule_boss_spawn(self):
-        """v6.19 世界Boss调度（全自动）：每周随机 3 次 + 15 分钟预告"""
+        """世界Boss调度。
+
+        v6.19：每周随机 3 次 + 15 分钟预告。
+        v7.4：默认改为**常驻模式**（`WORLD_BOSS_CONFIG.PERMANENT=true`）——
+              没有存活 Boss 就立刻刷一只，击杀后立即补刷，无次数上限；
+              原"每周 3 次"计划仅在关掉开关时保留。
+        """
         while True:
             try:
                 await self.db.ensure_connection()
@@ -664,10 +683,27 @@ class XiuXianPlugin(Star):
                         await self.db.conn.commit()
                         logger.info("【修仙插件】清理了超时未击杀的世界Boss")
 
+                # 历史行裁剪：只留最近 50 条（常驻模式刷新频繁，防表膨胀）
+                try:
+                    await self.db.conn.execute(
+                        "DELETE FROM world_boss WHERE boss_id NOT IN "
+                        "(SELECT boss_id FROM world_boss ORDER BY boss_id DESC LIMIT 50)")
+                    await self.db.conn.commit()
+                except Exception:
+                    pass
+
                 # 已有存活 Boss 则不调度
                 async with self.db.conn.execute("SELECT boss_id FROM world_boss WHERE status=1") as cur:
                     if await cur.fetchone():
                         continue
+
+                # ===== v7.4 常驻模式：没有存活 Boss 就直接刷（击杀即刷的兜底）=====
+                if getattr(self.world_boss_mgr, "permanent", False):
+                    success, msg = await self.world_boss_mgr.spawn_boss()
+                    if success:
+                        logger.info("【修仙插件】世界Boss常驻刷新")
+                        await self._broadcast_world_boss_spawn(msg)
+                    continue
 
                 # 本周调度计划
                 plan_str = await self.db.ext.get_system_config("boss_week_plan")
@@ -1703,6 +1739,11 @@ class XiuXianPlugin(Star):
     async def handle_blessed_land_collect(self, event: MessageEvent):
         async for r in self.blessed_land_handlers.handle_collect(event): yield r
 
+    @filter.command("一键升级洞天", "洞天一键升到满级（费用一次扣清）")
+    @require_whitelist
+    async def handle_blessed_land_upgrade_all(self, event: MessageEvent):
+        async for r in self.blessed_land_handlers.handle_upgrade_all(event): yield r
+
     @filter.command(CMD_BLESSED_LAND_ADVANCE, "进阶洞天")
     @require_whitelist
     async def handle_blessed_land_advance(self, event: MessageEvent, target_type: str = "0"):
@@ -1742,6 +1783,17 @@ class XiuXianPlugin(Star):
     @require_whitelist
     async def handle_spirit_farm_upgrade(self, event: MessageEvent):
         async for r in self.spirit_farm_handlers.handle_upgrade_farm(event): yield r
+
+    # ===== v7.4 种子商店（种子＝材料本体，万物可种）=====
+    @filter.command(CMD_SEED_SHOP, "种子商店：查看/购买可种种子")
+    @require_whitelist
+    async def handle_seed_shop(self, event: MessageEvent, arg: str = ""):
+        async for r in self.spirit_farm_handlers.handle_seed_shop(event, arg): yield r
+
+    @filter.command(CMD_BUY_SEED, "买种子 <材料名> [数量]")
+    @require_whitelist
+    async def handle_buy_seed(self, event: MessageEvent, arg: str = ""):
+        async for r in self.spirit_farm_handlers.handle_buy_seed(event, arg): yield r
 
     # ===== 双修 =====
     @filter.command(CMD_DUAL_CULT_REQUEST, "发起双修")
@@ -2079,7 +2131,35 @@ class XiuXianPlugin(Star):
             pass
 
     # ===== v6.5.1 新增：放生与吞噬 =====
-    @filter.command("放生灵兽", "清空当前灵兽，以便契约新的")
+    @filter.command("一键喂养灵兽", "喂到本级升满（升 1 级），不用连点")
+    @require_whitelist
+    async def handle_feed_all_pet(self, event: MessageEvent):
+        before = None
+        p0 = await self.db.get_player_by_id(event.get_sender_id())
+        if p0:
+            pet0 = await self.pet_mgr.get_pet(p0.user_id)
+            before = pet0["level"] if pet0 else 0
+        async for r in self.pet_handlers.handle_feed_all(event): yield r
+        try:
+            p1 = await self.db.get_player_by_id(event.get_sender_id())
+            pet1 = await self.pet_mgr.get_pet(p1.user_id) if p1 else None
+            if pet1 and before is not None and pet1["level"] > before:
+                tmsg = await self.title_hooks.bump_value(p1, "pet_level", pet1["level"])
+                if tmsg: yield event.plain_result(tmsg)
+        except Exception:
+            pass
+
+    @filter.command("灵兽换养", "切换出战灵兽（各只等级/经验保留）")
+    @require_whitelist
+    async def handle_swap_pet(self, event: MessageEvent, arg: str = ""):
+        async for r in self.pet_handlers.handle_swap_pet(event, arg): yield r
+
+    @filter.command("灵兽转移等级", "把一只灵兽的等级转给另一只（每日限次）")
+    @require_whitelist
+    async def handle_transfer_pet(self, event: MessageEvent, arg: str = ""):
+        async for r in self.pet_handlers.handle_transfer_pet(event, arg): yield r
+
+    @filter.command("放生灵兽", "放生当前出战灵兽，腾出栏位")
     @require_whitelist
     async def handle_release_pet(self, event: MessageEvent):
         async for r in self.pet_handlers.handle_release(event): yield r
@@ -5081,9 +5161,19 @@ _BUTTON_MAP = {
     "回忆录": [["我的信息", "仙谱"], ["修仙帮助"]],
     "仙谱": [["境界排行", "战力排行"], ["我的信息"]],
     "我的称号": [["称号图鉴", "佩戴称号"], ["我的信息", "修仙帮助"]],
-    "我的灵兽": [["灵兽出战", "灵兽派遣"], ["我的信息", "修仙帮助"]],
-    "我的灵田": [["种植", "收获"], ["施肥", "修仙帮助"]],
-    "我的洞天": [["洞天收取", "升级洞天"], ["洞天装修", "修仙帮助"]],
+    "我的灵兽": [["一键喂养灵兽", "灵兽换养", "灵兽派遣"], ["灵兽出战", "我的信息", "修仙帮助"]],
+    "喂养灵兽": [["一键喂养灵兽", "我的灵兽"], ["灵兽换养", "灵兽派遣"]],
+    "一键喂养灵兽": [["喂养灵兽", "我的灵兽"], ["灵兽换养", "灵兽出战"]],
+    "灵兽换养": [["我的灵兽", "一键喂养灵兽"], ["灵兽转移等级", "灵兽派遣"]],
+    "灵兽转移等级": [["我的灵兽", "灵兽换养"], ["一键喂养灵兽"]],
+    "我的灵田": [["种植", "收获"], ["种子商店", "修仙帮助"]],
+    "种子商店": [["买种子", "种植", "我的灵田"], ["收获", "我的信息", "修仙帮助"]],
+    "买种子": [["种子商店", "种植", "我的灵田"]],
+    "种植": [["种子商店", "收获", "我的灵田"]],
+    "收获": [["种子商店", "种植", "我的灵田"]],
+    "我的洞天": [["洞天收取", "升级洞天"], ["一键升级洞天", "洞天装修"]],
+    "升级洞天": [["一键升级洞天", "洞天收取"], ["我的洞天"]],
+    "一键升级洞天": [["我的洞天", "洞天收取"], ["洞天装修"]],
 }
 
 

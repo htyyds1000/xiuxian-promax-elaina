@@ -3,42 +3,100 @@
   "rifts": [
     {
       "id": 1,
-      "name": "青云秘境",
-      "level": 2,
+      "name": "玄冰地宫",
+      "level": 1,
+      "required_level": 10,
+      "realms": "筑基 · 金丹",
+      "duration": 1200,
       "exp_range": [
-        100,
-        500
+        6000,
+        9400
       ],
       "gold_range": [
-        50,
-        200
+        2400,
+        3800
       ]
     },
     {
       "id": 2,
-      "name": "幽冥鬼域",
-      "level": 5,
+      "name": "星陨魔渊",
+      "level": 2,
+      "required_level": 16,
+      "realms": "元婴 · 化神",
+      "duration": 1500,
       "exp_range": [
-        500,
-        2000
+        288000,
+        450000
       ],
       "gold_range": [
-        200,
-        800
+        115200,
+        180000
       ]
     },
     {
       "id": 3,
-      "name": "太古遗迹",
-      "level": 10,
+      "name": "九幽炼狱",
+      "level": 3,
+      "required_level": 22,
+      "realms": "炼虚 · 合体",
+      "duration": 1800,
       "exp_range": [
-        5000,
-        10000
+        5280000,
+        8250000
       ],
       "gold_range": [
-        1000,
-        5000
+        2112000,
+        3300000
+      ]
+    },
+    {
+      "id": 4,
+      "name": "大罗天宫",
+      "level": 4,
+      "required_level": 28,
+      "realms": "大乘 · 渡劫",
+      "duration": 1800,
+      "exp_range": [
+        15840000,
+        24750000
+      ],
+      "gold_range": [
+        6336000,
+        9900000
+      ]
+    },
+    {
+      "id": 5,
+      "name": "太虚仙境",
+      "level": 5,
+      "required_level": 32,
+      "realms": "地仙 · 天仙",
+      "duration": 1800,
+      "exp_range": [
+        33120000,
+        51750000
+      ],
+      "gold_range": [
+        13248000,
+        20700000
+      ]
+    },
+    {
+      "id": 6,
+      "name": "混元道场",
+      "level": 6,
+      "required_level": 34,
+      "realms": "大罗金仙 · 混元大罗金仙",
+      "duration": 1800,
+      "exp_range": [
+        48000000,
+        75000000
+      ],
+      "gold_range": [
+        19200000,
+        30000000
       ]
     }
-  ]
+  ],
+  "daily_explores": 0
 }

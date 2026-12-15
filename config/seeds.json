@@ -1,0 +1,1394 @@
+{
+  "噬魂铁": {
+    "rank": "地阶",
+    "price": 4955,
+    "grow_time": 3600,
+    "exp_yield": 8000,
+    "gold_yield": 800,
+    "wither_time": 172800
+  },
+  "轮回骨": {
+    "rank": "黄阶",
+    "price": 47,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "龙渊液": {
+    "rank": "黄阶",
+    "price": 159,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "鸿蒙草": {
+    "rank": "地阶",
+    "price": 4463,
+    "grow_time": 3600,
+    "exp_yield": 8000,
+    "gold_yield": 800,
+    "wither_time": 172800
+  },
+  "噬魂草": {
+    "rank": "黄阶",
+    "price": 117,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "灭世石": {
+    "rank": "黄阶",
+    "price": 149,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "造化液": {
+    "rank": "黄阶",
+    "price": 159,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "两仪皮": {
+    "rank": "黄阶",
+    "price": 134,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "造化皮": {
+    "rank": "黄阶",
+    "price": 182,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "四象石": {
+    "rank": "玄阶",
+    "price": 300,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "太虚骨": {
+    "rank": "玄阶",
+    "price": 1474,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "灭世皮": {
+    "rank": "黄阶",
+    "price": 163,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "八卦皮": {
+    "rank": "玄阶",
+    "price": 1024,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "混元骨": {
+    "rank": "玄阶",
+    "price": 1093,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "噬魂骨": {
+    "rank": "黄阶",
+    "price": 88,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "八卦星辰沙皮": {
+    "rank": "黄阶",
+    "price": 167,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "焚天石": {
+    "rank": "黄阶",
+    "price": 132,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "无极液": {
+    "rank": "玄阶",
+    "price": 760,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "紫电草": {
+    "rank": "地阶",
+    "price": 5907,
+    "grow_time": 3600,
+    "exp_yield": 8000,
+    "gold_yield": 800,
+    "wither_time": 172800
+  },
+  "破军骨": {
+    "rank": "黄阶",
+    "price": 172,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "四象骨": {
+    "rank": "玄阶",
+    "price": 170,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "乾坤铁": {
+    "rank": "黄阶",
+    "price": 192,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "八卦月华石皮": {
+    "rank": "玄阶",
+    "price": 1336,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "诛仙铁": {
+    "rank": "玄阶",
+    "price": 1024,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "寂灭液": {
+    "rank": "地阶",
+    "price": 5888,
+    "grow_time": 3600,
+    "exp_yield": 8000,
+    "gold_yield": 800,
+    "wither_time": 172800
+  },
+  "轮回血灵芝骨": {
+    "rank": "黄阶",
+    "price": 93,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "破军地火液": {
+    "rank": "玄阶",
+    "price": 310,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "山河皮": {
+    "rank": "玄阶",
+    "price": 1138,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "龙渊骨": {
+    "rank": "黄阶",
+    "price": 53,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "噬魂石": {
+    "rank": "黄阶",
+    "price": 104,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "九天草": {
+    "rank": "黄阶",
+    "price": 12,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "太极草": {
+    "rank": "黄阶",
+    "price": 106,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "山河草": {
+    "rank": "黄阶",
+    "price": 156,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "轮回液": {
+    "rank": "黄阶",
+    "price": 83,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "幽冥草": {
+    "rank": "天阶",
+    "price": 19560,
+    "grow_time": 7200,
+    "exp_yield": 30000,
+    "gold_yield": 6000,
+    "wither_time": 172800
+  },
+  "造化骨": {
+    "rank": "黄阶",
+    "price": 127,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "焚天铁": {
+    "rank": "黄阶",
+    "price": 168,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "轮回地火液": {
+    "rank": "黄阶",
+    "price": 77,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "混沌皮": {
+    "rank": "地阶",
+    "price": 4551,
+    "grow_time": 3600,
+    "exp_yield": 8000,
+    "gold_yield": 800,
+    "wither_time": 172800
+  },
+  "星辰皮": {
+    "rank": "黄阶",
+    "price": 54,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "龙渊草": {
+    "rank": "地阶",
+    "price": 1815,
+    "grow_time": 3600,
+    "exp_yield": 8000,
+    "gold_yield": 800,
+    "wither_time": 172800
+  },
+  "轮回皮": {
+    "rank": "地阶",
+    "price": 1470,
+    "grow_time": 3600,
+    "exp_yield": 8000,
+    "gold_yield": 800,
+    "wither_time": 172800
+  },
+  "混元皮": {
+    "rank": "黄阶",
+    "price": 42,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "紫电幽冥草草": {
+    "rank": "地阶",
+    "price": 5298,
+    "grow_time": 3600,
+    "exp_yield": 8000,
+    "gold_yield": 800,
+    "wither_time": 172800
+  },
+  "龙渊幽冥草骨": {
+    "rank": "黄阶",
+    "price": 188,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "破军皮": {
+    "rank": "黄阶",
+    "price": 132,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "紫电星辰沙草": {
+    "rank": "玄阶",
+    "price": 780,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "星辰精铁液": {
+    "rank": "黄阶",
+    "price": 131,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "两仪石": {
+    "rank": "黄阶",
+    "price": 24,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "混元石": {
+    "rank": "黄阶",
+    "price": 25,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "寒霜仙露液": {
+    "rank": "黄阶",
+    "price": 77,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "造化凤血皮": {
+    "rank": "黄阶",
+    "price": 53,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "长生石": {
+    "rank": "地阶",
+    "price": 4169,
+    "grow_time": 3600,
+    "exp_yield": 8000,
+    "gold_yield": 800,
+    "wither_time": 172800
+  },
+  "日月骨": {
+    "rank": "玄阶",
+    "price": 1460,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "造化血灵芝皮": {
+    "rank": "黄阶",
+    "price": 51,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "紫电皮": {
+    "rank": "黄阶",
+    "price": 48,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "寒霜铁": {
+    "rank": "玄阶",
+    "price": 1260,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "龙渊皮": {
+    "rank": "黄阶",
+    "price": 29,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "混沌雷霆木皮": {
+    "rank": "黄阶",
+    "price": 67,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "灭世仙露皮": {
+    "rank": "地阶",
+    "price": 4099,
+    "grow_time": 3600,
+    "exp_yield": 8000,
+    "gold_yield": 800,
+    "wither_time": 172800
+  },
+  "噬魂星辰沙石": {
+    "rank": "黄阶",
+    "price": 143,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "九幽骨": {
+    "rank": "玄阶",
+    "price": 660,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "星辰草": {
+    "rank": "黄阶",
+    "price": 142,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "四象草": {
+    "rank": "玄阶",
+    "price": 1380,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "幽冥石": {
+    "rank": "黄阶",
+    "price": 120,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "紫电雷霆木草": {
+    "rank": "黄阶",
+    "price": 99,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "无极石": {
+    "rank": "黄阶",
+    "price": 142,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "星辰幽冥草液": {
+    "rank": "黄阶",
+    "price": 89,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "龙渊石": {
+    "rank": "玄阶",
+    "price": 520,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "破军草": {
+    "rank": "黄阶",
+    "price": 21,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "诛仙骨": {
+    "rank": "黄阶",
+    "price": 133,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "乾坤石": {
+    "rank": "玄阶",
+    "price": 1165,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "寒霜骨": {
+    "rank": "玄阶",
+    "price": 1229,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "九幽铁": {
+    "rank": "黄阶",
+    "price": 127,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "万古骨": {
+    "rank": "玄阶",
+    "price": 1423,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "混元凤血石": {
+    "rank": "黄阶",
+    "price": 12,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "星辰陨铁液": {
+    "rank": "黄阶",
+    "price": 171,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "青锋骨": {
+    "rank": "黄阶",
+    "price": 31,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "无极皮": {
+    "rank": "黄阶",
+    "price": 165,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "寂灭石": {
+    "rank": "地阶",
+    "price": 4419,
+    "grow_time": 3600,
+    "exp_yield": 8000,
+    "gold_yield": 800,
+    "wither_time": 172800
+  },
+  "寒霜精铁铁": {
+    "rank": "黄阶",
+    "price": 91,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "鸿蒙皮": {
+    "rank": "玄阶",
+    "price": 500,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "无极陨铁皮": {
+    "rank": "玄阶",
+    "price": 200,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "紫电龙骨液·1": {
+    "rank": "地阶",
+    "price": 5037,
+    "grow_time": 3600,
+    "exp_yield": 8000,
+    "gold_yield": 800,
+    "wither_time": 172800
+  },
+  "日月草": {
+    "rank": "黄阶",
+    "price": 46,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "长生草": {
+    "rank": "黄阶",
+    "price": 43,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "太极极冰草": {
+    "rank": "黄阶",
+    "price": 169,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "万古铁": {
+    "rank": "玄阶",
+    "price": 1265,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "太极龙骨草": {
+    "rank": "玄阶",
+    "price": 160,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "鸿蒙雷霆木液": {
+    "rank": "黄阶",
+    "price": 143,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "造化草": {
+    "rank": "玄阶",
+    "price": 520,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "破军陨铁液": {
+    "rank": "玄阶",
+    "price": 890,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "噬魂皮": {
+    "rank": "玄阶",
+    "price": 1409,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "寒霜月华石骨": {
+    "rank": "黄阶",
+    "price": 77,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "青锋铁": {
+    "rank": "黄阶",
+    "price": 114,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "太虚铁": {
+    "rank": "黄阶",
+    "price": 192,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "乾坤骨": {
+    "rank": "玄阶",
+    "price": 1149,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "诛仙皮": {
+    "rank": "玄阶",
+    "price": 1316,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "幽冥骨": {
+    "rank": "玄阶",
+    "price": 1047,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "两仪血灵芝皮": {
+    "rank": "黄阶",
+    "price": 118,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "无极铁": {
+    "rank": "玄阶",
+    "price": 1281,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "九天骨": {
+    "rank": "地阶",
+    "price": 3186,
+    "grow_time": 3600,
+    "exp_yield": 8000,
+    "gold_yield": 800,
+    "wither_time": 172800
+  },
+  "混元铁": {
+    "rank": "天阶",
+    "price": 10581,
+    "grow_time": 7200,
+    "exp_yield": 30000,
+    "gold_yield": 6000,
+    "wither_time": 172800
+  },
+  "长生皮": {
+    "rank": "黄阶",
+    "price": 183,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "诛仙草": {
+    "rank": "黄阶",
+    "price": 161,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "青锋陨铁液": {
+    "rank": "天阶",
+    "price": 23441,
+    "grow_time": 7200,
+    "exp_yield": 30000,
+    "gold_yield": 6000,
+    "wither_time": 172800
+  },
+  "焚天草": {
+    "rank": "黄阶",
+    "price": 65,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "青锋星辰沙铁": {
+    "rank": "玄阶",
+    "price": 110,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "星辰铁": {
+    "rank": "地阶",
+    "price": 2399,
+    "grow_time": 3600,
+    "exp_yield": 8000,
+    "gold_yield": 800,
+    "wither_time": 172800
+  },
+  "诛仙龙骨骨": {
+    "rank": "黄阶",
+    "price": 185,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "八卦日曜晶皮": {
+    "rank": "地阶",
+    "price": 5925,
+    "grow_time": 3600,
+    "exp_yield": 8000,
+    "gold_yield": 800,
+    "wither_time": 172800
+  },
+  "诛仙龙骨铁": {
+    "rank": "地阶",
+    "price": 3159,
+    "grow_time": 3600,
+    "exp_yield": 8000,
+    "gold_yield": 800,
+    "wither_time": 172800
+  },
+  "太虚草": {
+    "rank": "黄阶",
+    "price": 27,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "龙渊月华石石": {
+    "rank": "黄阶",
+    "price": 183,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "混元神木心铁": {
+    "rank": "黄阶",
+    "price": 46,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "寒霜皮": {
+    "rank": "黄阶",
+    "price": 108,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "幽冥月华石液·1": {
+    "rank": "黄阶",
+    "price": 12,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "无极骨": {
+    "rank": "地阶",
+    "price": 3957,
+    "grow_time": 3600,
+    "exp_yield": 8000,
+    "gold_yield": 800,
+    "wither_time": 172800
+  },
+  "寒霜龙骨液": {
+    "rank": "玄阶",
+    "price": 1413,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "四象皮": {
+    "rank": "天阶",
+    "price": 23147,
+    "grow_time": 7200,
+    "exp_yield": 30000,
+    "gold_yield": 6000,
+    "wither_time": 172800
+  },
+  "混元雷霆木骨": {
+    "rank": "黄阶",
+    "price": 81,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "轮回日曜晶皮": {
+    "rank": "玄阶",
+    "price": 310,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "噬魂幽冥草草": {
+    "rank": "地阶",
+    "price": 4955,
+    "grow_time": 3600,
+    "exp_yield": 8000,
+    "gold_yield": 800,
+    "wither_time": 172800
+  },
+  "山河铁": {
+    "rank": "玄阶",
+    "price": 1370,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "太虚星辰沙铁": {
+    "rank": "黄阶",
+    "price": 100,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "四象铁": {
+    "rank": "黄阶",
+    "price": 84,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "寂灭骨": {
+    "rank": "黄阶",
+    "price": 183,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "青锋陨铁液·1": {
+    "rank": "玄阶",
+    "price": 310,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "噬魂精铁草": {
+    "rank": "黄阶",
+    "price": 83,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "两仪幽冥草石": {
+    "rank": "黄阶",
+    "price": 98,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "鸿蒙菩提子液": {
+    "rank": "玄阶",
+    "price": 690,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "破军石": {
+    "rank": "黄阶",
+    "price": 132,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "鸿蒙骨": {
+    "rank": "黄阶",
+    "price": 93,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "噬魂血灵芝液": {
+    "rank": "玄阶",
+    "price": 930,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "九天菩提子草": {
+    "rank": "玄阶",
+    "price": 1370,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "紫电石": {
+    "rank": "黄阶",
+    "price": 166,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "太虚极冰骨": {
+    "rank": "黄阶",
+    "price": 24,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "太极铁": {
+    "rank": "黄阶",
+    "price": 105,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "寂灭皮": {
+    "rank": "黄阶",
+    "price": 83,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "太虚雷霆木草": {
+    "rank": "黄阶",
+    "price": 111,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "寒霜神木心骨": {
+    "rank": "黄阶",
+    "price": 177,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "寂灭草": {
+    "rank": "黄阶",
+    "price": 76,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "幽冥神木心骨": {
+    "rank": "黄阶",
+    "price": 54,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "龙渊精铁石": {
+    "rank": "玄阶",
+    "price": 1446,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "诛仙月华石草": {
+    "rank": "黄阶",
+    "price": 45,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "灭世草": {
+    "rank": "地阶",
+    "price": 1733,
+    "grow_time": 3600,
+    "exp_yield": 8000,
+    "gold_yield": 800,
+    "wither_time": 172800
+  },
+  "寒霜草": {
+    "rank": "玄阶",
+    "price": 1076,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "破军陨铁草": {
+    "rank": "玄阶",
+    "price": 1413,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "混沌草": {
+    "rank": "黄阶",
+    "price": 20,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "九天皮": {
+    "rank": "黄阶",
+    "price": 89,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "护府令": {
+    "rank": "玄阶",
+    "price": 3981,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "迷神香": {
+    "rank": "玄阶",
+    "price": 2627,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "照妖镜": {
+    "rank": "玄阶",
+    "price": 6034,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "强化石": {
+    "rank": "玄阶",
+    "price": 500,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "洗练石": {
+    "rank": "地阶",
+    "price": 1516,
+    "grow_time": 3600,
+    "exp_yield": 8000,
+    "gold_yield": 800,
+    "wither_time": 172800
+  },
+  "空间石": {
+    "rank": "地阶",
+    "price": 1933,
+    "grow_time": 3600,
+    "exp_yield": 8000,
+    "gold_yield": 800,
+    "wither_time": 172800
+  },
+  "冰火双生花": {
+    "rank": "天阶",
+    "price": 4441,
+    "grow_time": 43200,
+    "exp_yield": 25000,
+    "gold_yield": 8000,
+    "wither_time": 172800
+  },
+  "玄铁": {
+    "rank": "玄阶",
+    "price": 300,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "精铁": {
+    "rank": "黄阶",
+    "price": 120,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "灵石碎片": {
+    "rank": "黄阶",
+    "price": 20,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "灵兽毛皮": {
+    "rank": "黄阶",
+    "price": 260,
+    "grow_time": 900,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "星辰石": {
+    "rank": "地阶",
+    "price": 2500,
+    "grow_time": 3600,
+    "exp_yield": 8000,
+    "gold_yield": 800,
+    "wither_time": 172800
+  },
+  "秘境精华": {
+    "rank": "地阶",
+    "price": 4000,
+    "grow_time": 3600,
+    "exp_yield": 8000,
+    "gold_yield": 800,
+    "wither_time": 172800
+  },
+  "天材地宝": {
+    "rank": "天阶",
+    "price": 6500,
+    "grow_time": 7200,
+    "exp_yield": 30000,
+    "gold_yield": 6000,
+    "wither_time": 172800
+  },
+  "功法残页": {
+    "rank": "玄阶",
+    "price": 1200,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "灵兽内丹": {
+    "rank": "地阶",
+    "price": 5000,
+    "grow_time": 3600,
+    "exp_yield": 8000,
+    "gold_yield": 800,
+    "wither_time": 172800
+  },
+  "妖兽精血": {
+    "rank": "玄阶",
+    "price": 500,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "引雷符": {
+    "rank": "玄阶",
+    "price": 800,
+    "grow_time": 1800,
+    "exp_yield": 2000,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "极品洗练石": {
+    "rank": "天阶",
+    "price": 6000,
+    "grow_time": 7200,
+    "exp_yield": 30000,
+    "gold_yield": 6000,
+    "wither_time": 172800
+  },
+  "灵草": {
+    "rank": "黄阶",
+    "price": 120,
+    "grow_time": 3600,
+    "exp_yield": 500,
+    "gold_yield": 100,
+    "wither_time": 172800
+  },
+  "血灵草": {
+    "rank": "黄阶",
+    "price": 400,
+    "grow_time": 7200,
+    "exp_yield": 1500,
+    "gold_yield": 300,
+    "wither_time": 172800
+  },
+  "冰心草": {
+    "rank": "玄阶",
+    "price": 900,
+    "grow_time": 14400,
+    "exp_yield": 4000,
+    "gold_yield": 800,
+    "wither_time": 172800
+  },
+  "火焰花": {
+    "rank": "玄阶",
+    "price": 2200,
+    "grow_time": 28800,
+    "exp_yield": 10000,
+    "gold_yield": 2000,
+    "wither_time": 172800
+  },
+  "九叶灵芝": {
+    "rank": "地阶",
+    "price": 6000,
+    "grow_time": 86400,
+    "exp_yield": 30000,
+    "gold_yield": 6000,
+    "wither_time": 172800
+  }
+}

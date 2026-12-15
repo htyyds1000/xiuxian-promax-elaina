@@ -46,6 +46,12 @@ class BlessedLandHandlers:
         yield event.plain_result(msg)
     
     @player_required
+    async def handle_upgrade_all(self, player: Player, event: MessageEvent):
+        """v7.4 一键升级洞天至满级"""
+        success, msg = await self.mgr.upgrade_blessed_land_to_max(player)
+        yield event.plain_result(msg)
+
+    @player_required
     async def handle_collect(self, player: Player, event: MessageEvent):
         """收取洞天产出"""
         success, msg = await self.mgr.collect_income(player)

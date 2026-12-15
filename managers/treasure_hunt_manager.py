@@ -53,6 +53,23 @@ class TreasureHuntManager:
         except (json.JSONDecodeError, TypeError):
             return {}
 
+    async def _load_active_raw(self) -> Tuple[str, dict]:
+        """同时返回**库里原样字符串**与解析后的 dict。
+
+        v7.4 修复：grab() 的 CAS 期望旧值此前是 re-serialize 拼出来的
+        （`json.dumps({**active, "claimed": False, "claimed_by": None})`），
+        多了一个库里根本不存在的 `claimed_by` 键 → `WHERE value = ?` 永不命中
+        → 刚刷新的宝物 /夺宝 必定回「宝物刚被其他道友夺走」。必须用原样字符串。
+        """
+        raw = await self.db.ext.get_system_config(self._active_key())
+        if not raw:
+            return "", {}
+        try:
+            data = json.loads(raw)
+        except (json.JSONDecodeError, TypeError):
+            return raw or "", {}
+        return raw, data if isinstance(data, dict) else {}
+
     async def try_spawn(self) -> Tuple[bool, str]:
         """定时调用：30% 概率刷新宝物（有活跃未过期的不刷新）。返回播报文本（空=无事发生）"""
         try:
@@ -88,6 +105,7 @@ class TreasureHuntManager:
                 "spawn_ts": now,
                 "expire_ts": now + self.EXPIRE_SECONDS,
                 "claimed": False,
+                "claimed_by": None,
             }
             await self.db.ext.set_system_config(self._active_key(), json.dumps(data, ensure_ascii=False))
             return True, (
@@ -102,19 +120,22 @@ class TreasureHuntManager:
             return False, ""
 
     async def grab(self, player: Player) -> Tuple[bool, str]:
-        """/夺宝：先到先得（v3.23.0 改 CAS 抢占：修改后的 JSON 原子覆写，失败即被人抢先）"""
+        """/夺宝：先到先得（v3.23.0 改 CAS 抢占，v7.4 修 CAS 期望旧值）"""
         now = int(time.time())
-        active = await self._load_active()
-        if not active or active.get("claimed"):
+        raw, active = await self._load_active_raw()
+        if not active:
             return False, "🏜️ 原野空空，当前没有现世的天材地宝。静待天道异象吧。"
+        if active.get("claimed"):
+            who = active.get("claimed_by") or "其他道友"
+            return False, f"💨 来晚一步！【{active.get('name', '宝物')}】已被【{who}】夺走，静待下一次天道异象。"
         if now > active.get("expire_ts", 0):
             return False, "💨 宝物灵光已散（已过期消散）。"
 
-        # CAS 抢占：以当前完整 JSON 为期望旧值，原子写入已领取状态
+        # CAS 抢占：期望旧值必须与库里**原样字符串**完全一致（不能用 re-serialize 拼）
         active["claimed"] = True
         active["claimed_by"] = player.user_name or "无名道友"
-        old_raw = json.dumps({**active, "claimed": False, "claimed_by": None}, ensure_ascii=False)
-        claimed = await self.db.ext.syscfg_cas(self._active_key(), json.dumps(active, ensure_ascii=False), old_raw)
+        claimed = await self.db.ext.syscfg_cas(
+            self._active_key(), json.dumps(active, ensure_ascii=False), raw)
         if not claimed:
             return False, "💨 差之毫厘！宝物刚被其他道友夺走……"
 

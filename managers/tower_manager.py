@@ -58,7 +58,9 @@ class TowerManager:
 
     @staticmethod
     def _sweep_key(uid: str) -> str:
-        return f"tower_sweep_{uid}"
+        """每日扫荡计数键（v7.4 修复：原键没有日期后缀 → 计数永不重置，
+        第一天用完 2 次后每天都提示「扫荡次数已用尽」）。与 _challenge_key 同款日键。"""
+        return f"tower_sweep_{uid}_{__import__('time').strftime('%Y%m%d')}"
 
     @staticmethod
     def _challenge_key(uid: str) -> str:
@@ -250,6 +252,7 @@ class TowerManager:
         best = await self.db.ext.syscfg_get_number(self._best_key(uid))
         record = await self.db.ext.syscfg_get_number(self.GLOBAL_RECORD_KEY)
         used = await self.db.ext.syscfg_get_number(self._challenge_key(uid))
+        swept = await self.db.ext.syscfg_get_number(self._sweep_key(uid))
         exp_reward, gold_reward = self._floor_rewards(best + 1)
 
         lines = [
@@ -258,6 +261,7 @@ class TowerManager:
             f"🧭 你的最高通关：第 {best} 层",
             f"🏆 全服纪录：第 {record} 层",
             f"🎫 今日剩余挑战：{max(0, self.DAILY_CHALLENGES - used)}/{self.DAILY_CHALLENGES}",
+            f"⚡ 今日剩余扫荡：{max(0, self.DAILY_SWEEPS - swept)}/{self.DAILY_SWEEPS}",
             "━━━━━━━━━━━━━━━",
             f"⏭️ 下一层：第 {best + 1} 层 · {self._monster_name(best + 1)}",
             f"   通关可得：修为 {exp_reward:,} + 灵石 {gold_reward:,}",

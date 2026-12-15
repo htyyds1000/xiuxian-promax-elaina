@@ -218,6 +218,59 @@ class BlessedLandManager:
             f"花费：{upgrade_cost:,} 灵石"
         )
     
+    # 每级升级费用（与 upgrade_blessed_land 的 level_cost_map 保持一致）
+    LEVEL_COST = {1: 1000, 2: 2000, 3: 3000, 4: 5000, 5: 10000}
+
+    async def upgrade_blessed_land_to_max(self, player: Player) -> Tuple[bool, str]:
+        """v7.4 一键升级洞天：一次升到该洞天满级，费用一次扣清。
+
+        原实现只能一级一级点（洞天福地要升 30 次），体验太差。
+        """
+        land = await self.get_user_blessed_land(player.user_id)
+        if not land:
+            return False, "❌ 你还没有洞天！使用 /购买洞天 <类型> 获取。"
+
+        land_type = land["land_type"]
+        current_level = int(land["level"])
+        config = BLESSED_LANDS.get(land_type, BLESSED_LANDS[1])
+        max_level = int(config["max_level"])
+        if current_level >= max_level:
+            return False, f"✅ 你的{land['land_name']}已经是最高等级 Lv.{max_level}，无需再升。"
+
+        remaining = max_level - current_level
+        per_level = self.LEVEL_COST.get(land_type, 1000)
+        total_cost = remaining * per_level
+        if player.gold < total_cost:
+            return False, (
+                f"❌ 灵石不足！{land['land_name']}从 Lv.{current_level} 升到满级 Lv.{max_level} "
+                f"需要 {remaining} 级 × {per_level:,} = {total_cost:,} 灵石。\n"
+                f"你现在有 {player.gold:,} 灵石，还差 {total_cost - player.gold:,}。\n"
+                f"💡 也可以先 /升级洞天 一级一级升")
+
+        new_exp_bonus = config["exp_bonus"] * (1 + max_level * 0.1)
+        new_gold_per_hour = int(config["gold_per_hour"] * (1 + max_level * 0.15))
+
+        cursor = await self.db.conn.execute(
+            "UPDATE players SET gold = gold - ? WHERE user_id = ? AND gold >= ?",
+            (total_cost, player.user_id, total_cost)
+        )
+        await self.db.conn.commit()
+        if cursor.rowcount == 0:
+            return False, f"❌ 灵石不足！需要 {total_cost:,} 灵石。"
+
+        await self.db.conn.execute(
+            "UPDATE blessed_lands SET level = ?, exp_bonus = ?, gold_per_hour = ? WHERE user_id = ?",
+            (max_level, new_exp_bonus, new_gold_per_hour, player.user_id)
+        )
+        await self.db.conn.commit()
+
+        return True, (
+            f"🎉 {land['land_name']}一键升级完成！Lv.{current_level} → Lv.{max_level}（满级）\n"
+            f"━━━━━━━━━━━━━━━\n"
+            f"共升 {remaining} 级 · 花费：{total_cost:,} 灵石（{per_level:,}/级）\n"
+            f"修炼加成：+{new_exp_bonus:.1%}\n"
+            f"每小时产出：{new_gold_per_hour:,} 灵石")
+
     async def collect_income(self, player: Player) -> Tuple[bool, str]:
         """收取洞天产出"""
         land = await self.get_user_blessed_land(player.user_id)

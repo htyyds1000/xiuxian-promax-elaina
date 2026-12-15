@@ -13,10 +13,15 @@ class WorldBossManager:
 
     BOSS_NAMES = ["深渊魔龙", "远古天魔", "九幽冥王", "吞天巨兽", "血海老祖"]
 
-    def __init__(self, db: DataBase, config_manager, storage_ring_mgr):
+    def __init__(self, db: DataBase, config_manager, storage_ring_mgr, config: dict = None):
         self.db = db
         self.config_manager = config_manager
         self.storage_ring_mgr = storage_ring_mgr
+        # v7.4：常驻模式（击杀即刷、无次数上限）+ 每日挑战次数可配置
+        self.config = config or {}
+        from ..utils.conf import conf_bool, conf_int
+        self.permanent = conf_bool(self.config, "WORLD_BOSS_CONFIG", "PERMANENT", True)
+        self.daily_attacks = max(0, conf_int(self.config, "WORLD_BOSS_CONFIG", "DAILY_ATTACKS", 3))
         self.last_challenge_ok = {}   # user_id -> bool，供任务进度判定（按用户隔离，防并发覆盖）
         self.last_settle_msg = {}     # user_id -> 结算广播文本
         self.last_milestone_msg = {}  # user_id -> 里程碑播报文本
@@ -133,8 +138,23 @@ class WorldBossManager:
             await self.db.conn.commit()
             return False, "❌ Boss已逃遁，请等待下次降临。"
 
-        # 2. 检查个人挑战次数与冷却（次数按自然日重置：跨日后当日次数清零）
+        # 2. 检查个人挑战次数与冷却
+        # v7.4：Boss 常驻（击杀即刷）后，若仍按 boss_id 计次，每次换 Boss 次数就重置
+        # → 等于可以无限刷尾刀奖励。这里改为**按天**计数：boss_attack_{uid}_{YYYYMMDD}。
         today_str = time.strftime("%Y%m%d")
+        day_key = f"boss_attack_{player.user_id}_{today_str}"
+        claimed_slot = False
+        if self.daily_attacks > 0:
+            claimed_slot = await self.db.ext.syscfg_claim_slot(day_key, self.daily_attacks)
+            if not claimed_slot:
+                return False, (
+                    f"❌ 你今日的挑战次数已用尽（每日限 {self.daily_attacks} 次，次日刷新）。")
+
+        async def _release_slot():
+            """本次挑战没能打出去时，把已占的每日次数还回去。"""
+            if claimed_slot:
+                await self.db.ext.syscfg_adjust_number(day_key, -1)
+
         async with self.db.conn.execute(
             "SELECT * FROM world_boss_damage WHERE boss_id = ? AND user_id = ?",
             (boss["boss_id"], player.user_id)
@@ -142,14 +162,10 @@ class WorldBossManager:
             record = await cursor.fetchone()
             if record:
                 rec = dict(record)
-                # 上次攻击不是今天 → 今日次数视为 0（重置）
-                last_day = time.strftime("%Y%m%d", time.localtime(rec["last_attack_time"])) if rec["last_attack_time"] else ""
-                if last_day != today_str:
-                    rec["attack_count"] = 0
-                if rec["attack_count"] >= 3:
-                    return False, "❌ 你今日的挑战次数已用尽（每日限3次，次日刷新）。"
-                if now - rec["last_attack_time"] < 300: # 5分钟CD
-                    return False, f"❌ 调息中，请 {300 - (now - rec['last_attack_time'])} 秒后再来。"
+                last_attack = int(rec.get("last_attack_time") or 0)
+                if last_attack and now - last_attack < 300:   # 5 分钟 CD
+                    await _release_slot()
+                    return False, f"❌ 调息中，请 {300 - (now - last_attack)} 秒后再来。"
             else:
                 rec = {"total_damage": 0, "attack_count": 0, "id": 0}
 
@@ -175,22 +191,17 @@ class WorldBossManager:
         # 4. 开启事务进行并发扣血与记录
         await self.db.begin_immediate()
         try:
-            # 事务内复查每日次数与冷却：事务外的读-判-写可被并发请求绕过
+            # 事务内复查冷却（次数已在事务前用 syscfg_claim_slot 原子占位）
             if record:
                 async with self.db.conn.execute(
-                    "SELECT attack_count, last_attack_time FROM world_boss_damage WHERE id = ?",
+                    "SELECT last_attack_time FROM world_boss_damage WHERE id = ?",
                     (rec.get("id", 0),)
                 ) as cursor:
                     live_row = await cursor.fetchone()
-                if live_row:
-                    live_day = time.strftime("%Y%m%d", time.localtime(live_row[1])) if live_row[1] else ""
-                    live_count = 0 if live_day != today_str else live_row[0]
-                    if live_count >= 3:
-                        await self.db.conn.rollback()
-                        return False, "❌ 你今日的挑战次数已用尽（每日限3次，次日刷新）。"
-                    if now - live_row[1] < 300:
-                        await self.db.conn.rollback()
-                        return False, f"❌ 调息中，请 {300 - (now - live_row[1])} 秒后再来。"
+                if live_row and live_row[0] and now - live_row[0] < 300:
+                    await self.db.conn.rollback()
+                    await _release_slot()
+                    return False, f"❌ 调息中，请 {300 - (now - live_row[0])} 秒后再来。"
 
             # 事务内重读血量，用原子减法更新，避免并发挑战基于同一快照互相覆盖（伤害丢失/血量回升）
             async with self.db.conn.execute(
@@ -200,6 +211,7 @@ class WorldBossManager:
                 hp_row = await cursor.fetchone()
             if not hp_row:
                 await self.db.conn.rollback()
+                await _release_slot()
                 return False, "❌ Boss已被其他道友击杀！"
             live_hp = hp_row[0]
             final_damage = min(final_damage, live_hp)
@@ -235,6 +247,7 @@ class WorldBossManager:
             await self.db.conn.commit()
         except Exception as e:
             await self.db.conn.rollback()
+            await _release_slot()
             logger.error(f"世界Boss战斗异常: {e}")
             return False, "❌ 战斗异常，请稍后再试。"
 
@@ -362,6 +375,15 @@ class WorldBossManager:
                 msg.append("\n" + auction_msg)
         except Exception as e:
             logger.warning(f"战利品拍卖开启失败: {e}")
+
+        # ===== v7.4 常驻模式：击杀后立刻刷新下一只（不等调度、不限次数）=====
+        if self.permanent:
+            try:
+                spawned, spawn_msg = await self.spawn_boss()
+                if spawned and spawn_msg:
+                    msg.append("\n" + spawn_msg)
+            except Exception as e:
+                logger.warning(f"世界Boss击杀后即时刷新失败（调度会兜底补刷）: {e}")
 
         # 缓存结算文本，由指令层负责全服广播
         self.last_settle_msg[killer_id] = "\n".join(msg)

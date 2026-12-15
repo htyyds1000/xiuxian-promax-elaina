@@ -83,7 +83,7 @@ class PillManager:
             mins = pill_data.get("duration_minutes", 0)
             return ("⏱临时丹", f"服用后 {mins} 分钟内生效，到期自动失效（不重复叠加）")
         if effect_type == "permanent":
-            return ("🌟永久丹", "服用永久增加属性，受 30% 上限约束")
+            return ("🌟永久丹", "服用永久增加属性（v7.4 起默认无叠加上限）")
         if effect_type == "instant":
             return ("⚡恢复丹", "立即恢复灵气/气血（一次性消耗，满状态时服用浪费）")
         return ("❓未知", "效果未知，谨慎服用")
@@ -142,21 +142,9 @@ class PillManager:
         if not pill_data:
             return False, f"丹药【{pill_name}】配置不存在！"
 
-        required_level = pill_data.get("required_level_index", 0)
-        if player.level_index < required_level:
-            level_data = self.config_manager.get_level_data(player.cultivation_type)
-            level_name = f"境界{required_level}"
-            if 0 <= required_level < len(level_data):
-                level_name = level_data[required_level]["level_name"]
-            return False, (
-                f"❌ 境界不足，无法服用！\n"
-                f"━━━━━━━━━━━━━━━\n"
-                f"【{pill_name}】需要达到【{level_name}】（境界等级 {required_level}）\n"
-                f"你当前境界等级：{player.level_index}（还差 {required_level - player.level_index} 级）\n"
-                f"💡 丹药不会过期，先提升境界再来服用\n"
-                f"━━━━━━━━━━━━━━━\n"
-                f"💡 通过 /闭关 /历练 提升修为后 /突破 提高境界"
-            )
+        # ===== v7.4：取消服用丹药的境界限制 =====
+        # 现在任何境界都能服任何丹药；丹药境界只影响"实得倍率"（见 _use_exp_pill）：
+        # 每比丹药境界高 1 级 → 药力 -0.1 倍，每低 1 级 → +0.1 倍。
 
         effect_type = pill_data.get("effect_type", "instant")
         subtype = pill_data.get("subtype", "")
@@ -344,20 +332,30 @@ class PillManager:
             "━━━━━━━━━━━━━━━"
         )
 
+    def _realm_multiplier(self, pill_data: dict, player: Player) -> float:
+        """v7.4 丹药境界倍率：1 + 0.1 × (丹药境界 − 玩家境界)，夹在 [min, max]。"""
+        try:
+            from ..utils.conf import conf_float
+            step = conf_float(self.config or {}, "VALUES", "PILL_REALM_STEP", 0.1)
+            lo = conf_float(self.config or {}, "VALUES", "PILL_REALM_MIN_MULT", 0.1)
+            hi = conf_float(self.config or {}, "VALUES", "PILL_REALM_MAX_MULT", 3.0)
+        except Exception:
+            step, lo, hi = 0.1, 0.1, 3.0
+        pill_realm = int(pill_data.get("required_level_index", 0) or 0)
+        player_level = int(getattr(player, "level_index", 0) or 0)
+        mult = 1.0 + (pill_realm - player_level) * step
+        return max(lo, min(hi, mult))
+
     async def _use_exp_pill(self, player: Player, pill_name: str, pill_data: dict) -> Tuple[bool, str]:
         """使用修为丹"""
         exp_gain = pill_data.get("exp_gain", 0)
-        # v3.56.3：衰减从「每级 -15%、无上限」改为「每级 -5%、2 倍封顶」并可在配置页调整。
-        # 旧公式在境界 24 时是 ÷4.6、境界 35 时 ÷6.25，玩家买到标称 120 万的丹只得到 20 万，
-        # 观感上就是"诈骗"。现在衰减温和且封顶，同时在 /丹药信息 里直接写明当前实得值。
-        try:
-            from ..utils.conf import conf_float
-            decay_per_level = conf_float(self.config or {}, "VALUES", "EXP_PILL_DECAY_PER_LEVEL", 0.05)
-            decay_cap = conf_float(self.config or {}, "VALUES", "EXP_PILL_DECAY_CAP", 2.0)
-        except Exception:
-            decay_per_level, decay_cap = 0.05, 2.0
-        level_decay = min(decay_cap, 1 + (player.level_index or 0) * decay_per_level)
-        effective_exp = max(1, int(exp_gain / level_decay))
+        # ===== v7.4 丹药境界倍率（取代旧的"境界衰减"）=====
+        # 旧实现只看玩家自身境界，境界越高一律 ÷2（连"比我境界高的丹药"也 ÷2，不合理）。
+        # 新规则：比较**丹药境界**与**自己境界**，每差 1 级 0.1 倍：
+        #   丹药比我低 N 级 → ×(1 - 0.1N)（吃低阶丹收益递减）
+        #   丹药比我高 N 级 → ×(1 + 0.1N)（吃高阶丹更猛）
+        mult = self._realm_multiplier(pill_data, player)
+        effective_exp = max(1, int(round(exp_gain * mult)))
         player.experience += effective_exp
 
         inventory = player.get_pills_inventory()
@@ -374,8 +372,11 @@ class PillManager:
         )
 
         decay_note = ""
-        if effective_exp < exp_gain:
-            decay_note = f"\n🌫️ 境界渐高，丹药药力折损为 {level_decay:.2f} 倍逆（高境界修为丹收益递减）"
+        pill_realm = int(pill_data.get("required_level_index", 0) or 0)
+        if abs(mult - 1.0) > 1e-6:
+            cmp_word = "低于" if pill_realm < (player.level_index or 0) else "高于"
+            decay_note = (
+                f"\n🧪 境界倍率 ×{mult:.2f}（丹药境界 {pill_realm} {cmp_word}你 {player.level_index}）")
         return True, (
             f"✨ 服用【{pill_name}】成功！\n"
             f"━━━━━━━━━━━━━━━\n"
@@ -479,6 +480,15 @@ class PillManager:
             f"━━━━━━━━━━━━━━━"
         )
 
+    def _attr_cap_ratio(self) -> float:
+        """永久属性丹的叠加上限比例；0 = 无上限（v7.4 默认）。"""
+        try:
+            from ..utils.conf import conf_float
+            cap = conf_float(self.config or {}, "VALUES", "PILL_ATTR_CAP", 0.0)
+            return max(0.0, cap)
+        except Exception:
+            return 0.0
+
     async def _use_permanent_pill(self, player: Player, pill_name: str, pill_data: dict) -> Tuple[bool, str]:
         """使用永久属性丹药"""
         permanent_gains = player.get_permanent_pill_gains()
@@ -519,18 +529,19 @@ class PillManager:
             if gain > 0:
                 current_gain = permanent_gains[level_key].get(attr_key, 0)
                 base_value = base_attrs.get(attr_key, 100)
-                limit = base_value * 0.3
+                # v7.4：上限可配置，默认 0 = 无上限（原硬编码 30% 封顶）
+                cap_ratio = self._attr_cap_ratio()
+                if cap_ratio > 0:
+                    limit = base_value * cap_ratio
+                    if current_gain >= limit:
+                        gains_blocked[attr_name] = f"已达上限({limit:.0f})"
+                        continue
+                    actual_gain = min(gain, limit - current_gain)
+                    if actual_gain < gain:
+                        gains_blocked[attr_name] = f"部分受限(+{actual_gain:.0f}/{gain})"
+                else:
+                    actual_gain = gain
 
-                if current_gain >= limit:
-                    gains_blocked[attr_name] = f"已达上限({limit:.0f})"
-                    continue
-
-                actual_gain = min(gain, limit - current_gain)
-                if actual_gain < gain:
-                    gains_blocked[attr_name] = f"部分受限(+{actual_gain:.0f}/{gain})"
-
-                # v3.52.8：追踪值与实际生效值同步取整——原 float 累加会略大于实际
-                # int 生效值，导致 30% 封顶提前误触发
                 permanent_gains[level_key][attr_key] += int(actual_gain)
                 setattr(player, attr_key, getattr(player, attr_key) + int(actual_gain))
                 gains_applied[attr_name] = int(actual_gain)

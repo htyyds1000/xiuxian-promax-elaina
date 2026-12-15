@@ -166,28 +166,67 @@ class SeasonManager:
         try:
             await self.db.ext.set_system_config(self._exp_key(season_no), "")
             await self.db.conn.execute("DELETE FROM system_config WHERE key LIKE ?", (f"season_exp_{season_no}_%",))
+            await self.db.conn.execute("DELETE FROM system_config WHERE key LIKE ?", (f"{self._base_key(season_no)}%",))
             await self.db.conn.commit()
         except Exception:
             pass
 
+    @staticmethod
+    def _base_key(season_no: int) -> str:
+        return f"season_base_{season_no}_"
+
     async def _load_exp_scanned(self, season_no: int) -> dict:
-        """v3.23.0 统一读取：合并旧 JSON 快照与 per-uid 数值键（record_exp_gain 的新格式）。"""
+        """赛季修为增量（v7.4：改为「当前总修为 − 赛季基线」，覆盖所有修为来源）。
+
+        旧实现只统计 record_exp_gain 的埋点（闭关 / 历练 / 秘境 / 双修），
+        丹药、签到、每日任务、悬赏、镇妖塔、世界 Boss、灵田、探险全都漏掉
+        → 天骄榜看起来"只有闭关的修为"。现在：
+            增量 = max(0, 玩家当前 experience − season_base_{season}_{uid})
+        基线在该玩家本赛季第一次被看到时落库（并把历史埋点增量折进基线，不丢旧进度）。
+        """
         merged: dict = {}
         try:
+            # 旧埋点快照（兼容/兜底）
             legacy = await self._load_exp(season_no)
-            merged.update({k: int(v) for k, v in legacy.items()})
+            for k, v in legacy.items():
+                merged[k] = int(v)
             async with self.db.conn.execute(
                 "SELECT key, value FROM system_config WHERE key LIKE ?",
                 (f"season_exp_{season_no}_%",)
             ) as cursor:
-                rows = await cursor.fetchall()
-            prefix_len = len(f"season_exp_{season_no}_")
-            for key, val in rows:
-                uid = key[prefix_len:]
-                if uid and str(val).lstrip('-').isdigit():
-                    merged[uid] = merged.get(uid, 0) + int(val)
-        except Exception:
-            pass
+                for key, val in await cursor.fetchall():
+                    uid = key[len(f"season_exp_{season_no}_"):]
+                    if uid and str(val).lstrip('-').isdigit():
+                        merged[uid] = merged.get(uid, 0) + int(val)
+
+            # 基线口径（总修为增量）
+            bases: dict = {}
+            async with self.db.conn.execute(
+                "SELECT key, value FROM system_config WHERE key LIKE ?",
+                (f"{self._base_key(season_no)}%",)
+            ) as cursor:
+                for key, val in await cursor.fetchall():
+                    uid = key[len(self._base_key(season_no)):]
+                    if uid and str(val).lstrip('-').isdigit():
+                        bases[uid] = int(val)
+
+            players = await self.db.get_all_players()
+            for p in players or []:
+                uid = str(p.user_id)
+                cur_exp = int(getattr(p, "experience", 0) or 0)
+                if uid not in bases:
+                    # 首次见到：基线 = 当前修为 − 已记录增量（保证榜单数值不跳变）
+                    base = max(0, cur_exp - merged.get(uid, 0))
+                    bases[uid] = base
+                    try:
+                        await self.db.ext.set_system_config(
+                            f"{self._base_key(season_no)}{uid}", str(base))
+                    except Exception:
+                        pass
+                total_gain = max(0, cur_exp - bases[uid])
+                merged[uid] = max(merged.get(uid, 0), total_gain)
+        except Exception as e:
+            logger.warning(f"[season] 读取赛季增量异常: {e}")
         return merged
 
     # ================= 高频记录接口 =================
@@ -245,7 +284,8 @@ class SeasonManager:
                     lines.append(f"  {rank_names[idx]} {name}：+{gain:,}{mark}")
 
             lines.append("━━━━━━━━━━━━━━━")
-            lines.append("💡 赛季内修为增量实时累计，90 天一届；榜一可得 50000 灵石与称号【当代天骄】！")
+            lines.append("💡 按本赛季**总修为增量**排名（闭关/历练/秘境/丹药/任务/镇妖塔/世界Boss 全部计入）")
+            lines.append("💡 90 天一届；榜一可得 50000 灵石与称号【当代天骄】！")
 
             text = "\n".join(lines)
             if player is not None:

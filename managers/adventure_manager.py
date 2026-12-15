@@ -255,6 +255,8 @@ class AdventureManager:
             hint.append(f"建议境界：{route['min_level']} 阶以上")
         if fatigue:
             hint.append(f"（该路线完成后需要休整 {fatigue // 60} 分钟）")
+        else:
+            hint.append("（本路线无休整冷却，可连续出发）")
 
         return True, "\n".join(hint)
 
@@ -453,8 +455,9 @@ class AdventureManager:
             pass
 
         fatigue = route.get("fatigue_cooldown", 0)
-        if event.get("injury"):
-            # 受伤时增加额外休整时间
+        if fatigue and event.get("injury"):
+            # v7.4：只有路线本身有休整时才叠加受伤惩罚；
+            # 现在所有路线 fatigue_cooldown=0（无休整），受伤不再额外罚 10 分钟冷却
             fatigue += 600
         if fatigue:
             # 冷却持久化到数据库，重启不失效

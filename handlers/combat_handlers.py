@@ -207,19 +207,9 @@ class CombatHandlers:
         await self._update_combat_cooldown(user_id, "duel")
         await self.db.ext.set_system_config(f"duel_pair_{user_id}_{target_id}", str(now + 1800))
         
-        log_lines = result['combat_log']
-        final_log = "\n".join(log_lines)
-        
-        # 计算真实的剩余血量百分比
-        p1_hp_pct = int(result["player1_real_hp"] / p1_stats.max_hp * 100) if p1_stats.max_hp else 0
-        p2_hp_pct = int(result["player2_real_hp"] / p2_stats.max_hp * 100) if p2_stats.max_hp else 0
-
-        if result['winner'] == user_id:
-            final_log += f"\n\n🏆 决斗结束，{p1_stats.name} 获胜！\n(剩余血量: {p1_hp_pct}% vs {p2_hp_pct}%)"
-        elif result['winner'] == target_id:
-            final_log += f"\n\n🏆 决斗结束，{p2_stats.name} 获胜！\n(剩余血量: {p1_hp_pct}% vs {p2_hp_pct}%)"
-        else:
-            final_log += f"\n\n🏆 决斗结束，平局！\n(剩余血量: {p1_hp_pct}% vs {p2_hp_pct}%)"
+        # v7.4：只给结果，不再逐回合刷屏（中间回合省略）
+        final_log = self.combat_mgr.summarize_pvp(
+            result, p1_stats.name, p2_stats.name, user_id, p1_stats.max_hp, p2_stats.max_hp)
 
         # v3.30.0 段位天梯：决斗积分（发起方结算）
         final_log += await self._record_ladder(user_id, result['winner'], duel=True)
@@ -271,19 +261,9 @@ class CombatHandlers:
         await self.db.ext.update_player_hp_mp(target_id, p2_stats.max_hp, p2_stats.max_mp)
         await self._update_combat_cooldown(user_id, "spar")
         
-        log_lines = result['combat_log']
-        final_log = "\n".join(log_lines)
-        
-        # 计算真实的剩余血量百分比
-        p1_hp_pct = int(result["player1_real_hp"] / p1_stats.max_hp * 100) if p1_stats.max_hp else 0
-        p2_hp_pct = int(result["player2_real_hp"] / p2_stats.max_hp * 100) if p2_stats.max_hp else 0
-
-        if result['winner'] == user_id:
-            final_log += f"\n\n🏆 切磋结束，{p1_stats.name} 获胜！\n(剩余血量: {p1_hp_pct}% vs {p2_hp_pct}%)"
-        elif result['winner'] == target_id:
-            final_log += f"\n\n🏆 切磋结束，{p2_stats.name} 获胜！\n(剩余血量: {p1_hp_pct}% vs {p2_hp_pct}%)"
-        else:
-            final_log += f"\n\n🏆 切磋结束，平局！\n(剩余血量: {p1_hp_pct}% vs {p2_hp_pct}%)"
+        # v7.4：只给结果，不再逐回合刷屏（中间回合省略）
+        final_log = self.combat_mgr.summarize_pvp(
+            result, p1_stats.name, p2_stats.name, user_id, p1_stats.max_hp, p2_stats.max_hp)
 
         # v3.30.0 段位天梯：切磋积分（发起方结算）
         final_log += await self._record_ladder(user_id, result['winner'], duel=False)

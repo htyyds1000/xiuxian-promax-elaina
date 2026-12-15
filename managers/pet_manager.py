@@ -18,22 +18,106 @@ class PetManager:
         "青龙幼崽": {"desc": "神兽血脉，全面增加主人属性", "attr": "all", "val": 20}
     }
 
-    def __init__(self, db: DataBase, storage_ring_mgr=None):
+    # v7.4：灵兽栏位与每日转移次数（可在配置页调整）
+    DEFAULT_KENNEL_SIZE = 3
+    DEFAULT_DAILY_TRANSFERS = 1
+
+    def __init__(self, db: DataBase, storage_ring_mgr=None, config: dict = None):
         self.db = db
         # v3.40.2 修复：探险收取的掉落发放需要储物戒（此前未注入，命中掉落概率即 AttributeError，
         # 导致 8 小时探险成果丢失）
         self.storage_ring_mgr = storage_ring_mgr
+        self.config = config or {}
+
+    def _conf_int(self, key: str, default: int) -> int:
+        try:
+            from ..utils.conf import conf_int
+            return max(0, conf_int(self.config, "PET_CONFIG", key, default))
+        except Exception:
+            return default
+
+    @property
+    def kennel_size(self) -> int:
+        return max(1, self._conf_int("KENNEL_SIZE", self.DEFAULT_KENNEL_SIZE))
+
+    @property
+    def daily_transfers(self) -> int:
+        return max(0, self._conf_int("DAILY_TRANSFERS", self.DEFAULT_DAILY_TRANSFERS))
 
     async def get_pet(self, user_id: str) -> Optional[Dict]:
-        """获取玩家灵兽信息"""
-        async with self.db.conn.execute("SELECT * FROM player_pets WHERE user_id = ?", (user_id,)) as cursor:
+        """获取**出战**灵兽（v7.4：多栏位后按 active=1 取；老数据无 active 时取 id 最小的一只）。"""
+        try:
+            async with self.db.conn.execute(
+                "SELECT * FROM player_pets WHERE user_id = ? AND active = 1 ORDER BY id ASC LIMIT 1",
+                (user_id,)
+            ) as cursor:
+                row = await cursor.fetchone()
+                if row:
+                    return dict(row)
+        except Exception:
+            pass  # 老库没有 active 列 → 回落
+        async with self.db.conn.execute(
+            "SELECT * FROM player_pets WHERE user_id = ? ORDER BY id ASC LIMIT 1", (user_id,)
+        ) as cursor:
             row = await cursor.fetchone()
-            if row:
-                return dict(row)
+            return dict(row) if row else None
+
+    async def list_pets(self, user_id: str) -> list:
+        """全部已契约灵兽（出战在前，其余按等级降序）。"""
+        try:
+            async with self.db.conn.execute(
+                "SELECT * FROM player_pets WHERE user_id = ? ORDER BY active DESC, level DESC, id ASC",
+                (user_id,)
+            ) as cursor:
+                return [dict(r) for r in await cursor.fetchall()]
+        except Exception:
+            async with self.db.conn.execute(
+                "SELECT * FROM player_pets WHERE user_id = ? ORDER BY level DESC, id ASC", (user_id,)
+            ) as cursor:
+                return [dict(r) for r in await cursor.fetchall()]
+
+    @staticmethod
+    def _resolve_pet(pets: list, token: str) -> Optional[Dict]:
+        """按编号（序号 1..N / 数据库 id）或道号外的灵兽名找一只。"""
+        token = str(token or "").strip()
+        if not token:
             return None
+        if token.isdigit():
+            idx = int(token)
+            for i, p in enumerate(pets, 1):
+                if i == idx:
+                    return p
+            for p in pets:
+                if int(p.get("id", 0) or 0) == idx:
+                    return p
+        for p in pets:
+            if p.get("pet_name") == token:
+                return p
+        return None
+
+    async def _promote_any(self, user_id: str):
+        """把剩余最高级的一只设为出战（删掉出战后调用）。"""
+        pets = await self.list_pets(user_id)
+        if not pets:
+            return
+        try:
+            await self.db.conn.execute(
+                "UPDATE player_pets SET active = CASE WHEN id = ? THEN 1 ELSE 0 END WHERE user_id = ?",
+                (pets[0]["id"], user_id)
+            )
+            await self.db.conn.commit()
+        except Exception:
+            pass
+
+    async def _pet_on_expedition(self, user_id: str) -> str:
+        """正在探险的灵兽名字（没有则空串）。"""
+        state = await self.get_expedition(user_id)
+        if state and int(state.get("end_ts", 0)) > int(time.time()) - 1:
+            return str(state.get("pet_name", ""))
+        return ""
 
     async def adopt_pet(self, player: Player, pet_name: str) -> Tuple[bool, str]:
-        """孵化/捕捉灵兽"""
+        """孵化/捕捉灵兽（v7.4：灵兽栏位制，可养多只并随时换养）"""
         if pet_name not in self.PET_TYPES:
             return False, f"❌ 未知的灵兽种类！可用灵兽：{', '.join(self.PET_TYPES.keys())}"
 
@@ -41,18 +125,28 @@ class PetManager:
         if player.gold < cost:
             return False, f"❌ 捕捉【{pet_name}】需要 {cost:,} 灵石。"
 
-        # v3.25.5 修复落库顺序：先 INSERT 占坑（UNIQUE 冲突→友好提示已有灵兽），
-        # 再条件原子扣款（防透支）；原顺序先扣款后 INSERT，并发双契约时第二条
-        # 撞 UNIQUE 直接抛异常，10 万灵石已扣而宠物没有
+        pets = await self.list_pets(player.user_id)
+        if any(p.get("pet_name") == pet_name for p in pets):
+            return False, f"❌ 你已经契约过【{pet_name}】了，同一只灵兽不能重复契约。"
+        if len(pets) >= self.kennel_size:
+            names = "、".join(p.get("pet_name", "?") for p in pets)
+            return False, (
+                f"❌ 灵兽栏已满（{len(pets)}/{self.kennel_size}）：{names}\n"
+                f"💡 用 /灵兽换养 <名称|编号> 切换出战，或 /放生灵兽 腾出栏位")
+
+        # v3.25.5 修复落库顺序：先 INSERT 占坑（UNIQUE 冲突→友好提示），
+        # 再条件原子扣款（防透支）
+        make_active = 1 if not pets else 0
         try:
             await self.db.conn.execute(
-                "INSERT INTO player_pets (user_id, pet_name, pet_type, level, exp) VALUES (?, ?, ?, 1, 0)",
-                (player.user_id, pet_name, pet_name)
+                "INSERT INTO player_pets (user_id, pet_name, pet_type, level, exp, active) "
+                "VALUES (?, ?, ?, 1, 0, ?)",
+                (player.user_id, pet_name, pet_name, make_active)
             )
             await self.db.conn.commit()
         except Exception as e:
             if "UNIQUE" in str(e):
-                return False, "❌ 你已经契约了灵兽，无法携带第二只。\n💡 如果需要更换，请先使用 /放生灵兽 或 /吞噬灵兽。"
+                return False, f"❌ 你已经契约过【{pet_name}】了。"
             raise
 
         cursor = await self.db.conn.execute(
@@ -67,22 +161,35 @@ class PetManager:
             return False, f"❌ 灵石不足！捕捉【{pet_name}】需要 {cost:,} 灵石。"
 
         pet_info = self.PET_TYPES[pet_name]
-        return True, f"🎉 恭喜！你成功契约了【{pet_name}】！\n特性：{pet_info['desc']}"
+        total = len(pets) + 1
+        return True, (
+            f"🎉 恭喜！你成功契约了【{pet_name}】！\n"
+            f"特性：{pet_info['desc']}\n"
+            f"灵兽栏：{total}/{self.kennel_size}"
+            + ("（已自动出战）" if make_active else "（可用 /灵兽换养 切换出战）"))
 
     async def release_pet(self, player: Player) -> Tuple[bool, str]:
-        """放生灵兽"""
+        """放生**出战**灵兽（v7.4：多栏位后只删这一只，并自动让下一只出战）"""
         pet = await self.get_pet(player.user_id)
         if not pet:
             return False, "❌ 你当前没有携带灵兽。"
-        
+
         pet_name = pet["pet_name"]
-        await self.db.conn.execute("DELETE FROM player_pets WHERE user_id = ?", (player.user_id,))
+        if pet.get("id"):
+            await self.db.conn.execute("DELETE FROM player_pets WHERE id = ?", (pet["id"],))
+        else:
+            await self.db.conn.execute(
+                "DELETE FROM player_pets WHERE user_id = ? AND pet_name = ?",
+                (player.user_id, pet_name))
         await self.db.conn.commit()
-        
-        return True, f"🕊️ 你已解开契约，将【{pet_name}】放归山林。\n当前灵兽栏已空，可以契约新灵兽了。"
+        await self._promote_any(player.user_id)
+
+        left = await self.list_pets(player.user_id)
+        tail = (f"当前出战已切换为【{left[0]['pet_name']}】" if left else "灵兽栏已空，可以契约新灵兽了")
+        return True, f"🕊️ 你已解开契约，将【{pet_name}】放归山林。\n{tail}"
 
     async def devour_pet(self, player: Player) -> Tuple[bool, str]:
-        """吞噬灵兽（返还少量资源）"""
+        """吞噬**出战**灵兽（返还少量资源）"""
         pet = await self.get_pet(player.user_id)
         if not pet:
             return False, "❌ 你当前没有携带灵兽。"
@@ -99,51 +206,233 @@ class PetManager:
         # 且改用原子接口，不再整行覆写玩家快照
         await self.db.add_player_gold(player.user_id, refund_gold)
         await self.db.add_player_exp(player.user_id, refund_exp)
-        await self.db.conn.execute("DELETE FROM player_pets WHERE user_id = ?", (player.user_id,))
+        if pet.get("id"):
+            await self.db.conn.execute("DELETE FROM player_pets WHERE id = ?", (pet["id"],))
+        else:
+            await self.db.conn.execute(
+                "DELETE FROM player_pets WHERE user_id = ? AND pet_name = ?",
+                (player.user_id, pet_name))
+        await self.db.conn.commit()
+        await self._promote_any(player.user_id)
+
+        left = await self.list_pets(player.user_id)
+        tail = (f"当前出战已切换为【{left[0]['pet_name']}】" if left else "灵兽栏已空，可契约新灵兽")
+        return True, (
+            f"🩸 你运转魔功，强行吞噬了【{pet_name}】！\n"
+            f"炼化获得：{refund_gold:,} 灵石，{refund_exp:,} 修为。\n（{tail}）")
+
+    MAX_PET_LEVEL = 50
+    FEED_EXP = 100          # 每次喂养 +100 经验
+
+    def _feed_cost(self, level: int, cost_mult: float = 1.0) -> int:
+        """单次喂养的灵石消耗（v7.4：默认 level×300，且**不再消耗修为**）。"""
+        try:
+            from ..utils.conf import conf_int
+            per_level = max(1, conf_int(self.config, "VALUES", "PET_FEED_GOLD_PER_LEVEL", 300))
+        except Exception:
+            per_level = 300
+        return max(1, int(int(level) * per_level * float(cost_mult or 1.0)))
+
+    @staticmethod
+    def _levelup_need(level: int) -> int:
+        """该等级升到下一级所需经验（level×500）。"""
+        return int(level) * 500
+
+    async def _write_pet_progress(self, pet: Dict, level: int, exp: int):
+        if pet.get("id"):
+            await self.db.conn.execute(
+                "UPDATE player_pets SET level = ?, exp = ? WHERE id = ?", (level, exp, pet["id"]))
+        else:
+            await self.db.conn.execute(
+                "UPDATE player_pets SET level = ?, exp = ? WHERE user_id = ? AND pet_name = ?",
+                (level, exp, pet.get("user_id"), pet.get("pet_name")))
         await self.db.conn.commit()
 
-        return True, f"🩸 你运转魔功，强行吞噬了【{pet_name}】！\n炼化获得：{refund_gold:,} 灵石，{refund_exp:,} 修为。\n（灵兽栏已空，可契约新灵兽）"
-
     async def feed_pet(self, player: Player, cost_mult: float = 1.0) -> Tuple[bool, str]:
-        """喂养灵兽（消耗灵石和修为；cost_mult 为外部加成折扣）"""
+        """喂养灵兽一次（v7.4：只花灵石，不再吞噬玩家修为）"""
         pet = await self.get_pet(player.user_id)
         if not pet:
             return False, "❌ 你还没有灵兽，请先捕捉。"
 
-        if pet["level"] >= 50:
-            return False, "❌ 你的灵兽已经满级（Lv.50）。"
+        if pet["level"] >= self.MAX_PET_LEVEL:
+            return False, f"❌ 你的灵兽已经满级（Lv.{self.MAX_PET_LEVEL}）。"
 
-        cost_gold = int(pet["level"] * 1000 * cost_mult)
-        cost_exp = int(pet["level"] * 500 * cost_mult)
-        
+        cost_gold = self._feed_cost(pet["level"], cost_mult)
         if player.gold < cost_gold:
             return False, f"❌ 灵石不足，喂养需要 {cost_gold:,} 灵石。"
-        if player.experience < cost_exp:
-            return False, f"❌ 修为不足，喂养需要 {cost_exp:,} 修为（灵兽会吞噬你的修为）。"
-            
-        # v3.25.5：条件原子扣款（不再整行覆写快照）
+
         cursor = await self.db.conn.execute(
             "UPDATE players SET gold = gold - ? WHERE user_id = ? AND gold >= ?",
             (cost_gold, player.user_id, cost_gold)
         )
         if cursor.rowcount == 0:
             return False, f"❌ 灵石不足，喂养需要 {cost_gold:,} 灵石。"
-        await self.db.add_player_exp(player.user_id, -cost_exp)
+        await self.db.conn.commit()
 
-        # 增加经验，每100经验升1级
-        new_exp = pet["exp"] + 100
+        new_exp = pet["exp"] + self.FEED_EXP
         new_level = pet["level"]
-        if new_exp >= new_level * 500: # 升级所需经验
+        if new_exp >= self._levelup_need(new_level):
             new_level += 1
             new_exp = 0
+        await self._write_pet_progress(pet, new_level, new_exp)
 
-        await self.db.conn.execute(
-            "UPDATE player_pets SET level = ?, exp = ? WHERE user_id = ?",
-            (new_level, new_exp, player.user_id)
+        return True, (
+            f"✨ 喂养成功！灵兽当前等级：Lv.{new_level} "
+            f"(经验：{new_exp}/{self._levelup_need(new_level)})｜花费 {cost_gold:,} 灵石\n"
+            f"💡 不想连点？用 /一键喂养灵兽 直接喂到升级")
+
+    async def feed_pet_until_levelup(self, player: Player, cost_mult: float = 1.0) -> Tuple[bool, str]:
+        """v7.4 一键喂养：连续喂养直到**本级经验攒满并升 1 级**（或灵石不足/满级）。
+
+        一次性把整个过程的灵石算好、条件原子扣款，避免玩家连点几十次 /喂养灵兽。
+        """
+        pet = await self.get_pet(player.user_id)
+        if not pet:
+            return False, "❌ 你还没有灵兽，请先捕捉。"
+        if pet["level"] >= self.MAX_PET_LEVEL:
+            return False, f"❌ 你的灵兽已经满级（Lv.{self.MAX_PET_LEVEL}）。"
+
+        level = int(pet["level"])
+        exp = int(pet["exp"])
+        need = self._levelup_need(level)
+        remain = max(0, need - exp)
+        feeds = max(1, (remain + self.FEED_EXP - 1) // self.FEED_EXP)
+        unit = self._feed_cost(level, cost_mult)
+        total = unit * feeds
+
+        if player.gold < total:
+            # 灵石不够喂满：按能喂的次数尽量喂，明确告知还差多少
+            afford = player.gold // unit if unit else 0
+            if afford <= 0:
+                return False, (
+                    f"❌ 灵石不足！一键喂到 Lv.{level + 1} 需要 {feeds} 次 × {unit:,} = {total:,} 灵石，"
+                    f"你现在只有 {player.gold:,} 灵石。")
+            feeds = afford
+            total = unit * feeds
+            short = True
+        else:
+            short = False
+
+        cursor = await self.db.conn.execute(
+            "UPDATE players SET gold = gold - ? WHERE user_id = ? AND gold >= ?",
+            (total, player.user_id, total)
         )
         await self.db.conn.commit()
-        
-        return True, f"✨ 喂养成功！灵兽当前等级：Lv.{new_level} (经验：{new_exp}/{new_level*500})"
+        if cursor.rowcount == 0:
+            return False, f"❌ 灵石不足！需要 {total:,} 灵石。"
+
+        new_level, new_exp = level, exp
+        for _ in range(feeds):
+            new_exp += self.FEED_EXP
+            if new_exp >= self._levelup_need(new_level):
+                new_level += 1
+                new_exp = 0
+        await self._write_pet_progress(pet, new_level, new_exp)
+
+        leveled = new_level > level
+        head = (f"✨ 一键喂养完成！【{pet['pet_name']}】Lv.{level} → Lv.{new_level}"
+                if leveled else f"✨ 一键喂养：已喂 {feeds} 次")
+        lines = [
+            head,
+            "━━━━━━━━━━━━━━━",
+            f"喂养次数：{feeds} 次（每次 +{self.FEED_EXP} 经验）",
+            f"花费灵石：{total:,}（{unit:,}/次）",
+            f"当前进度：Lv.{new_level}（{new_exp}/{self._levelup_need(new_level)}）",
+        ]
+        if short:
+            lines.append("⚠️ 灵石不足，本次未喂满本级；补足灵石后再发一次即可")
+        return True, "\n".join(lines)
+
+    async def transfer_pet_level(self, player: Player, src_token: str,
+                                 dst_token: str) -> Tuple[bool, str]:
+        """v7.4 灵兽等级转移：把源灵兽的等级「搬」到目标灵兽（源归 Lv.1），每日限次。
+
+        用途：换新灵兽时不用重新培养。每日次数由 `PET_CONFIG.DAILY_TRANSFERS`（默认 1）控制。
+        """
+        pets = await self.list_pets(player.user_id)
+        if len(pets) < 2:
+            return False, (
+                "❌ 等级转移需要至少两只灵兽。\n"
+                f"💡 当前栏位：{len(pets)}/{self.kennel_size}，可用 /孵化灵兽 <名字> 再契约一只")
+
+        src = self._resolve_pet(pets, src_token)
+        dst = self._resolve_pet(pets, dst_token)
+        if not src or not dst:
+            names = "、".join(f"{i}.{p['pet_name']}(Lv.{p['level']})" for i, p in enumerate(pets, 1))
+            return False, (
+                f"❌ 未找到指定灵兽。用法：/灵兽转移等级 <源灵兽> <目标灵兽>\n"
+                f"你的灵兽：{names}")
+        if src["id"] == dst["id"]:
+            return False, "❌ 不能把等级转移给自己。"
+        if int(dst["level"]) >= int(src["level"]):
+            return False, (
+                f"❌ 目标【{dst['pet_name']}】已经是 Lv.{dst['level']}，不低于源【{src['pet_name']}】"
+                f" Lv.{src['level']}，无需转移。")
+
+        out_on_trip = await self._pet_on_expedition(player.user_id)
+        for p in (src, dst):
+            if out_on_trip and p.get("pet_name") == out_on_trip:
+                return False, f"❌ 【{p['pet_name']}】正在外探险，先 /灵兽归来 收取后再转移。"
+
+        # 每日次数（原子认领；失败回滚）
+        limit = self.daily_transfers
+        if limit > 0:
+            key = f"pet_lv_transfer_{player.user_id}_{time.strftime('%Y%m%d')}"
+            if not await self.db.ext.syscfg_claim_slot(key, limit):
+                return False, f"❌ 今日等级转移次数已用尽（每日 {limit} 次），明日再来。"
+
+        src_level, src_exp = int(src["level"]), int(src["exp"])
+        dst_level, dst_exp = int(dst["level"]), int(dst["exp"])
+        await self._write_pet_progress(dst, src_level, src_exp)
+        await self._write_pet_progress(src, 1, 0)
+
+        remaining = ""
+        if limit > 0:
+            used = await self.db.ext.syscfg_get_number(key)
+            remaining = f"\n💡 今日剩余转移次数：{max(0, limit - used)}"
+
+        return True, (
+            f"🔄 灵兽等级转移完成！\n"
+            f"━━━━━━━━━━━━━━━\n"
+            f"【{src['pet_name']}】Lv.{src_level} → Lv.1（清空重修）\n"
+            f"【{dst['pet_name']}】Lv.{dst_level} → Lv.{src_level}（经验 {src_exp}）\n"
+            f"━━━━━━━━━━━━━━━{remaining}")
+
+    async def swap_pet(self, player: Player, token: str = "") -> Tuple[bool, str]:
+        """v7.4 灵兽换养：切换出战灵兽（各只等级/经验全部保留）。"""
+        pets = await self.list_pets(player.user_id)
+        if not pets:
+            return False, "❌ 你还没有灵兽。发 /孵化灵兽 <名字> 契约一只。"
+        if not token:
+            names = "、".join(
+                f"{i}.{p['pet_name']}(Lv.{p['level']}){'(出战中)' if p.get('active') else ''}"
+                for i, p in enumerate(pets, 1))
+            return False, (
+                f"🐾【灵兽换养】你的灵兽：{names}\n"
+                f"💡 用法：/灵兽换养 <名称|编号>，例如 /灵兽换养 2 或 /灵兽换养 火灵狐")
+
+        target = self._resolve_pet(pets, token)
+        if not target:
+            names = "、".join(f"{i}.{p['pet_name']}" for i, p in enumerate(pets, 1))
+            return False, f"❌ 未找到【{token}】。你的灵兽：{names}"
+        if target.get("active"):
+            return False, f"✅ 【{target['pet_name']}】已经在出战中了。"
+
+        out_on_trip = await self._pet_on_expedition(player.user_id)
+        if out_on_trip and target.get("pet_name") == out_on_trip:
+            return False, f"❌ 【{target['pet_name']}】正在外探险，先 /灵兽归来 收取后再换养。"
+
+        await self.db.conn.execute(
+            "UPDATE player_pets SET active = CASE WHEN id = ? THEN 1 ELSE 0 END WHERE user_id = ?",
+            (target["id"], player.user_id))
+        await self.db.conn.commit()
+
+        others = "、".join(
+            f"{p['pet_name']}(Lv.{p['level']})" for p in pets if p.get("id") != target["id"])
+        return True, (
+            f"🔄 已换养！出战灵兽：【{target['pet_name']}】Lv.{target['level']}"
+            f"（经验 {target['exp']}/{self._levelup_need(int(target['level']))}）\n"
+            f"其余灵兽：{others or '无'}（等级进度均已保留）")
 
     # ===== v3.26.0 灵兽探险 =====
 
@@ -199,6 +488,7 @@ class PetManager:
         dest = dest or _random.choice(list(self.EXP_DESTS.keys()))
 
         state = {
+            "pet_id": pet.get("id"),
             "pet_name": pet["pet_name"],
             "pet_type": pet["pet_type"],
             "pet_level": pet["level"],
@@ -249,23 +539,25 @@ class PetManager:
             pass
 
         # 灵兽经验 +100（与喂养一致，就地升级）
-        pet = await self.get_pet(player.user_id)
+        # v7.4：按探险时记录的 pet_id 精确写回那一只（多栏位后不能按 user_id 一把梭）
+        pet = None
+        pets = await self.list_pets(player.user_id)
+        if state.get("pet_id"):
+            pet = next((p for p in pets if int(p.get("id", 0) or 0) == int(state["pet_id"])), None)
+        if pet is None:
+            pet = next((p for p in pets if p.get("pet_name") == state.get("pet_name")), None)
         pet_note = ""
         if pet and pet["pet_name"] == state.get("pet_name"):
-            new_exp = pet["exp"] + 100
+            new_exp = pet["exp"] + self.FEED_EXP
             new_level = pet["level"]
-            if new_exp >= new_level * 500:
+            if new_exp >= self._levelup_need(new_level):
                 new_level += 1
                 new_exp = 0
-            await self.db.conn.execute(
-                "UPDATE player_pets SET level = ?, exp = ? WHERE user_id = ?",
-                (new_level, new_exp, player.user_id)
-            )
-            await self.db.conn.commit()
+            await self._write_pet_progress(pet, new_level, new_exp)
             if new_level > pet["level"]:
                 pet_note = f"\n🎉 灵兽历练有成，升级至 Lv.{new_level}！"
             else:
-                pet_note = f"\n🐾 灵兽经验 +100（{new_exp}/{new_level*500}）"
+                pet_note = f"\n🐾 灵兽经验 +{self.FEED_EXP}（{new_exp}/{self._levelup_need(new_level)}）"
 
         lines = [
             f"🐾【灵兽归来】{state['pet_name']} 自【{state['dest']}】满载而归！",

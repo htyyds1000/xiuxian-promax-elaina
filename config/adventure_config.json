@@ -11,16 +11,16 @@
       ],
       "description": "巡视宗门附近的山麓，收集灵药与情报，风险最低。",
       "risk": "低",
-      "duration": 1800,
+      "duration": 600,
       "min_level": 0,
-      "fatigue_cooldown": 300,
-      "base_exp_per_min": 45,
-      "base_gold_per_min": 10,
-      "level_bonus_exp": 11,
-      "level_bonus_gold": 2,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 150,
+      "base_gold_per_min": 58,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 300,
-        "gold": 120
+        "exp": 1000,
+        "gold": 381
       },
       "event_weights": {
         "safe": 60,
@@ -42,16 +42,16 @@
       ],
       "description": "在灵谷间穿行采集灵草，是每位新晋修士的第一课。",
       "risk": "低",
-      "duration": 1500,
+      "duration": 600,
       "min_level": 0,
-      "fatigue_cooldown": 240,
-      "base_exp_per_min": 42,
-      "base_gold_per_min": 9,
-      "level_bonus_exp": 10,
-      "level_bonus_gold": 2,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 150,
+      "base_gold_per_min": 58,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 260,
-        "gold": 100
+        "exp": 1000,
+        "gold": 381
       },
       "event_weights": {
         "safe": 65,
@@ -73,16 +73,16 @@
       ],
       "description": "沿灵溪溯源而上，寻找水灵之气凝聚之地。",
       "risk": "低",
-      "duration": 2100,
+      "duration": 600,
       "min_level": 1,
-      "fatigue_cooldown": 300,
-      "base_exp_per_min": 48,
-      "base_gold_per_min": 11,
-      "level_bonus_exp": 12,
-      "level_bonus_gold": 2,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 150,
+      "base_gold_per_min": 104,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 320,
-        "gold": 130
+        "exp": 1000,
+        "gold": 690
       },
       "event_weights": {
         "safe": 60,
@@ -104,16 +104,16 @@
       ],
       "description": "护送行脚商人与村民往返，赚取些许香油钱。",
       "risk": "低",
-      "duration": 2400,
+      "duration": 600,
       "min_level": 2,
-      "fatigue_cooldown": 360,
-      "base_exp_per_min": 50,
-      "base_gold_per_min": 13,
-      "level_bonus_exp": 12,
-      "level_bonus_gold": 2,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 150,
+      "base_gold_per_min": 150,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 380,
-        "gold": 150
+        "exp": 1000,
+        "gold": 1000
       },
       "event_weights": {
         "safe": 62,
@@ -135,16 +135,16 @@
       ],
       "description": "外围古木参天，偶有灵禽出没，需谨慎前行。",
       "risk": "低",
-      "duration": 2700,
+      "duration": 600,
       "min_level": 3,
-      "fatigue_cooldown": 420,
-      "base_exp_per_min": 52,
-      "base_gold_per_min": 14,
-      "level_bonus_exp": 13,
-      "level_bonus_gold": 2,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 150,
+      "base_gold_per_min": 196,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 420,
-        "gold": 170
+        "exp": 1000,
+        "gold": 1310
       },
       "event_weights": {
         "safe": 55,
@@ -165,16 +165,16 @@
       ],
       "description": "雾气弥漫的山岭，视野受限但灵气充沛。",
       "risk": "中",
-      "duration": 2400,
+      "duration": 900,
       "min_level": 4,
-      "fatigue_cooldown": 360,
-      "base_exp_per_min": 55,
-      "base_gold_per_min": 15,
-      "level_bonus_exp": 13,
-      "level_bonus_gold": 3,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 100,
+      "base_gold_per_min": 202,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 430,
-        "gold": 180
+        "exp": 1000,
+        "gold": 2021
       },
       "event_weights": {
         "safe": 50,
@@ -197,16 +197,16 @@
       ],
       "description": "穿梭各地延绵山川，结识奇人异士，收益稳定且偶有奇遇。",
       "risk": "中",
-      "duration": 3600,
+      "duration": 900,
       "min_level": 5,
-      "fatigue_cooldown": 600,
-      "base_exp_per_min": 55,
-      "base_gold_per_min": 14,
-      "level_bonus_exp": 13,
-      "level_bonus_gold": 2,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 100,
+      "base_gold_per_min": 241,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 500,
-        "gold": 180
+        "exp": 1000,
+        "gold": 2401
       },
       "event_weights": {
         "safe": 35,
@@ -228,16 +228,16 @@
       ],
       "description": "上古遗迹的外围散落着前辈遗物，机关尚未失效。",
       "risk": "中",
-      "duration": 3000,
+      "duration": 900,
       "min_level": 5,
-      "fatigue_cooldown": 480,
-      "base_exp_per_min": 58,
-      "base_gold_per_min": 16,
-      "level_bonus_exp": 14,
-      "level_bonus_gold": 3,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 100,
+      "base_gold_per_min": 241,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 520,
-        "gold": 200
+        "exp": 1000,
+        "gold": 2401
       },
       "event_weights": {
         "safe": 40,
@@ -258,16 +258,16 @@
       ],
       "description": "行走商路护卫货物，报酬丰厚但劫匪虎视眈眈。",
       "risk": "中",
-      "duration": 3300,
+      "duration": 900,
       "min_level": 6,
-      "fatigue_cooldown": 540,
-      "base_exp_per_min": 60,
-      "base_gold_per_min": 20,
-      "level_bonus_exp": 15,
-      "level_bonus_gold": 4,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 100,
+      "base_gold_per_min": 279,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 560,
-        "gold": 240
+        "exp": 1000,
+        "gold": 2797
       },
       "event_weights": {
         "safe": 38,
@@ -288,16 +288,16 @@
       ],
       "description": "灵沼中雾霭升腾，沼泽深处隐有异宝微光。",
       "risk": "中",
-      "duration": 3600,
+      "duration": 900,
       "min_level": 6,
-      "fatigue_cooldown": 600,
-      "base_exp_per_min": 62,
-      "base_gold_per_min": 21,
-      "level_bonus_exp": 15,
-      "level_bonus_gold": 4,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 100,
+      "base_gold_per_min": 279,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 600,
-        "gold": 260
+        "exp": 1000,
+        "gold": 2797
       },
       "event_weights": {
         "safe": 36,
@@ -318,16 +318,16 @@
       ],
       "description": "废弃铁矿中矿脉复生，与矿妖争夺矿藏。",
       "risk": "中",
-      "duration": 3900,
+      "duration": 900,
       "min_level": 7,
-      "fatigue_cooldown": 660,
-      "base_exp_per_min": 65,
-      "base_gold_per_min": 24,
-      "level_bonus_exp": 16,
-      "level_bonus_gold": 4,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 100,
+      "base_gold_per_min": 318,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 640,
-        "gold": 280
+        "exp": 1000,
+        "gold": 3179
       },
       "event_weights": {
         "safe": 34,
@@ -349,16 +349,16 @@
       ],
       "description": "月圆之夜的湖面浮起夜光灵珠，亦引来夜行妖兽。",
       "risk": "中",
-      "duration": 4200,
+      "duration": 900,
       "min_level": 7,
-      "fatigue_cooldown": 720,
-      "base_exp_per_min": 68,
-      "base_gold_per_min": 26,
-      "level_bonus_exp": 17,
-      "level_bonus_gold": 5,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 100,
+      "base_gold_per_min": 318,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 700,
-        "gold": 320
+        "exp": 1000,
+        "gold": 3179
       },
       "event_weights": {
         "safe": 32,
@@ -379,16 +379,16 @@
       ],
       "description": "罡风呼啸的峡谷，是剑修磨砺剑意的绝佳之地。",
       "risk": "中",
-      "duration": 3900,
+      "duration": 900,
       "min_level": 8,
-      "fatigue_cooldown": 660,
-      "base_exp_per_min": 70,
-      "base_gold_per_min": 27,
-      "level_bonus_exp": 17,
-      "level_bonus_gold": 5,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 100,
+      "base_gold_per_min": 357,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 720,
-        "gold": 330
+        "exp": 1000,
+        "gold": 3563
       },
       "event_weights": {
         "safe": 30,
@@ -410,16 +410,16 @@
       ],
       "description": "妖兽迁徙必经的山脊，猎杀头兽可获得丰厚报酬。",
       "risk": "高",
-      "duration": 4200,
+      "duration": 1200,
       "min_level": 9,
-      "fatigue_cooldown": 720,
-      "base_exp_per_min": 74,
-      "base_gold_per_min": 30,
-      "level_bonus_exp": 18,
-      "level_bonus_gold": 6,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 90,
+      "base_gold_per_min": 371,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 780,
-        "gold": 360
+        "exp": 1200,
+        "gold": 4955
       },
       "event_weights": {
         "safe": 25,
@@ -441,16 +441,16 @@
       ],
       "description": "深入九幽绝地，向死而生，非大毅力大机缘者不可往。",
       "risk": "高",
-      "duration": 7200,
+      "duration": 1200,
       "min_level": 10,
-      "fatigue_cooldown": 900,
-      "base_exp_per_min": 80,
-      "base_gold_per_min": 34,
-      "level_bonus_exp": 20,
-      "level_bonus_gold": 6,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 141,
+      "base_gold_per_min": 409,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 900,
-        "gold": 420
+        "exp": 1868,
+        "gold": 5455
       },
       "event_weights": {
         "safe": 20,
@@ -471,16 +471,16 @@
       ],
       "description": "昼伏夜出的鬼市中，奇珍与陷阱同样琳琅满目。",
       "risk": "中",
-      "duration": 4500,
+      "duration": 900,
       "min_level": 10,
-      "fatigue_cooldown": 780,
-      "base_exp_per_min": 76,
-      "base_gold_per_min": 32,
-      "level_bonus_exp": 19,
-      "level_bonus_gold": 6,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 150,
+      "base_gold_per_min": 436,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 820,
-        "gold": 400
+        "exp": 1500,
+        "gold": 4368
       },
       "event_weights": {
         "safe": 30,
@@ -502,16 +502,16 @@
       ],
       "description": "万骨堆成的林地，怨气凝而不散，正气修士镇之。",
       "risk": "高",
-      "duration": 4800,
+      "duration": 1200,
       "min_level": 11,
-      "fatigue_cooldown": 840,
-      "base_exp_per_min": 80,
-      "base_gold_per_min": 36,
-      "level_bonus_exp": 20,
-      "level_bonus_gold": 7,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 253,
+      "base_gold_per_min": 448,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 900,
-        "gold": 440
+        "exp": 3378,
+        "gold": 5965
       },
       "event_weights": {
         "safe": 24,
@@ -533,16 +533,16 @@
       ],
       "description": "雷暴终年的谷地，以身引雷淬体，凶险与机缘并存。",
       "risk": "高",
-      "duration": 5100,
+      "duration": 1200,
       "min_level": 11,
-      "fatigue_cooldown": 870,
-      "base_exp_per_min": 84,
-      "base_gold_per_min": 38,
-      "level_bonus_exp": 21,
-      "level_bonus_gold": 7,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 253,
+      "base_gold_per_min": 448,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 960,
-        "gold": 480
+        "exp": 3378,
+        "gold": 5965
       },
       "event_weights": {
         "safe": 22,
@@ -563,16 +563,16 @@
       ],
       "description": "大地裂缝的边缘，深处传来远古的低语。",
       "risk": "高",
-      "duration": 5400,
+      "duration": 1200,
       "min_level": 12,
-      "fatigue_cooldown": 900,
-      "base_exp_per_min": 88,
-      "base_gold_per_min": 42,
-      "level_bonus_exp": 22,
-      "level_bonus_gold": 8,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 422,
+      "base_gold_per_min": 490,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 1020,
-        "gold": 520
+        "exp": 5622,
+        "gold": 6550
       },
       "event_weights": {
         "safe": 20,
@@ -594,16 +594,16 @@
       ],
       "description": "悬于绝壁的古栈道，是通往上界遗迹的唯一通路。",
       "risk": "高",
-      "duration": 5700,
+      "duration": 1200,
       "min_level": 12,
-      "fatigue_cooldown": 960,
-      "base_exp_per_min": 92,
-      "base_gold_per_min": 45,
-      "level_bonus_exp": 23,
-      "level_bonus_gold": 9,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 422,
+      "base_gold_per_min": 490,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 1100,
-        "gold": 560
+        "exp": 5622,
+        "gold": 6550
       },
       "event_weights": {
         "safe": 20,
@@ -624,16 +624,16 @@
       ],
       "description": "火山隘口火妖成群，一把火烧出的全是宝材。",
       "risk": "高",
-      "duration": 5400,
+      "duration": 1200,
       "min_level": 12,
-      "fatigue_cooldown": 900,
-      "base_exp_per_min": 95,
-      "base_gold_per_min": 48,
-      "level_bonus_exp": 23,
-      "level_bonus_gold": 9,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 422,
+      "base_gold_per_min": 490,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 1150,
-        "gold": 580
+        "exp": 5622,
+        "gold": 6550
       },
       "event_weights": {
         "safe": 18,
@@ -655,16 +655,16 @@
       ],
       "description": "终年不化的寒峰之巅，冰魄雪莲珍贵无比。",
       "risk": "中",
-      "duration": 5100,
+      "duration": 900,
       "min_level": 10,
-      "fatigue_cooldown": 870,
-      "base_exp_per_min": 98,
-      "base_gold_per_min": 50,
-      "level_bonus_exp": 24,
-      "level_bonus_gold": 10,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 150,
+      "base_gold_per_min": 436,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 1200,
-        "gold": 600
+        "exp": 1500,
+        "gold": 4368
       },
       "event_weights": {
         "safe": 28,
@@ -686,16 +686,16 @@
       ],
       "description": "毒瘴泽中万毒盘踞，解药与毒物同样值钱。",
       "risk": "高",
-      "duration": 5700,
+      "duration": 1200,
       "min_level": 11,
-      "fatigue_cooldown": 960,
-      "base_exp_per_min": 100,
-      "base_gold_per_min": 52,
-      "level_bonus_exp": 25,
-      "level_bonus_gold": 10,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 253,
+      "base_gold_per_min": 448,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 1250,
-        "gold": 640
+        "exp": 3378,
+        "gold": 5965
       },
       "event_weights": {
         "safe": 20,
@@ -717,16 +717,16 @@
       ],
       "description": "上古观星台夜夜星陨，拾取星屑可悟天道。",
       "risk": "中",
-      "duration": 6000,
+      "duration": 900,
       "min_level": 12,
-      "fatigue_cooldown": 1020,
-      "base_exp_per_min": 102,
-      "base_gold_per_min": 55,
-      "level_bonus_exp": 25,
-      "level_bonus_gold": 11,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 450,
+      "base_gold_per_min": 523,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 1300,
-        "gold": 680
+        "exp": 4500,
+        "gold": 5235
       },
       "event_weights": {
         "safe": 30,
@@ -747,16 +747,16 @@
       ],
       "description": "上古真龙葬身之地，龙气凝为珠，万妖觊觎。",
       "risk": "极高",
-      "duration": 7200,
+      "duration": 1500,
       "min_level": 13,
-      "fatigue_cooldown": 1080,
-      "base_exp_per_min": 108,
-      "base_gold_per_min": 60,
-      "level_bonus_exp": 27,
-      "level_bonus_gold": 12,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 810,
+      "base_gold_per_min": 523,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 1500,
-        "gold": 800
+        "exp": 13500,
+        "gold": 8705
       },
       "event_weights": {
         "safe": 15,
@@ -778,16 +778,16 @@
       ],
       "description": "万剑朝宗的剑冢，剑灵择主而侍。",
       "risk": "高",
-      "duration": 6600,
+      "duration": 1200,
       "min_level": 13,
-      "fatigue_cooldown": 1020,
-      "base_exp_per_min": 110,
-      "base_gold_per_min": 62,
-      "level_bonus_exp": 27,
-      "level_bonus_gold": 12,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 844,
+      "base_gold_per_min": 544,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 1550,
-        "gold": 820
+        "exp": 11245,
+        "gold": 7270
       },
       "event_weights": {
         "safe": 18,
@@ -809,16 +809,16 @@
       ],
       "description": "海眼深处巨妖沉睡，钓起的一尾都是传说。",
       "risk": "高",
-      "duration": 6900,
+      "duration": 1200,
       "min_level": 14,
-      "fatigue_cooldown": 1080,
-      "base_exp_per_min": 112,
-      "base_gold_per_min": 65,
-      "level_bonus_exp": 28,
-      "level_bonus_gold": 13,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 1969,
+      "base_gold_per_min": 612,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 1600,
-        "gold": 860
+        "exp": 26245,
+        "gold": 8160
       },
       "event_weights": {
         "safe": 18,
@@ -840,16 +840,16 @@
       ],
       "description": "荒废古刹佛音袅袅，悟佛法可洗练心境。",
       "risk": "中",
-      "duration": 6000,
+      "duration": 900,
       "min_level": 13,
-      "fatigue_cooldown": 1020,
-      "base_exp_per_min": 105,
-      "base_gold_per_min": 58,
-      "level_bonus_exp": 26,
-      "level_bonus_gold": 11,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 900,
+      "base_gold_per_min": 581,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 1450,
-        "gold": 760
+        "exp": 9000,
+        "gold": 5805
       },
       "event_weights": {
         "safe": 32,
@@ -871,16 +871,16 @@
       ],
       "description": "魔气自裂隙喷涌，斩魔取晶是修行也是功业。",
       "risk": "极高",
-      "duration": 7500,
+      "duration": 1500,
       "min_level": 14,
-      "fatigue_cooldown": 1140,
-      "base_exp_per_min": 118,
-      "base_gold_per_min": 68,
-      "level_bonus_exp": 29,
-      "level_bonus_gold": 13,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 1890,
+      "base_gold_per_min": 588,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 1700,
-        "gold": 900
+        "exp": 31500,
+        "gold": 9780
       },
       "event_weights": {
         "safe": 15,
@@ -901,16 +901,16 @@
       ],
       "description": "通天仙藤每千年结果一次，攀藤摘果九死一生。",
       "risk": "极高",
-      "duration": 7800,
+      "duration": 1500,
       "min_level": 15,
-      "fatigue_cooldown": 1200,
-      "base_exp_per_min": 120,
-      "base_gold_per_min": 70,
-      "level_bonus_exp": 30,
-      "level_bonus_gold": 14,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 3780,
+      "base_gold_per_min": 665,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 1750,
-        "gold": 940
+        "exp": 63000,
+        "gold": 11095
       },
       "event_weights": {
         "safe": 15,
@@ -931,16 +931,16 @@
       ],
       "description": "镜湖倒映的不是倒影，而是另一个自己。",
       "risk": "高",
-      "duration": 6900,
+      "duration": 1200,
       "min_level": 14,
-      "fatigue_cooldown": 1080,
-      "base_exp_per_min": 122,
-      "base_gold_per_min": 72,
-      "level_bonus_exp": 30,
-      "level_bonus_gold": 14,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 1969,
+      "base_gold_per_min": 612,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 1800,
-        "gold": 960
+        "exp": 26245,
+        "gold": 8160
       },
       "event_weights": {
         "safe": 20,
@@ -961,16 +961,16 @@
       ],
       "description": "上古神魔战场的遗兵残阵，捡漏亦是斗智斗勇。",
       "risk": "高",
-      "duration": 7200,
+      "duration": 1200,
       "min_level": 15,
-      "fatigue_cooldown": 1140,
-      "base_exp_per_min": 125,
-      "base_gold_per_min": 75,
-      "level_bonus_exp": 31,
-      "level_bonus_gold": 15,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 3938,
+      "base_gold_per_min": 693,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 1850,
-        "gold": 1000
+        "exp": 52490,
+        "gold": 9240
       },
       "event_weights": {
         "safe": 18,
@@ -991,16 +991,16 @@
       ],
       "description": "新生的灵脉引来各方势力，狭路相逢勇者胜。",
       "risk": "极高",
-      "duration": 7500,
+      "duration": 1500,
       "min_level": 15,
-      "fatigue_cooldown": 1200,
-      "base_exp_per_min": 128,
-      "base_gold_per_min": 78,
-      "level_bonus_exp": 32,
-      "level_bonus_gold": 15,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 3780,
+      "base_gold_per_min": 665,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 1900,
-        "gold": 1050
+        "exp": 63000,
+        "gold": 11095
       },
       "event_weights": {
         "safe": 15,
@@ -1022,16 +1022,16 @@
       ],
       "description": "浮空云城百业兴隆，行商一趟利润翻倍。",
       "risk": "中",
-      "duration": 6300,
+      "duration": 900,
       "min_level": 13,
-      "fatigue_cooldown": 1080,
-      "base_exp_per_min": 118,
-      "base_gold_per_min": 70,
-      "level_bonus_exp": 29,
-      "level_bonus_gold": 14,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 900,
+      "base_gold_per_min": 581,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 1700,
-        "gold": 900
+        "exp": 9000,
+        "gold": 5805
       },
       "event_weights": {
         "safe": 30,
@@ -1051,16 +1051,16 @@
       ],
       "description": "丹谷秘境中灵丹遍地，但丹兽守护千年。",
       "risk": "极高",
-      "duration": 8400,
+      "duration": 1500,
       "min_level": 16,
-      "fatigue_cooldown": 1320,
-      "base_exp_per_min": 132,
-      "base_gold_per_min": 82,
-      "level_bonus_exp": 33,
-      "level_bonus_gold": 16,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 6480,
+      "base_gold_per_min": 769,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 2100,
-        "gold": 1150
+        "exp": 108000,
+        "gold": 12815
       },
       "event_weights": {
         "safe": 15,
@@ -1082,16 +1082,16 @@
       ],
       "description": "陨星坠落的荒原上，星核之宝随处可见（也随处可见尸骨）。",
       "risk": "极高",
-      "duration": 8700,
+      "duration": 1500,
       "min_level": 16,
-      "fatigue_cooldown": 1350,
-      "base_exp_per_min": 135,
-      "base_gold_per_min": 85,
-      "level_bonus_exp": 33,
-      "level_bonus_gold": 17,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 6480,
+      "base_gold_per_min": 769,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 2200,
-        "gold": 1200
+        "exp": 108000,
+        "gold": 12815
       },
       "event_weights": {
         "safe": 15,
@@ -1111,16 +1111,16 @@
       ],
       "description": "两位仙人的战场余波未平，闯入者非死即悟。",
       "risk": "极高",
-      "duration": 9000,
+      "duration": 1500,
       "min_level": 17,
-      "fatigue_cooldown": 1380,
-      "base_exp_per_min": 138,
-      "base_gold_per_min": 88,
-      "level_bonus_exp": 34,
-      "level_bonus_gold": 17,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 10800,
+      "base_gold_per_min": 933,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 2300,
-        "gold": 1250
+        "exp": 180000,
+        "gold": 15555
       },
       "event_weights": {
         "safe": 12,
@@ -1142,16 +1142,16 @@
       ],
       "description": "生死簿上未记名者，可从幽冥关口窃得一缕生机。",
       "risk": "极高",
-      "duration": 9000,
+      "duration": 1500,
       "min_level": 17,
-      "fatigue_cooldown": 1380,
-      "base_exp_per_min": 140,
-      "base_gold_per_min": 90,
-      "level_bonus_exp": 35,
-      "level_bonus_gold": 18,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 10800,
+      "base_gold_per_min": 933,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 2400,
-        "gold": 1300
+        "exp": 180000,
+        "gold": 15555
       },
       "event_weights": {
         "safe": 12,
@@ -1172,16 +1172,16 @@
       ],
       "description": "混沌海中万物无序，唯强大者能捞取造化。",
       "risk": "极高",
-      "duration": 9300,
+      "duration": 1500,
       "min_level": 18,
-      "fatigue_cooldown": 1440,
-      "base_exp_per_min": 145,
-      "base_gold_per_min": 92,
-      "level_bonus_exp": 36,
-      "level_bonus_gold": 18,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 18900,
+      "base_gold_per_min": 1184,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 2500,
-        "gold": 1380
+        "exp": 315000,
+        "gold": 19720
       },
       "event_weights": {
         "safe": 12,
@@ -1202,16 +1202,16 @@
       ],
       "description": "建木神枝一寸千金，但神木有灵，折枝者必被驱逐。",
       "risk": "极高",
-      "duration": 9600,
+      "duration": 1500,
       "min_level": 18,
-      "fatigue_cooldown": 1470,
-      "base_exp_per_min": 148,
-      "base_gold_per_min": 95,
-      "level_bonus_exp": 37,
-      "level_bonus_gold": 19,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 18900,
+      "base_gold_per_min": 1184,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 2600,
-        "gold": 1450
+        "exp": 315000,
+        "gold": 19720
       },
       "event_weights": {
         "safe": 12,
@@ -1232,16 +1232,16 @@
       ],
       "description": "上古矿脉深不见底，越深处的矿石越是惊人。",
       "risk": "高",
-      "duration": 8100,
+      "duration": 1200,
       "min_level": 16,
-      "fatigue_cooldown": 1260,
-      "base_exp_per_min": 142,
-      "base_gold_per_min": 90,
-      "level_bonus_exp": 35,
-      "level_bonus_gold": 18,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 6750,
+      "base_gold_per_min": 801,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 2450,
-        "gold": 1350
+        "exp": 90000,
+        "gold": 10680
       },
       "event_weights": {
         "safe": 18,
@@ -1262,16 +1262,16 @@
       ],
       "description": "悬浮万里的天空陵墓，葬着一位不肯落幕的古帝。",
       "risk": "极高",
-      "duration": 9900,
+      "duration": 1500,
       "min_level": 17,
-      "fatigue_cooldown": 1500,
-      "base_exp_per_min": 150,
-      "base_gold_per_min": 98,
-      "level_bonus_exp": 37,
-      "level_bonus_gold": 19,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 10800,
+      "base_gold_per_min": 933,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 2700,
-        "gold": 1500
+        "exp": 180000,
+        "gold": 15555
       },
       "event_weights": {
         "safe": 12,
@@ -1293,16 +1293,16 @@
       ],
       "description": "溯流时光长河，窥见过去未来，一念成佛一念成魔。",
       "risk": "极高",
-      "duration": 10200,
+      "duration": 1500,
       "min_level": 19,
-      "fatigue_cooldown": 1560,
-      "base_exp_per_min": 158,
-      "base_gold_per_min": 102,
-      "level_bonus_exp": 39,
-      "level_bonus_gold": 20,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 32400,
+      "base_gold_per_min": 1564,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 3000,
-        "gold": 1650
+        "exp": 540000,
+        "gold": 26060
       },
       "event_weights": {
         "safe": 10,
@@ -1323,16 +1323,16 @@
       ],
       "description": "垂死恒星的星核中，蕴含焚灭万物的力量。",
       "risk": "极高",
-      "duration": 10500,
+      "duration": 1500,
       "min_level": 19,
-      "fatigue_cooldown": 1600,
-      "base_exp_per_min": 162,
-      "base_gold_per_min": 105,
-      "level_bonus_exp": 40,
-      "level_bonus_gold": 21,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 32400,
+      "base_gold_per_min": 1564,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 3100,
-        "gold": 1700
+        "exp": 540000,
+        "gold": 26060
       },
       "event_weights": {
         "safe": 10,
@@ -1354,16 +1354,16 @@
       ],
       "description": "万魂哀嚎的沼泽，渡一魂得一愿。",
       "risk": "极高",
-      "duration": 10800,
+      "duration": 1500,
       "min_level": 20,
-      "fatigue_cooldown": 1650,
-      "base_exp_per_min": 165,
-      "base_gold_per_min": 108,
-      "level_bonus_exp": 41,
-      "level_bonus_gold": 21,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 54000,
+      "base_gold_per_min": 2290,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 3200,
-        "gold": 1750
+        "exp": 900000,
+        "gold": 38150
       },
       "event_weights": {
         "safe": 10,
@@ -1385,16 +1385,16 @@
       ],
       "description": "真龙开设的隐市，有缘者可购得仙家重宝。",
       "risk": "高",
-      "duration": 9600,
+      "duration": 1200,
       "min_level": 19,
-      "fatigue_cooldown": 1500,
-      "base_exp_per_min": 160,
-      "base_gold_per_min": 105,
-      "level_bonus_exp": 40,
-      "level_bonus_gold": 21,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 33750,
+      "base_gold_per_min": 1629,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 3050,
-        "gold": 1680
+        "exp": 450000,
+        "gold": 21720
       },
       "event_weights": {
         "safe": 20,
@@ -1414,16 +1414,16 @@
       ],
       "description": "裂缝彼端是未知位面，进去的人十不存一。",
       "risk": "极高",
-      "duration": 11400,
+      "duration": 1500,
       "min_level": 20,
-      "fatigue_cooldown": 1700,
-      "base_exp_per_min": 170,
-      "base_gold_per_min": 112,
-      "level_bonus_exp": 42,
-      "level_bonus_gold": 22,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 54000,
+      "base_gold_per_min": 2290,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 3400,
-        "gold": 1850
+        "exp": 900000,
+        "gold": 38150
       },
       "event_weights": {
         "safe": 10,
@@ -1444,16 +1444,16 @@
       ],
       "description": "万物本源汇聚之海，一瓢便可重塑根骨。",
       "risk": "极高",
-      "duration": 11700,
+      "duration": 1500,
       "min_level": 21,
-      "fatigue_cooldown": 1750,
-      "base_exp_per_min": 175,
-      "base_gold_per_min": 115,
-      "level_bonus_exp": 43,
-      "level_bonus_gold": 23,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 97200,
+      "base_gold_per_min": 2670,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 3500,
-        "gold": 1900
+        "exp": 1620000,
+        "gold": 44490
       },
       "event_weights": {
         "safe": 10,
@@ -1474,16 +1474,16 @@
       ],
       "description": "真正仙人的陵寝，陪葬品足以引发仙人之战。",
       "risk": "极高",
-      "duration": 12000,
+      "duration": 1500,
       "min_level": 21,
-      "fatigue_cooldown": 1800,
-      "base_exp_per_min": 180,
-      "base_gold_per_min": 118,
-      "level_bonus_exp": 45,
-      "level_bonus_gold": 23,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 97200,
+      "base_gold_per_min": 2670,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 3600,
-        "gold": 2000
+        "exp": 1620000,
+        "gold": 44490
       },
       "event_weights": {
         "safe": 10,
@@ -1504,16 +1504,16 @@
       ],
       "description": "天道道池每一甲子开启一次，洗礼者脱胎换骨。",
       "risk": "极高",
-      "duration": 12300,
+      "duration": 1500,
       "min_level": 20,
-      "fatigue_cooldown": 1850,
-      "base_exp_per_min": 185,
-      "base_gold_per_min": 120,
-      "level_bonus_exp": 46,
-      "level_bonus_gold": 24,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 54000,
+      "base_gold_per_min": 2290,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 3800,
-        "gold": 2100
+        "exp": 900000,
+        "gold": 38150
       },
       "event_weights": {
         "safe": 10,
@@ -1534,16 +1534,16 @@
       ],
       "description": "叩响天门者，要么仙音绕体，要么形神俱灭。",
       "risk": "极高",
-      "duration": 13200,
+      "duration": 1500,
       "min_level": 22,
-      "fatigue_cooldown": 1950,
-      "base_exp_per_min": 195,
-      "base_gold_per_min": 128,
-      "level_bonus_exp": 48,
-      "level_bonus_gold": 25,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 118800,
+      "base_gold_per_min": 3050,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 4500,
-        "gold": 2500
+        "exp": 1980000,
+        "gold": 50830
       },
       "event_weights": {
         "safe": 8,
@@ -1563,16 +1563,16 @@
       ],
       "description": "混沌深处的王座，坐上去的人都成了传说。",
       "risk": "极高",
-      "duration": 13800,
+      "duration": 1500,
       "min_level": 25,
-      "fatigue_cooldown": 2100,
-      "base_exp_per_min": 210,
-      "base_gold_per_min": 138,
-      "level_bonus_exp": 52,
-      "level_bonus_gold": 27,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 205200,
+      "base_gold_per_min": 4882,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 5200,
-        "gold": 2900
+        "exp": 3420000,
+        "gold": 81350
       },
       "event_weights": {
         "safe": 8,
@@ -1592,16 +1592,16 @@
       ],
       "description": "命运织机从不停歇，剪下一缕便可改写一生。",
       "risk": "极高",
-      "duration": 14400,
+      "duration": 1500,
       "min_level": 28,
-      "fatigue_cooldown": 2250,
-      "base_exp_per_min": 225,
-      "base_gold_per_min": 148,
-      "level_bonus_exp": 56,
-      "level_bonus_gold": 29,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 356400,
+      "base_gold_per_min": 7836,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 6000,
-        "gold": 3300
+        "exp": 5940000,
+        "gold": 130620
       },
       "event_weights": {
         "safe": 8,
@@ -1621,16 +1621,16 @@
       ],
       "description": "所有修行的终点。没有人知道尽头有什么。",
       "risk": "极高",
-      "duration": 15000,
+      "duration": 1500,
       "min_level": 31,
-      "fatigue_cooldown": 2400,
-      "base_exp_per_min": 240,
-      "base_gold_per_min": 158,
-      "level_bonus_exp": 60,
-      "level_bonus_gold": 31,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 621000,
+      "base_gold_per_min": 13038,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 7000,
-        "gold": 3800
+        "exp": 10350000,
+        "gold": 217290
       },
       "event_weights": {
         "safe": 8,
@@ -1652,16 +1652,16 @@
       ],
       "description": "炼虚中期强者的试炼场：在冥府幻境中直视自己的死亡。",
       "risk": "极高",
-      "duration": 12900,
+      "duration": 1500,
       "min_level": 23,
-      "fatigue_cooldown": 1980,
-      "base_exp_per_min": 188,
-      "base_gold_per_min": 188,
-      "level_bonus_exp": 47,
-      "level_bonus_gold": 37,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 140400,
+      "base_gold_per_min": 3603,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 4000,
-        "gold": 2200
+        "exp": 2340000,
+        "gold": 60045
       },
       "event_weights": {
         "safe": 10,
@@ -1683,16 +1683,16 @@
       ],
       "description": "以神魂入炉淬炼，炼虚后期突破的必经之路。",
       "risk": "极高",
-      "duration": 13200,
+      "duration": 1500,
       "min_level": 24,
-      "fatigue_cooldown": 2040,
-      "base_exp_per_min": 192,
-      "base_gold_per_min": 192,
-      "level_bonus_exp": 48,
-      "level_bonus_gold": 38,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 172800,
+      "base_gold_per_min": 4156,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 4200,
-        "gold": 2300
+        "exp": 2880000,
+        "gold": 69260
       },
       "event_weights": {
         "safe": 10,
@@ -1714,16 +1714,16 @@
       ],
       "description": "上古强者的魂魄在此永战不休，胜者夺其道果。",
       "risk": "极高",
-      "duration": 14100,
+      "duration": 1500,
       "min_level": 26,
-      "fatigue_cooldown": 2160,
-      "base_exp_per_min": 205,
-      "base_gold_per_min": 205,
-      "level_bonus_exp": 51,
-      "level_bonus_gold": 41,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 248400,
+      "base_gold_per_min": 5694,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 4800,
-        "gold": 2600
+        "exp": 4140000,
+        "gold": 94890
       },
       "event_weights": {
         "safe": 8,
@@ -1745,16 +1745,16 @@
       ],
       "description": "天地初开时的第一座山峰，合体后期方可立足其上。",
       "risk": "极高",
-      "duration": 14400,
+      "duration": 1500,
       "min_level": 27,
-      "fatigue_cooldown": 2220,
-      "base_exp_per_min": 210,
-      "base_gold_per_min": 210,
-      "level_bonus_exp": 52,
-      "level_bonus_gold": 42,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 297000,
+      "base_gold_per_min": 6679,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 5000,
-        "gold": 2700
+        "exp": 4950000,
+        "gold": 111305
       },
       "event_weights": {
         "safe": 8,
@@ -1774,16 +1774,16 @@
       ],
       "description": "大乘中期方可仰望的天眼，看透者可得一方小世界。",
       "risk": "极高",
-      "duration": 15600,
+      "duration": 1500,
       "min_level": 29,
-      "fatigue_cooldown": 2340,
-      "base_exp_per_min": 220,
-      "base_gold_per_min": 220,
-      "level_bonus_exp": 55,
-      "level_bonus_gold": 44,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 426600,
+      "base_gold_per_min": 9253,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 5600,
-        "gold": 3000
+        "exp": 7110000,
+        "gold": 154235
       },
       "event_weights": {
         "safe": 8,
@@ -1803,16 +1803,16 @@
       ],
       "description": "大乘后期向天道献祭换取消缘，也可献祭自己的性命。",
       "risk": "极高",
-      "duration": 15900,
+      "duration": 1500,
       "min_level": 30,
-      "fatigue_cooldown": 2400,
-      "base_exp_per_min": 226,
-      "base_gold_per_min": 226,
-      "level_bonus_exp": 56,
-      "level_bonus_gold": 45,
+      "fatigue_cooldown": 0,
+      "base_exp_per_min": 513000,
+      "base_gold_per_min": 11016,
+      "level_bonus_exp": 0,
+      "level_bonus_gold": 0,
       "completion_bonus": {
-        "exp": 5900,
-        "gold": 3200
+        "exp": 8550000,
+        "gold": 183600
       },
       "event_weights": {
         "safe": 8,

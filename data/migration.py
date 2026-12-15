@@ -12,7 +12,7 @@ try:
 except ImportError:  # pragma: no cover - 仅循环导入顺序下触发
     ConfigManager = None  # type: ignore[assignment,misc]
 
-LATEST_DB_VERSION = 29  # v29: NPC道侣（仙灵结缘）
+LATEST_DB_VERSION = 31  # v30: 经济/玩法重做（秘境6档/任务重置/天骄榜基线）；v31: 灵兽栏位
 
 MIGRATION_TASKS: Dict[int, Callable[[aiosqlite.Connection, ConfigManager], Awaitable[None]]] = {}
 
@@ -62,6 +62,104 @@ async def _ensure_latest_columns(conn: aiosqlite.Connection):
     await conn.execute("CREATE INDEX IF NOT EXISTS idx_master_relations_master ON master_relations(master_id)")
     await conn.commit()
 
+# ===== v7.4 数据自愈（新库 / 历史库 / 声称最新却缺列的坏库 都会收敛到同一形态）=====
+
+V74_RIFTS = [
+    (1, "玄冰地宫", 1, 10, '{"exp": [6000, 9400], "gold": [2400, 3800], "duration": 1200}'),
+    (2, "星陨魔渊", 2, 16, '{"exp": [288000, 450000], "gold": [115200, 180000], "duration": 1500}'),
+    (3, "九幽炼狱", 3, 22, '{"exp": [5280000, 8250000], "gold": [2112000, 3300000], "duration": 1800}'),
+    (4, "大罗天宫", 4, 28, '{"exp": [15840000, 24750000], "gold": [6336000, 9900000], "duration": 1800}'),
+    (5, "太虚仙境", 5, 32, '{"exp": [33120000, 51750000], "gold": [13248000, 20700000], "duration": 1800}'),
+    (6, "混元道场", 6, 34, '{"exp": [48000000, 75000000], "gold": [19200000, 30000000], "duration": 1800}'),
+]
+
+
+async def _ensure_rift_ladder(conn: aiosqlite.Connection) -> bool:
+    """确保秘境表是 v7.4 的 6 档阶梯（最低筑基·金丹 L10，带 duration）。幂等。"""
+    import json as _json
+    try:
+        need_rebuild = False
+        async with conn.execute("SELECT rift_id, required_level, rewards FROM rifts") as cur:
+            rows = await cur.fetchall()
+        if not rows:
+            need_rebuild = True
+        else:
+            for _rid, req, rewards in rows:
+                if int(req or 0) < 10:
+                    need_rebuild = True
+                    break
+                try:
+                    data = _json.loads(rewards or "{}")
+                except Exception:
+                    data = {}
+                if not isinstance(data, dict) or "duration" not in data:
+                    need_rebuild = True
+                    break
+        if not need_rebuild:
+            return False
+        # 旧秘境 id 作废 → 正在探索的玩家置空闲，避免结算到不存在的秘境
+        await conn.execute(
+            "UPDATE user_cd SET type = 0, create_time = 0, scheduled_time = 0, extra_data = '{}' "
+            "WHERE type = 3")
+        await conn.execute("DELETE FROM rifts")
+        for row in V74_RIFTS:
+            await conn.execute(
+                "INSERT OR REPLACE INTO rifts (rift_id, rift_name, rift_level, required_level, rewards) "
+                "VALUES (?, ?, ?, ?, ?)", row)
+        logger.info("v7.4：秘境已重建为 6 档（最低筑基·金丹 L10，期限 20–30 分钟）")
+        return True
+    except Exception as e:
+        logger.error(f"v7.4 秘境阶梯自愈失败: {e}")
+        return False
+
+
+async def _ensure_pet_kennel(conn: aiosqlite.Connection) -> bool:
+    """确保 player_pets 支持多只灵兽（active 出战位 + UNIQUE(user_id, pet_name)）。幂等。"""
+    import time as _time
+    try:
+        async with conn.execute("PRAGMA table_info(player_pets)") as cur:
+            cols = [r[1] for r in await cur.fetchall()]
+        if not cols:
+            return False
+        if "active" in cols and "created_at" in cols:
+            # 列已齐，但仍要确认 UNIQUE(user_id) 已解除（老库可能只补了列）
+            async with conn.execute(
+                "SELECT sql FROM sqlite_master WHERE type='table' AND name='player_pets'"
+            ) as cur:
+                row = await cur.fetchone()
+            ddl = (row[0] if row else "") or ""
+            if "user_id TEXT NOT NULL UNIQUE" not in ddl.replace("  ", " "):
+                await conn.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_player_pets_user ON player_pets(user_id)")
+                return False
+        await conn.execute("""
+            CREATE TABLE IF NOT EXISTS player_pets_new (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id TEXT NOT NULL,
+                pet_name TEXT NOT NULL,
+                pet_type TEXT NOT NULL,
+                level INTEGER NOT NULL DEFAULT 1,
+                exp INTEGER NOT NULL DEFAULT 0,
+                active INTEGER NOT NULL DEFAULT 1,
+                created_at INTEGER NOT NULL DEFAULT 0,
+                UNIQUE(user_id, pet_name)
+            )
+        """)
+        await conn.execute(
+            "INSERT INTO player_pets_new (user_id, pet_name, pet_type, level, exp, active, created_at) "
+            "SELECT user_id, pet_name, pet_type, level, exp, 1, ? FROM player_pets",
+            (int(_time.time()),))
+        await conn.execute("DROP TABLE player_pets")
+        await conn.execute("ALTER TABLE player_pets_new RENAME TO player_pets")
+        await conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_player_pets_user ON player_pets(user_id)")
+        logger.info("v7.4：灵兽栏已重建（多只灵兽 + 出战位）")
+        return True
+    except Exception as e:
+        logger.error(f"v7.4 灵兽栏自愈失败: {e}")
+        return False
+
+
 class MigrationManager:
     """数据库迁移管理器"""
 
@@ -80,6 +178,8 @@ class MigrationManager:
                 await _create_all_tables_v2(self.conn)
                 # 先补齐最新增量列再写版本号：若先写版本后崩溃，会留下"声称 v29 却缺列"的坏库
                 await _ensure_latest_columns(self.conn)
+                await _ensure_rift_ladder(self.conn)
+                await _ensure_pet_kennel(self.conn)
                 await self.conn.execute("INSERT INTO db_info (version) VALUES (?)", (LATEST_DB_VERSION,))
                 await self.conn.commit()
                 logger.info(f"数据库已初始化到最新版本: v{LATEST_DB_VERSION}")
@@ -113,6 +213,10 @@ class MigrationManager:
 
         # 终极兜底：无论升级路径如何，确保最新增量列齐全（修复历史坏库）
         await _ensure_latest_columns(self.conn)
+        # v7.4：再兜一层数据自愈（新库/历史库/坏库都收敛到同一形态）
+        await _ensure_rift_ladder(self.conn)
+        await _ensure_pet_kennel(self.conn)
+        await self.conn.commit()
 
 async def _create_all_tables_v1(conn: aiosqlite.Connection):
     """创建所有表 - v1，只保留玩家基础信息"""
@@ -1007,3 +1111,113 @@ async def _migrate_to_v29(conn: aiosqlite.Connection, config_manager: ConfigMana
     await _add_column_if_missing(conn, "players", "virtue_points", "INTEGER NOT NULL DEFAULT 0")
     await conn.commit()
     logger.info("v29迁移完成")
+
+@migration(30)
+async def _migrate_to_v30(conn: aiosqlite.Connection, config_manager: ConfigManager):
+    """v7.4 玩法与经济重做（幂等）。
+
+    1. 秘境重建为 6 档（每两个大境界一档，最低筑基·金丹 L10），带 duration；
+       同时把正在探索旧秘境的玩家置为空闲（旧 rift_id 已作废）。
+    2. 清掉历练休整冷却残留键 adv_cd_*（现所有路线无休整）。
+    3. 清掉无日期的 tower_sweep_* 旧键（塔扫荡已改日键）。
+    4. 清空丹阁个人货架 pill_pavilion%（按新规则「不刷用不上的破境丹」重刷）。
+    5. 天骄榜改为「总修为增量」：为当前赛季补 season_base_{season}_{uid} 基线。
+    6. 每日任务全员重置：已完成未领（status=2）先补发奖励，再把所有任务置为 3（关闭），
+       让所有人立刻能接新任务（天阶新池已删除世界 Boss 击杀任务）。
+    """
+    import json
+    import time as _time
+
+    logger.info("开始迁移到 v30：v7.4 玩法与经济重做")
+
+    # ---------- 1) 秘境阶梯重建 ----------
+    await _ensure_rift_ladder(conn)
+
+    # ---------- 2) 历练休整冷却残留 ----------
+    try:
+        await conn.execute("DELETE FROM system_config WHERE key LIKE 'adv_cd_%'")
+    except Exception:
+        pass
+
+    # ---------- 3) 镇妖塔扫荡旧键（无日期） ----------
+    try:
+        await conn.execute(
+            "DELETE FROM system_config WHERE key LIKE 'tower_sweep_%' "
+            "AND key NOT GLOB '*_[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'")
+    except Exception:
+        pass
+
+    # ---------- 4) 清空丹阁个人货架 ----------
+    try:
+        await conn.execute("DELETE FROM shop_data WHERE pavilion_id LIKE 'pill_pavilion%'")
+    except Exception:
+        pass
+
+    # ---------- 5) 天骄榜基线（当前赛季） ----------
+    try:
+        async with conn.execute(
+            "SELECT value FROM system_config WHERE key = 'season_state'") as cur:
+            row = await cur.fetchone()
+        season_no = 1
+        if row and row[0]:
+            state = json.loads(row[0])
+            if isinstance(state, dict) and isinstance(state.get("season_no"), int):
+                season_no = state["season_no"]
+        # 旧埋点增量（闭关/历练/秘境/双修）→ 折进基线，保证榜单数值不跳变
+        legacy = {}
+        async with conn.execute(
+            "SELECT key, value FROM system_config WHERE key LIKE ?",
+            (f"season_exp_{season_no}_%",)) as cur:
+            for key, val in await cur.fetchall():
+                uid = key[len(f"season_exp_{season_no}_"):]
+                if uid and str(val).lstrip('-').isdigit():
+                    legacy[uid] = legacy.get(uid, 0) + int(val)
+        async with conn.execute("SELECT user_id, experience FROM players") as cur:
+            players = await cur.fetchall()
+        for uid, exp in players:
+            base = max(0, int(exp or 0) - int(legacy.get(uid, 0)))
+            await conn.execute(
+                "INSERT INTO system_config (key, value, updated_at) VALUES (?, ?, ?) "
+                "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+                (f"season_base_{season_no}_{uid}", str(base), int(_time.time())))
+        logger.info(f"v30：天骄榜基线已补齐（第 {season_no} 届，{len(players)} 名玩家）")
+    except Exception as e:
+        logger.error(f"v30 天骄榜基线失败: {e}")
+
+    # ---------- 6) 每日任务全员重置 ----------
+    try:
+        # 已完成未领取（status=2）的先补发奖励，避免玩家白做
+        async with conn.execute(
+            "SELECT id, user_id, rewards_json FROM daily_tasks WHERE status = 2") as cur:
+            rows = await cur.fetchall()
+        paid = 0
+        for task_id, uid, rewards_json in rows:
+            try:
+                rewards = json.loads(rewards_json or "{}")
+            except Exception:
+                rewards = {}
+            exp = int(rewards.get("exp", 0) or 0)
+            gold = int(rewards.get("gold", 0) or 0)
+            if exp or gold:
+                await conn.execute(
+                    "UPDATE players SET experience = experience + ?, gold = gold + ? WHERE user_id = ?",
+                    (exp, gold, uid))
+                paid += 1
+        # 全部置为关闭（3）：各品阶每日接取名额随之清零，可立刻接新任务
+        await conn.execute("UPDATE daily_tasks SET status = 3 WHERE status IN (1, 2)")
+        logger.info(f"v30：每日任务已全员重置（补发 {paid} 条已完成任务的奖励）")
+    except Exception as e:
+        logger.error(f"v30 每日任务重置失败: {e}")
+
+    await conn.commit()
+    logger.info("v30迁移完成")
+
+
+@migration(31)
+async def _migrate_to_v31(conn: aiosqlite.Connection, config_manager: ConfigManager):
+    """v7.4 灵兽栏位：player_pets 改为多只（active 出战位）+ UNIQUE(user_id, pet_name)（幂等）。"""
+    logger.info("开始迁移到 v31：灵兽栏位（多只灵兽 + 出战位）")
+    await _ensure_pet_kennel(conn)
+    await conn.commit()
+    logger.info("v31迁移完成")
+

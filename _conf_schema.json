@@ -241,12 +241,14 @@
       "EXP_PILL_DECAY_PER_LEVEL": {
         "type": "float",
         "default": 0.05,
-        "description": "修为丹每级境界衰减系数（旧值 0.15）"
+        "description": "修为丹每级境界衰减系数（旧值 0.15）",
+        "hint": "【v7.4 已废弃】改用 PILL_REALM_STEP / PILL_REALM_MIN_MULT / PILL_REALM_MAX_MULT。"
       },
       "EXP_PILL_DECAY_CAP": {
         "type": "float",
         "default": 2.0,
-        "description": "修为丹衰减上限（倍，默认 2.0 倍封顶）"
+        "description": "修为丹衰减上限（倍，默认 2.0 倍封顶）",
+        "hint": "【v7.4 已废弃】改用 PILL_REALM_STEP / PILL_REALM_MIN_MULT / PILL_REALM_MAX_MULT。"
       },
       "COMBAT_SPAR_COOLDOWN": {
         "type": "int",
@@ -257,6 +259,54 @@
         "type": "int",
         "default": 180,
         "description": "决斗冷却（秒）"
+      },
+      "COMBAT_PVP_MAX_ROUNDS": {
+        "description": "切磋/决斗回合数上限",
+        "type": "int",
+        "default": 60,
+        "hint": "v7.4：原来只有 5 回合，高数值下谁也打不死；现默认 60 回合打到底，仍分不出胜负才按剩余血量判定。"
+      },
+      "PILL_REALM_STEP": {
+        "description": "丹药境界倍率步长",
+        "type": "float",
+        "default": 0.1,
+        "hint": "v7.4：丹药境界每高于自己 1 级 +0.1 倍，每低于 1 级 -0.1 倍（取代旧的『按自身境界一律 ÷2』）。"
+      },
+      "PILL_REALM_MIN_MULT": {
+        "description": "丹药境界倍率下限",
+        "type": "float",
+        "default": 0.1,
+        "hint": "低境界丹药的效果最低倍率。"
+      },
+      "PILL_REALM_MAX_MULT": {
+        "description": "丹药境界倍率上限",
+        "type": "float",
+        "default": 3.0,
+        "hint": "高境界丹药（或越级服用）的最高倍率。"
+      },
+      "PILL_ATTR_CAP": {
+        "description": "永久属性丹叠加上限比例",
+        "type": "float",
+        "default": 0.0,
+        "hint": "v7.4：0 = 无上限（原硬编码 30% 封顶）。填 0.3 可恢复旧行为。"
+      },
+      "PET_FEED_GOLD_PER_LEVEL": {
+        "description": "喂养灵兽每级灵石",
+        "type": "int",
+        "default": 300,
+        "hint": "v7.4：喂养改为只花灵石（不再扣自身修为），单次消耗 = 灵兽等级 × 该值（原 1000）。"
+      },
+      "ALCHEMY_AUTO_BUY": {
+        "description": "炼丹缺料自动采购",
+        "type": "bool",
+        "default": true,
+        "hint": "储物戒缺料时自动按市价采购补齐（无需商店在售）。"
+      },
+      "ALCHEMY_AUTO_BUY_MARKUP": {
+        "description": "自动采购加价系数",
+        "type": "float",
+        "default": 1.2,
+        "hint": "代购价 = 材料市价 × 该系数（默认 +20% 跑腿费）。"
       }
     }
   },
@@ -629,6 +679,66 @@
         "type": "bool",
         "default": true,
         "hint": "玩家处于闭关/历练/秘境/宗门任务/押镖等忙碌状态时，回复的第一行按钮会变成 /出关、/完成历练、/提前退出 等结束指令，并补一行剩余时间提示；关闭后按钮与旧版完全一致。"
+      }
+    }
+  },
+  "WORLD_BOSS_CONFIG": {
+    "description": "👹 世界Boss",
+    "type": "object",
+    "items": {
+      "PERMANENT": {
+        "description": "常驻刷新（击杀即刷、无次数上限）",
+        "type": "bool",
+        "default": true,
+        "hint": "关闭后回到旧的『每周随机 3 次 + 15 分钟预告』模式。"
+      },
+      "DAILY_ATTACKS": {
+        "description": "每位玩家每日挑战次数",
+        "type": "int",
+        "default": 3,
+        "hint": "0 = 不限次；个人次数按自然日重置，每次间隔 5 分钟。"
+      }
+    }
+  },
+  "RIFT_CONFIG": {
+    "description": "🌀 秘境",
+    "type": "object",
+    "items": {
+      "DAILY_EXPLORES": {
+        "description": "每个秘境每日探索上限",
+        "type": "int",
+        "default": 0,
+        "hint": "0 = 不限次（v7.4 默认）；>0 时每个秘境每日按该次数限制。"
+      }
+    }
+  },
+  "PET_CONFIG": {
+    "description": "🐾 灵兽",
+    "type": "object",
+    "items": {
+      "KENNEL_SIZE": {
+        "description": "灵兽栏位数量",
+        "type": "int",
+        "default": 3,
+        "hint": "可同时契约多少只灵兽，随时用 /灵兽换养 切换出战。"
+      },
+      "DAILY_TRANSFERS": {
+        "description": "每日等级转移次数",
+        "type": "int",
+        "default": 1,
+        "hint": "/灵兽转移等级 每天可用次数，0 = 不限。"
+      }
+    }
+  },
+  "FARM_CONFIG": {
+    "description": "🌱 灵田与种子",
+    "type": "object",
+    "items": {
+      "SEED_MARKUP": {
+        "description": "种子售价加价系数",
+        "type": "float",
+        "default": 1.15,
+        "hint": "种子价 = 材料市价 × 该系数（默认 +15%，防止买种子倒卖材料套利）。"
       }
     }
   }

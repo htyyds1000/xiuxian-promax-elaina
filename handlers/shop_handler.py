@@ -331,34 +331,9 @@ class ShopHandler:
 
         norm_type = _norm_type(item_type)
 
-        # ===== 门槛前置检查（事务前，无任何扣除，附当前可买清单）=====
-        if norm_type in ['weapon', 'armor', 'technique']:
-            rank = target_item.get('rank', '黄阶')
-            req_level = RANK_REQ_LEVEL.get(rank, 0)
-            if player.level_index < req_level:
-                # 收集同一阁楼中玩家当前买得起的同类物品
-                _, shelf_items = await self.db.get_shop_data(pavilion_id)
-                affordable = []
-                for it in (shelf_items or []):
-                    if it.get('stock', 0) <= 0:
-                        continue
-                    if _norm_type(it.get('type', '')) != norm_type:
-                        continue
-                    it_req = RANK_REQ_LEVEL.get(it.get('rank', ''), 0)
-                    if player.level_index >= it_req:
-                        affordable.append(f"【{it['name']}】({it.get('rank', '')} · {it['price']:,}灵石)")
-                affordable_text = "\n".join(f"  · {a}" for a in affordable[:8]) if affordable else "  · 暂无（等货架刷新或先提升境界）"
-                yield event.plain_result(
-                    f"❌ 境界不足，无法购买！\n"
-                    f"━━━━━━━━━━━━━━━\n"
-                    f"【{target_item['name']}】为 {rank} 品阶，需要达到境界等级 {req_level}\n"
-                    f"你当前境界等级：{player.level_index}（还差 {req_level - player.level_index} 级）\n"
-                    f"💡 通过 /闭关 /历练 /探索秘境 提升修为后 /突破 提高境界\n"
-                    f"━━━━━━━━━━━━━━━\n"
-                    f"✅ 你当前可购买的同类物品：\n{affordable_text}"
-                )
-                return
-
+        # ===== v7.4：取消物品购买境界限制 =====
+        # 原实现在事务前按 RANK_REQ_LEVEL 拦截武器/防具/功法，玩家有钱也买不到；
+        # 现在只做提示（"建议境界"），不再拦截。
         await self.db.begin_immediate()
         try:
             player = await self.db.get_player_by_id(event.get_sender_id())
@@ -396,16 +371,7 @@ class ShopHandler:
             # ===== 核心修复1：极其健壮的类型兼容映射 =====
             item_type = norm_type  # 已在事务前归一化
 
-            # ===== 门槛防线（前置检查已拦截，此处仅事务内兜底）=====
-            if item_type in ['weapon', 'armor', 'technique']:
-                rank = target_item.get('rank', '黄阶')
-                req_level = RANK_REQ_LEVEL.get(rank, 0)
-
-                if player.level_index < req_level:
-                    await self.db.conn.rollback()
-                    yield event.plain_result(f"❌ 你的境界不足以驾驭此等神物！购买【{rank}】物品需要达到境界等级 {req_level}。")
-                    return
-            # ==========================================
+            # ===== v7.4：境界限制已取消（购买不再校验境界，仅穿戴仍有建议境界）=====
 
             if item_type in ['weapon', 'armor', 'technique']:
                 success, msg = await self.storage_ring_manager.store_item(player, target_item['name'], quantity, external_transaction=True)

@@ -41,9 +41,11 @@ class DailyTaskManager:
             {"title": "镖路艰辛", "type": "escort", "count": 2, "desc": "完成 2 次押镖"},
             {"title": "历练老手", "type": "adventure", "count": 3, "desc": "完成 3 次历练"},
         ],
-        # 天阶（巅峰，境界10+，全服务性目标，需要Boss/玩家活跃）
+        # 天阶（巅峰，境界10+）
+        # v7.4：删除「弑神之战（世界 Boss 击杀）」——Boss 常驻后仍按要求下线该任务，
+        # 改为必定可完成的秘境任务。
         "天": [
-            {"title": "弑神之战", "type": "boss_damage", "count": 1, "desc": "对世界Boss造成 1 次伤害"},
+            {"title": "秘境登峰", "type": "explore_rift", "count": 2, "desc": "完成 2 次秘境探索"},
             {"title": "越级挑战", "type": "win_pvp", "count": 1, "desc": "在决斗中击败一名玩家"},
             {"title": "斗法名家", "type": "spar", "count": 2, "desc": "切磋 2 场"},
             {"title": "丹成九转", "type": "craft_pill", "count": 3, "desc": "成功炼制 3 枚丹药"},
@@ -65,15 +67,24 @@ class DailyTaskManager:
 
     @staticmethod
     def _task_available(task_type: str, ctx: dict) -> bool:
-        """任务当前是否可完成（v3.56.3）。
+        """任务当前是否可完成。
 
-        `弑神之战` 需要世界 Boss 在场，而 Boss 每周随机降临 3 次 × 24 小时——
-        约 4/7 天没有 Boss，抽到就整天做不了。这里按可用性把不可做的任务剔出池子。
+        v3.56.3：`弑神之战` 需要世界 Boss 在场，按可用性过滤（Boss 现已常驻，该条恒真）。
+        v7.4：秘境门槛提到筑基（L10）后，`explore_rift` 必须按玩家境界过滤，
+        否则低境界玩家会接到"进不去的秘境"任务。
         """
         if task_type == "boss_damage":
             return bool(ctx.get("boss_alive"))
         if task_type == "win_pvp":
             return bool(ctx.get("pvp_available", True))
+        if task_type == "explore_rift":
+            need = ctx.get("min_rift_level")
+            if need is None:
+                return True
+            lv = ctx.get("player_level")
+            if lv is None:
+                return True
+            return int(lv) >= int(need)
         return True
 
     def get_daily_pool(self, user_id: str, level: str, picks: int = 3, ctx: dict = None):
@@ -100,6 +111,19 @@ class DailyTaskManager:
         rng.shuffle(indexed)
         return indexed[:min(picks, len(indexed))]
 
+    async def _min_rift_level(self) -> int:
+        """当前可进入秘境的最低境界要求（无秘境时返回 0）。"""
+        try:
+            async with self.db.conn.execute(
+                "SELECT MIN(required_level) FROM rifts"
+            ) as cur:
+                row = await cur.fetchone()
+                if row and row[0] is not None:
+                    return int(row[0])
+        except Exception:
+            pass
+        return 0
+
     async def _world_boss_alive(self) -> bool:
         """世界 Boss 是否在场（决定 boss_damage 任务是否可完成）。"""
         try:
@@ -110,8 +134,14 @@ class DailyTaskManager:
         except Exception:
             return False
 
-    async def _pool_ctx(self) -> dict:
-        return {"boss_alive": await self._world_boss_alive()}
+    async def _pool_ctx(self, player=None) -> dict:
+        ctx = {
+            "boss_alive": await self._world_boss_alive(),
+            "min_rift_level": await self._min_rift_level(),
+        }
+        if player is not None:
+            ctx["player_level"] = int(getattr(player, "level_index", 0) or 0)
+        return ctx
 
     async def show_board(self, player: Player) -> str:
         """任务榜 v2：今日可接任务（随机池）+ 已接任务进度"""
@@ -130,7 +160,7 @@ class DailyTaskManager:
 
         # 今日可接（每品阶随机 3 个）
         msg.append("")
-        _ctx = await self._pool_ctx()
+        _ctx = await self._pool_ctx(player)
         msg.append("【今日可接】（每人每日随机，明早刷新）")
         for level in self.LEVEL_LIMITS:
             active_count = sum(1 for t in active_tasks if t["task_level"] == level)
@@ -189,7 +219,7 @@ class DailyTaskManager:
             return False, f"❌ 你今日的【{level}阶】任务接取次数已用尽（上限 {max_limit} 次）。"
 
         # 从今日随机池中抽取（去掉已在进行中的同名任务）
-        daily_pool = self.get_daily_pool(player.user_id, level, ctx=await self._pool_ctx())
+        daily_pool = self.get_daily_pool(player.user_id, level, ctx=await self._pool_ctx(player))
         doing_titles = {t["title"] for t in active_tasks}
         candidates = [(i, tpl) for i, tpl in daily_pool if tpl["title"] not in doing_titles]
         if not candidates:

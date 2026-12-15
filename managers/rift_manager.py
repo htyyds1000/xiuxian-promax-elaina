@@ -76,7 +76,12 @@ class RiftManager:
         self.config_manager = config_manager
         self.storage_ring_manager = storage_ring_manager
         self.config = config_manager.rift_config if config_manager else {}
-        self.explore_duration = self.config.get("default_duration", self.DEFAULT_DURATION)
+        self.explore_duration = int(self.config.get("default_duration", self.DEFAULT_DURATION) or self.DEFAULT_DURATION)
+        # v7.4：秘境每日探索次数上限；0 = 不限次（默认）
+        try:
+            self.daily_explores = max(0, int(self.config.get("daily_explores", 0) or 0))
+        except (TypeError, ValueError):
+            self.daily_explores = 0
     
     def _get_level_name(self, level_index: int) -> str:
         """获取境界名称"""
@@ -111,6 +116,7 @@ class RiftManager:
             exp_range = rewards_dict.get("exp", [0, 0])
             gold_range = rewards_dict.get("gold", [0, 0])
             level_name = self._get_level_name(rift.required_level)
+            rift_duration = int(rewards_dict.get("duration", self.explore_duration) or self.explore_duration)
             
             msg += f"【{rift.rift_name}】(ID:{rift.rift_id})\n"
             if rift.required_level == 0:
@@ -118,7 +124,8 @@ class RiftManager:
             else:
                 msg += f"  等级要求：{level_name} 及以上\n"
             msg += f"  修为奖励：{exp_range[0]:,}-{exp_range[1]:,}\n"
-            msg += f"  灵石奖励：{gold_range[0]:,}-{gold_range[1]:,}\n\n"
+            msg += f"  灵石奖励：{gold_range[0]:,}-{gold_range[1]:,}\n"
+            msg += f"  探索时长：{rift_duration // 60} 分钟\n\n"
         
         msg += "💡 使用 /探索秘境 <ID> 进入（如：/探索秘境 1）"
         
@@ -183,12 +190,32 @@ class RiftManager:
                 f"✅ 你当前可进入的秘境：\n{alt_text}"
             )
         
-        # 5. 设置探索状态，存储秘境ID
-        scheduled_time = int(time.time()) + self.explore_duration
+        # 4.5 v7.4 每日次数限制（默认 0 = 不限次）
+        if self.daily_explores > 0:
+            key = f"rift_explore_{user_id}_{time.strftime('%Y%m%d')}_{rift_id}"
+            if not await self.db.ext.syscfg_claim_slot(key, self.daily_explores):
+                return False, (
+                    f"❌ 今日【{rift.rift_name}】已探索 {self.daily_explores} 次（每日上限），明日再来。")
+        else:
+            key = None
+
+        # 5. 设置探索状态，存储秘境ID（时长取该秘境自己的配置）
+        duration = int(rift.get_rewards().get("duration", self.explore_duration) or self.explore_duration)
+        scheduled_time = int(time.time()) + duration
         extra_data = {"rift_id": rift_id, "rift_level": rift.rift_level}
-        await self.db.ext.set_user_busy(user_id, UserStatus.EXPLORING, scheduled_time, extra_data)
-        
-        return True, f"✨ 你进入了『{rift.rift_name}』！探索需要 {self.explore_duration//60} 分钟。\n使用 /完成探索 领取奖励"
+        ok_busy = True
+        try:
+            await self.db.ext.set_user_busy(user_id, UserStatus.EXPLORING, scheduled_time, extra_data)
+        except Exception:
+            ok_busy = False
+        if not ok_busy:
+            if key:
+                await self.db.ext.syscfg_adjust_number(key, -1)   # 回滚已扣的每日次数
+            return False, "❌ 进入秘境失败，请稍后再试。"
+
+        return True, (
+            f"✨ 你进入了『{rift.rift_name}』！探索需要 {duration // 60} 分钟。\n"
+            f"使用 /完成探索 领取奖励")
     
     async def finish_exploration(
         self,

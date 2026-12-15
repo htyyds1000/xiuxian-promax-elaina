@@ -149,12 +149,61 @@ class CombatManager:
 
         return final_damage, logs, heal_amount
 
+    # v7.4：PVP 回合数上限。原 5 回合在高数值下谁也打不死，胜负只能靠血量百分比，
+    # 现在默认 60 回合（足够打到一方倒下），仍分不出胜负才回合数判定。
+    PVP_MAX_ROUNDS = 60
+
+    _plugin_config = None
+
     @classmethod
-    def player_vs_player(cls, player1: CombatStats, player2: CombatStats, combat_type: int = 1) -> Dict:
-        """玩家vs玩家战斗 (限制5回合，按剩余血量百分比判定)"""
+    def set_config(cls, config: dict):
+        """由 main.py 启动时注入插件配置（供 PVP 回合数等读取）。"""
+        cls._plugin_config = config or {}
+
+    @classmethod
+    def pvp_max_rounds(cls) -> int:
+        try:
+            from ..utils.conf import conf_int
+            if cls._plugin_config:
+                return max(1, conf_int(cls._plugin_config, "VALUES",
+                                       "COMBAT_PVP_MAX_ROUNDS", cls.PVP_MAX_ROUNDS))
+        except Exception:
+            pass
+        return cls.PVP_MAX_ROUNDS
+
+    @classmethod
+    def summarize_pvp(cls, result: Dict, name1: str, name2: str,
+                      winner_id: str = None, max_hp1: int = 0, max_hp2: int = 0) -> str:
+        """v7.4：PVP 战报摘要 —— 只保留结果（回合数 + 胜负 + 残余血量），省略中间回合。"""
+        rounds = int(result.get("rounds", 0) or 0)
+        hp1 = max(0, int(result.get("player1_real_hp", 0) or 0))
+        hp2 = max(0, int(result.get("player2_real_hp", 0) or 0))
+        p1_pct = int(hp1 / max_hp1 * 100) if max_hp1 else 0
+        p2_pct = int(hp2 / max_hp2 * 100) if max_hp2 else 0
+        winner = result.get("winner")
+        if winner == name1 or (winner_id and winner == winner_id):
+            head = f"🏆 {name1} 获胜！"
+        elif winner == name2:
+            head = f"🏆 {name2} 获胜！"
+        elif winner and winner not in ("平局",):
+            head = f"🏆 {winner} 获胜！"
+        else:
+            head = "🏆 平局！"
+        return (
+            f"⚔️ {name1} VS {name2} · 共 {rounds} 回合\n"
+            f"━━━━━━━━━━━━━━━\n"
+            f"{head}\n"
+            f"剩余血量：{name1} {p1_pct}% vs {name2} {p2_pct}%"
+        )
+
+    @classmethod
+    def player_vs_player(cls, player1: CombatStats, player2: CombatStats, combat_type: int = 1,
+                         max_rounds: int = None) -> Dict:
+        """玩家vs玩家战斗（v7.4：默认 60 回合，打到一方血量归零为止）"""
         combat_log = ["☆━━━━ 战斗开始 ━━━━☆", f"{player1.name} VS {player2.name}"]
         round_num = 0
-        max_rounds = 5  # ★ 修改：最多5回合
+        if not max_rounds or max_rounds <= 0:
+            max_rounds = cls.pvp_max_rounds()
         
         while player1.hp > 0 and player2.hp > 0 and round_num < max_rounds:
             round_num += 1
@@ -230,8 +279,11 @@ class CombatManager:
         }
 
     @classmethod
-    def player_vs_player_balanced(cls, player1: CombatStats, player2: CombatStats) -> Dict:
-        """天道压制 PVP（强制拉平基础属性，限5回合；退出前恢复调用方传入的属性对象）"""
+    def player_vs_player_balanced(cls, player1: CombatStats, player2: CombatStats,
+                                  max_rounds: int = None) -> Dict:
+        """天道压制 PVP（强制拉平基础属性；v7.4 起回合上限同 PVP 配置，默认 60）"""
+        if not max_rounds or max_rounds <= 0:
+            max_rounds = cls.pvp_max_rounds()
         p1_orig = (player1.hp, player1.max_hp, player1.atk, player1.defense)
         p2_orig = (player2.hp, player2.max_hp, player2.atk, player2.defense)
         try:
@@ -269,7 +321,7 @@ class CombatManager:
         ]
         
         round_num = 0
-        while player1.hp > 0 and player2.hp > 0 and round_num < 5:  # ★ 修改：最多5回合
+        while player1.hp > 0 and player2.hp > 0 and round_num < max_rounds:
             round_num += 1
             combat_log.append(f"-- 第 {round_num} 回合 --")
             

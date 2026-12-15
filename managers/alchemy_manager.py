@@ -20,12 +20,22 @@ if TYPE_CHECKING:
 class AlchemyManager:
     """炼丹系统管理器（防并发版）"""
     
-    def __init__(self, db: DataBase, config_manager: "ConfigManager" = None, storage_ring_manager: "StorageRingManager" = None):
+    def __init__(self, db: DataBase, config_manager: "ConfigManager" = None,
+                 storage_ring_manager: "StorageRingManager" = None, config: dict = None):
         self.db = db
         self.config_manager = config_manager
         self._social = None  # 懒加载 SocialManager（仙灵加成）
         self.storage_ring_manager = storage_ring_manager
         self.config = config_manager.alchemy_config if config_manager else {}
+        # v7.4：插件配置（VALUES.ALCHEMY_AUTO_BUY / ALCHEMY_AUTO_BUY_MARKUP）
+        self.plugin_config = config or {}
+        from .material_catalog import catalog as _catalog
+        self.catalog = _catalog
+        if config_manager is not None:
+            try:
+                self.catalog.attach_items_data(getattr(config_manager, "items_data", None))
+            except Exception:
+                pass
         
         raw_recipes = {}
         if config_manager and hasattr(config_manager, 'alchemy_recipes') and config_manager.alchemy_recipes:
@@ -239,6 +249,48 @@ class AlchemyManager:
         opt = self.FIRE_OPTIONS[choice]
         return True, f"🔥 你以「{opt['label']}」掌控丹炉！（{opt['desc']}）\n💡 现在发送 /炼丹 <同一ID> 开炉成丹！"
 
+    def _auto_buy_conf(self) -> Tuple[bool, float]:
+        """(是否开启缺料自动采购, 加价系数)。"""
+        try:
+            from ..utils.conf import conf_bool, conf_float
+            enabled = conf_bool(self.plugin_config, "VALUES", "ALCHEMY_AUTO_BUY", True)
+            markup = conf_float(self.plugin_config, "VALUES", "ALCHEMY_AUTO_BUY_MARKUP", 1.2)
+            return enabled, max(1.0, markup)
+        except Exception:
+            return True, 1.2
+
+    def _auto_buy_plan(self, materials: dict, player: Player) -> Tuple[list, list, int]:
+        """算出缺口材料与自动采购费用。
+
+        返回 (缺口描述列表, 采购明细 [(材料名, 数量, 单价)], 采购总价)。
+        开启自动采购时，缺口材料按「市价 × 加价系数」自动补；查不到市价或开关关闭时
+        记进缺口列表由调用方报错。
+        """
+        missing_lines: list = []
+        buys: list = []
+        total = 0
+        enabled, markup = self._auto_buy_conf()
+        if not self.storage_ring_manager:
+            return missing_lines, buys, total
+        for name, need_count in materials.items():
+            if name == "灵石":
+                continue
+            have = self.storage_ring_manager.get_item_count(player, name)
+            if have >= need_count:
+                continue
+            gap = need_count - have
+            if not enabled:
+                missing_lines.append(f"{name}（需要{need_count}，拥有{have}）")
+                continue
+            unit_price = self.catalog.price(name)
+            if not unit_price:
+                missing_lines.append(f"{name}（需要{need_count}，拥有{have}，无市价无法代购）")
+                continue
+            unit_cost = int(unit_price * markup)
+            total += unit_cost * gap
+            buys.append((name, gap, unit_cost))
+        return missing_lines, buys, total
+
     async def craft_pill(self, user_id: str, pill_id: int) -> Tuple[bool, str, Optional[Dict]]:
         """炼制丹药（加入事务防并发；含火候加成与极品判定）"""
         # 取出火候选择（3分钟内 /火候 选的档位）
@@ -266,28 +318,40 @@ class AlchemyManager:
                 await self.db.conn.rollback()
                 return False, f"❌ 炼制{recipe['name']}需要达到境界等级 {recipe['level_required']}！", None
             
-            # 检查所有材料
+            # ===== 材料检查 + v7.4 缺料自动采购 =====
             materials = recipe["materials"]
-            missing_materials = []
-            
             required_gold = materials.get("灵石", 0)
-            if player.gold < required_gold:
-                missing_materials.append(f"灵石（需要{required_gold}，拥有{player.gold}）")
-            
-            if self.storage_ring_manager:
-                for material_name, required_count in materials.items():
-                    if material_name == "灵石":
-                        continue
-                    current_count = self.storage_ring_manager.get_item_count(player, material_name)
-                    if current_count < required_count:
-                        missing_materials.append(f"{material_name}（需要{required_count}，拥有{current_count}）")
-            
+            missing_materials, auto_buys, auto_buy_cost = self._auto_buy_plan(materials, player)
+            total_gold_need = int(required_gold) + int(auto_buy_cost)
+
+            if player.gold < total_gold_need:
+                await self.db.conn.rollback()
+                gap_gold = total_gold_need - player.gold
+                lines = []
+                if required_gold:
+                    lines.append(f"  · 配方灵石：{int(required_gold):,}")
+                for name, cnt, unit_cost in auto_buys:
+                    lines.append(f"  · 自动代购 {name}×{cnt}：{unit_cost * cnt:,}（单价 {unit_cost:,}）")
+                for m in missing_materials:
+                    lines.append(f"  · 缺少：{m}")
+                return False, (
+                    f"❌ 灵石不足，无法开炉炼制【{recipe['name']}】！\n"
+                    f"━━━━━━━━━━━━━━━\n"
+                    + "\n".join(lines)
+                    + f"\n━━━━━━━━━━━━━━━\n"
+                    f"合计需要：{total_gold_need:,} 灵石｜你现在有：{player.gold:,}｜还差：{gap_gold:,}\n"
+                    f"💡 缺的材料会自动按市价代购（+{int((self._auto_buy_conf()[1] - 1) * 100)}% 跑腿费），"
+                    f"可先 /取灵石 或 /卖出 补足"), None
+
             if missing_materials:
                 await self.db.conn.rollback()
-                return False, "❌ 材料不足！\n" + "\n".join(f"  · {m}" for m in missing_materials), None
-            
-            # 扣除材料（灵石和储物戒物品）
-            player.gold -= required_gold
+                return False, (
+                    "❌ 材料不足！（自动采购已关闭或无市价）\n"
+                    + "\n".join(f"  · {m}" for m in missing_materials)
+                    + "\n💡 可到 /种子商店 买齐材料，或在配置页开启 VALUES.ALCHEMY_AUTO_BUY"), None
+
+            # 扣除材料（灵石 + 自动代购费 + 储物戒物品）
+            player.gold -= total_gold_need
             consumed_materials = []
             
             if self.storage_ring_manager:
@@ -333,6 +397,9 @@ class AlchemyManager:
             cost_lines = []
             if required_gold > 0:
                 cost_lines.append(f"灵石 -{required_gold}")
+            if auto_buys:
+                buy_desc = "、".join(f"{n}×{c}" for n, c, _ in auto_buys)
+                cost_lines.append(f"🛒 自动采购 {buy_desc}（-{auto_buy_cost:,} 灵石）")
             cost_lines.extend(consumed_materials)
             cost_str = "、".join(cost_lines) if cost_lines else "无"
             

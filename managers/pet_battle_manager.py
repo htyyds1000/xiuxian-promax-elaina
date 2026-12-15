@@ -31,7 +31,8 @@ class PetBattleManager:
     async def set_battle_pet(self, player: Player) -> Tuple[bool, str]:
         """/灵兽出战：让契约灵兽进入出战位协修"""
         async with self.db.conn.execute(
-            "SELECT pet_name, level FROM player_pets WHERE user_id = ?",
+            "SELECT pet_name, level FROM player_pets WHERE user_id = ? "
+            "ORDER BY active DESC, level DESC, id ASC LIMIT 1",
             (player.user_id,)
         ) as cursor:
             row = await cursor.fetchone()

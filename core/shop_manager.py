@@ -293,10 +293,24 @@ class ShopManager:
 
         if player_level is not None:
             span = int(self._cfg("PAVILION_LEVEL_SPAN", 2))
-            capped = [it for it in prepared if it['req_level'] <= player_level + span]
-            # 兜底：过滤后不足 count 件时，按需求境界从低到高补足
+
+            def _usable(it) -> bool:
+                """v7.4：不再上架"已过境界、用不上"的破境丹。
+
+                破境丹的 target_level_index 就是它要帮你突破到的境界；
+                若该境界 <= 玩家当前境界，这颗丹已经没有任何用处。
+                """
+                data = it.get('data') or {}
+                if data.get('subtype') == 'breakthrough':
+                    target = int(data.get('target_level_index', 0) or 0)
+                    if target and target <= player_level:
+                        return False
+                return it['req_level'] <= player_level + span
+
+            capped = [it for it in prepared if _usable(it)]
+            # 兜底：过滤后不足 count 件时，按需求境界从低到高补足（同样要过可用性过滤）
             if len(capped) < count:
-                rest = sorted((it for it in prepared if it not in capped),
+                rest = sorted((it for it in prepared if it not in capped and _usable(it)),
                               key=lambda x: x['req_level'])
                 capped.extend(rest[:max(0, count - len(capped))])
             prepared = capped

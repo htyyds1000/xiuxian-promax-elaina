@@ -280,20 +280,22 @@ class PillHandler:
         if subtype == "exp":
             exp_gain = pill_data.get('exp_gain', 0)
             lines.append(f"  标称修为：{exp_gain:,}")
-            # v3.56.3：把"当前境界实际能拿到多少"直接写清楚，避免玩家以为被吞
+            # v7.4：境界倍率 = 1 + 0.1 × (丹药境界 − 你的境界)
             try:
                 from ..utils.conf import conf_float
                 cfg = getattr(self, "config", None) or {}
-                per = conf_float(cfg, "VALUES", "EXP_PILL_DECAY_PER_LEVEL", 0.05)
-                cap = conf_float(cfg, "VALUES", "EXP_PILL_DECAY_CAP", 2.0)
+                step = conf_float(cfg, "VALUES", "PILL_REALM_STEP", 0.1)
+                lo = conf_float(cfg, "VALUES", "PILL_REALM_MIN_MULT", 0.1)
+                hi = conf_float(cfg, "VALUES", "PILL_REALM_MAX_MULT", 3.0)
+                pill_realm = int(pill_data.get("required_level_index", 0) or 0)
                 lv = int(getattr(self, "_view_level", 0) or 0)
-                decay = min(cap, 1 + lv * per)
-                actual = max(1, int(exp_gain / decay))
-                if actual < exp_gain:
+                mult = max(lo, min(hi, 1.0 + (pill_realm - lv) * step))
+                actual = max(1, int(round(exp_gain * mult)))
+                if abs(mult - 1.0) > 1e-6:
                     lines.append(
-                        f"  你的境界实得：{actual:,}（境界衰减 ×{decay:.2f}，上限 ×{cap:.1f}）")
+                        f"  你的实得：{actual:,}（🧪 境界倍率 ×{mult:.2f}：丹药境界 {pill_realm} / 你 {lv}）")
                 else:
-                    lines.append(f"  你的境界实得：{actual:,}")
+                    lines.append(f"  你的实得：{actual:,}")
             except Exception:
                 pass
 
@@ -325,7 +327,7 @@ class PillHandler:
                 lines.append(f"  法防：{mult:+.0%}")
 
         elif effect_type == "permanent":
-            lines.append("  永久效果（受30%上限限制）：")
+            lines.append("  永久效果（v7.4 起默认无叠加上限）：")
 
             if 'physical_damage_gain' in pill_data:
                 gain = pill_data['physical_damage_gain']

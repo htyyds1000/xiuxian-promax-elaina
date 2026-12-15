@@ -85,9 +85,101 @@ FARM_LEVELS = {
 class SpiritFarmManager:
     """灵田管理器"""
     
-    def __init__(self, db: DataBase, storage_ring_manager: "StorageRingManager" = None):
+    def __init__(self, db: DataBase, storage_ring_manager: "StorageRingManager" = None,
+                 config: dict = None, config_manager=None):
         self.db = db
         self.storage_ring_manager = storage_ring_manager
+        self.plugin_config = config or {}
+        # v7.4：万物可种 —— 灵田合法作物 = 内置灵草 ∪ config/seeds.json（174 种材料）
+        from .material_catalog import catalog as _catalog
+        self.catalog = _catalog
+        if config_manager is not None:
+            try:
+                self.catalog.attach_items_data(getattr(config_manager, "items_data", None))
+            except Exception:
+                pass
+        self.herbs: Dict[str, dict] = dict(SPIRIT_HERBS)
+        self._merge_catalog()
+
+    def _merge_catalog(self):
+        """把材料目录并入可种植物表（内置 6 种灵草优先保留原有生长/产量）。"""
+        try:
+            for name, info in self.catalog.plantable().items():
+                merged = dict(self.herbs.get(name, {}))
+                for key in ("grow_time", "exp_yield", "gold_yield", "wither_time"):
+                    if key not in merged or not merged.get(key):
+                        merged[key] = info.get(key, 0)
+                merged["rank"] = info.get("rank", merged.get("rank", "黄阶"))
+                merged["price"] = info.get("price", merged.get("price", 0))
+                self.herbs[name] = merged
+        except Exception as e:
+            from ..compat.api import logger
+            logger.warning(f"【灵田】合并材料目录失败（仅内置灵草可种）: {e}")
+
+    def seed_markup(self) -> float:
+        try:
+            from ..utils.conf import conf_float
+            return max(1.0, conf_float(self.plugin_config, "FARM_CONFIG", "SEED_MARKUP", 1.15))
+        except Exception:
+            return 1.15
+
+    def seed_price(self, name: str) -> Optional[int]:
+        return self.catalog.seed_price(name, self.seed_markup())
+
+    def list_seeds(self, rank: str = "", keyword: str = "") -> list:
+        """种子商店货架：[(名字, 品阶, 种子价, 生长分钟, 修为产出)]，可按品阶/关键词过滤。"""
+        rows = []
+        for name, info in self.herbs.items():
+            rk = info.get("rank", "黄阶")
+            if rank and rank in ("黄阶", "玄阶", "地阶", "天阶") and rk != rank:
+                continue
+            if rank and rank not in ("黄阶", "玄阶", "地阶", "天阶") and rank not in name:
+                continue
+            if keyword and keyword not in name:
+                continue
+            price = self.seed_price(name)
+            if not price:
+                continue
+            rows.append({
+                "name": name, "rank": rk, "price": price,
+                "grow_minutes": max(1, int(info.get("grow_time", 1800)) // 60),
+                "exp_yield": int(info.get("exp_yield", 0)),
+            })
+        rows.sort(key=lambda x: (x["price"], x["name"]))
+        return rows
+
+    async def buy_seed(self, player: Player, name: str, count: int = 1) -> Tuple[bool, str]:
+        """种子商店购买：扣灵石 → 种子（即材料本体）进储物戒。"""
+        if name not in self.herbs:
+            return False, f"❌ 种子商店没有【{name}】这种种子。发 /种子商店 查看可买清单。"
+        count = max(1, min(int(count or 1), 99))
+        unit = self.seed_price(name)
+        if not unit:
+            return False, f"❌ 【{name}】暂未定价，无法购买。"
+        total = unit * count
+        if player.gold < total:
+            return False, (f"❌ 灵石不足！【{name}】种子 {unit:,}/颗 × {count} = {total:,} 灵石，"
+                           f"你只有 {player.gold:,}。")
+        cursor = await self.db.conn.execute(
+            "UPDATE players SET gold = gold - ? WHERE user_id = ? AND gold >= ?",
+            (total, player.user_id, total)
+        )
+        await self.db.conn.commit()
+        if cursor.rowcount == 0:
+            return False, f"❌ 灵石不足！需要 {total:,} 灵石。"
+        if self.storage_ring_manager is not None:
+            ok, msg = await self.storage_ring_manager.store_item(player, name, count, silent=True)
+            if not ok:
+                await self.db.add_player_gold(player.user_id, total)   # 入库失败退款
+                return False, f"❌ 交付失败（{msg}），灵石已退还。"
+        info = self.herbs.get(name, {})
+        return True, (
+            f"🌱 购得【{name}】种子 ×{count}\n"
+            f"━━━━━━━━━━━━━━━\n"
+            f"花费：{total:,} 灵石（{unit:,}/颗）\n"
+            f"可种：{max(1, int(info.get('grow_time', 1800)) // 60)} 分钟成熟 · "
+            f"品阶 {info.get('rank', '黄阶')}\n"
+            f"💡 种子已存入储物戒，直接 /种植 {name} {count} 即可下种")
     
     async def get_user_farm(self, user_id: str) -> Optional[Dict]:
         """获取用户灵田信息"""
@@ -143,9 +235,10 @@ class SpiritFarmManager:
     
     async def plant_herb(self, player: Player, herb_name: str, count: int = 1) -> Tuple[bool, str]:
         """种植灵草"""
-        if herb_name not in SPIRIT_HERBS:
-            herbs_list = "、".join(SPIRIT_HERBS.keys())
-            return False, f"❌ 未知的灵草。可种植：{herbs_list}"
+        if herb_name not in self.herbs:
+            return False, (
+                f"❌ 不能种植【{herb_name}】。\n"
+                f"💡 现在**各种材料都能种**：发 /种子商店 查看 174 种可种种子（可按品阶/关键词过滤）")
         
         farm = await self.get_user_farm(player.user_id)
         if not farm:
@@ -183,7 +276,7 @@ class SpiritFarmManager:
                 return False, f"❌ 扣除灵草失败：{rmsg}"
 
         # 批量种植（成熟时间受季节影响）
-        herb_config = SPIRIT_HERBS[herb_name]
+        herb_config = self.herbs[herb_name]
         plant_time = int(time.time())
         grow_time = int(herb_config["grow_time"] * get_season_growth_mult(herb_name))
         mature_time = plant_time + grow_time
@@ -230,7 +323,7 @@ class SpiritFarmManager:
         
         for crop in crops:
             if now >= crop["mature_time"]:
-                herb_config = SPIRIT_HERBS.get(crop["name"], SPIRIT_HERBS["灵草"])
+                herb_config = self.herbs.get(crop["name"], self.herbs.get("灵草", SPIRIT_HERBS["灵草"]))
                 wither_time = herb_config.get("wither_time", 172800)
                 wither_deadline = crop["mature_time"] + wither_time
                 if now >= wither_deadline:
@@ -255,7 +348,7 @@ class SpiritFarmManager:
 
         for crop in mature_crops:
             herb_name = crop["name"]
-            herb_config = SPIRIT_HERBS.get(herb_name, SPIRIT_HERBS["灵草"])
+            herb_config = self.herbs.get(herb_name, self.herbs.get("灵草", SPIRIT_HERBS["灵草"]))
             total_exp += int(herb_config["exp_yield"] * fertility_mult * season_mult)
             total_gold += int(herb_config["gold_yield"] * fertility_mult * season_mult)
             harvest_details.append(herb_name)
@@ -460,7 +553,7 @@ class SpiritFarmManager:
         if crops:
             lines.append("【种植中】")
             for i, crop in enumerate(crops, 1):
-                herb_config = SPIRIT_HERBS.get(crop["name"], SPIRIT_HERBS["灵草"])
+                herb_config = self.herbs.get(crop["name"], self.herbs.get("灵草", SPIRIT_HERBS["灵草"]))
                 remaining = max(0, crop["mature_time"] - now)
                 if remaining > 0:
                     hours = remaining // 3600

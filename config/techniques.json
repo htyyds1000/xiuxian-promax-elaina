@@ -10,7 +10,7 @@
       "crit_damage": 1.5
     },
     "shop_weight": 100,
-    "price": 5000
+    "price": 2627
   },
   "玄阶功法：血魔大法": {
     "name": "玄阶功法：血魔大法",
@@ -19,10 +19,10 @@
     "description": "魔道功法，攻击时吸取敌人气血。",
     "exp_multiplier": 0.1,
     "effects": {
-      "lifesteal": 15 
+      "lifesteal": 15
     },
     "shop_weight": 30,
-    "price": 50000
+    "price": 10456
   },
   "地阶功法：金刚不坏体": {
     "name": "地阶功法：金刚不坏体",
@@ -35,7 +35,7 @@
       "defense_bonus": 50
     },
     "shop_weight": 10,
-    "price": 200000
+    "price": 24022
   },
   "天阶功法：太极剑意": {
     "name": "天阶功法：太极剑意",
@@ -49,6 +49,6 @@
       "combo_rate": 15
     },
     "shop_weight": 1,
-    "price": 1000000
+    "price": 63096
   }
 }

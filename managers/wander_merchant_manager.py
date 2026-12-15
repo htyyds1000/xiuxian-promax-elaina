@@ -23,8 +23,11 @@ class WanderMerchantManager:
 
     REFRESH_SECONDS = 7200   # 每 2 小时刷新
 
-    # 特供池：(名称, 原价, 类型) —— 名称均存在于项目配置
-    # v3.56.3：池子 10 → 30 件，并补上中高境界的丹药/材料，避免"每天就那几样、没东西买"
+    # 特供池：(名称, 参考原价, 类型)
+    # v7.4 价格修复：这里的"原价"历史上被写成了真实价的 ~8 倍（造化天道丹写 2400 万，
+    # 实际 300 万），玩家看到的就是"原价 200 万他卖 1000 万"。
+    # 现在**标价一律取物品信息里的真实价**（items/pills/exp/utility/seeds 目录），
+    # 这里的数字只当兜底（查不到真实价时才用，且不再虚高）。
     POOL = [
         ("引雷符", 3000, "item"),
         ("空间石", 6000, "item"),
@@ -69,10 +72,46 @@ class WanderMerchantManager:
         "风尘仆仆的货郎冲你神秘一笑。",
     ]
 
-    def __init__(self, db: DataBase, storage_ring_mgr=None, pill_manager=None):
+    def __init__(self, db: DataBase, storage_ring_mgr=None, pill_manager=None, config_manager=None):
         self.db = db
         self.storage_ring_mgr = storage_ring_mgr
         self.pill_manager = pill_manager
+        self.config_manager = config_manager
+        from .material_catalog import catalog as _catalog
+        self.catalog = _catalog
+        if config_manager is not None:
+            try:
+                self.catalog.attach_items_data(getattr(config_manager, "items_data", None))
+            except Exception:
+                pass
+        self._pill_prices = self._build_pill_price_map(config_manager)
+
+    @staticmethod
+    def _build_pill_price_map(config_manager) -> dict:
+        """丹药真实价表（pills / exp_pills / utility_pills 三处合并）。"""
+        price_map = {}
+        if config_manager is None:
+            return price_map
+        for attr in ("pills_data", "exp_pills_data", "utility_pills_data"):
+            data = getattr(config_manager, attr, None) or {}
+            try:
+                rows = data.values() if isinstance(data, dict) else data
+            except Exception:
+                continue
+            for row in rows:
+                if isinstance(row, dict) and row.get("name") and row.get("price"):
+                    price_map[str(row["name"])] = int(row["price"])
+        return price_map
+
+    def _real_price(self, name: str, fallback: int = 0) -> int:
+        """物品信息里的真实价；查不到才用池子里的兜底数字。"""
+        p = self._pill_prices.get(name)
+        if p:
+            return int(p)
+        p = self.catalog.price(name)
+        if p:
+            return int(p)
+        return int(fallback or 0)
 
     # ===== 内部 =====
 
@@ -80,19 +119,24 @@ class WanderMerchantManager:
     def _seed() -> int:
         return int(time.time() // WanderMerchantManager.REFRESH_SECONDS)
 
-    @classmethod
-    def _goods(cls, max_price: int = None) -> List[Dict]:
+    def _goods(self, max_price: int = None) -> List[Dict]:
         """当前期的货品（确定性）：随机挑 N 件并各打随机折扣。
 
-        v3.56.3：按玩家境界筛掉"标价远超承受力"的货（max_price 为空则不过滤），
-        保证每个人看到的是自己能买的东西，而不是一堆买不起的高阶丹。
+        v3.56.3：按玩家境界筛掉"标价远超承受力"的货（max_price 为空则不过滤）。
+        v7.4：标价 = **物品信息里的真实价 × 折扣**（不再用池子里虚高的数字）。
         """
-        pool = cls.POOL
+        pool = []
+        for entry in self.POOL:
+            name, fallback, gtype = entry[0], entry[1], entry[2]
+            real = self._real_price(name, fallback)
+            if not real:
+                continue                       # 没法定价的货直接不上架
+            pool.append((name, real, gtype))
         if max_price:
             affordable = [g for g in pool if g[1] <= max_price]
-            pool = affordable if len(affordable) >= cls.GOODS_PER_PERIOD else pool
-        rng = random.Random(cls._seed() * 7919)
-        picks = rng.sample(pool, min(cls.GOODS_PER_PERIOD, len(pool)))
+            pool = affordable if len(affordable) >= self.GOODS_PER_PERIOD else pool
+        rng = random.Random(self._seed() * 7919)
+        picks = rng.sample(pool, min(self.GOODS_PER_PERIOD, len(pool)))
         goods = []
         for idx, (name, base, gtype) in enumerate(picks):
             discount = rng.choice([0.5, 0.6, 0.7, 0.8])
@@ -101,7 +145,7 @@ class WanderMerchantManager:
                 "name": name,
                 "type": gtype,
                 "base": base,
-                "price": max(1, int(base * discount)),
+                "price": max(1, int(round(base * discount))),
                 "discount": discount,
             })
         return goods
@@ -123,7 +167,8 @@ class WanderMerchantManager:
         try:
             gold = int(getattr(player, "gold", 0) or 0)
             lv = int(getattr(player, "level_index", 0) or 0)
-            return max(50_000, gold * 3, lv * lv * 8000)
+            # v7.4：价格曲线压缩后水位下调（原 50_000 / lv²×8000）
+            return max(20_000, gold * 3, lv * lv * 1500)
         except Exception:
             return 0
 
