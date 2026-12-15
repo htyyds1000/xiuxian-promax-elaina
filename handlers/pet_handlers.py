@@ -14,7 +14,7 @@ class PetHandlers:
     async def handle_my_pet(self, player: Player, event: MessageEvent):
         pet = await self.pet_mgr.get_pet(player.user_id)
         if not pet:
-            yield event.plain_result("🐾 你当前没有携带任何灵兽。\n💡 发送 `/孵化灵兽 <名字>` 契约一只。")
+            yield event.plain_result("🐾 你当前没有携带任何灵兽。\n💡 发送「/孵化灵兽 <名字>」契约一只。")
             return
             
         pet_info = self.pet_mgr.PET_TYPES.get(pet["pet_type"], {"desc": "未知"})
@@ -25,7 +25,7 @@ class PetHandlers:
             f"特性：{pet_info['desc']}\n"
             f"协战概率：{int((0.2 + pet['level'] * 0.01) * 100)}%\n"
             f"━━━━━━━━━━━━━━━\n"
-            f"💡 发送 `/喂养灵兽` 提升等级"
+            f"💡 发送「/喂养灵兽」提升等级"
         )
 
         # ===== 图片卡片：成功只发图，失败/关闭降级为纯文本 =====

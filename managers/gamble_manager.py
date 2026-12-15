@@ -112,7 +112,7 @@ class GambleManager:
             msg.append(f"    {item['desc']}")
         
         msg.append("━━━━━━━━━━━━━━━")
-        msg.append("💡 使用 `/黑市购买 <编号>` 盲盒交易，一经售出概不负责！")
+        msg.append("💡 使用「/黑市购买 <编号>」盲盒交易，一经售出概不负责！")
         return True, "\n".join(msg)
 
     async def buy_black_market(self, player: Player, index: int) -> Tuple[bool, str]:

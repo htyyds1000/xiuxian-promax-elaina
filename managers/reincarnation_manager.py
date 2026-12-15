@@ -163,7 +163,7 @@ class ReincarnationManager:
             f"当前仙缘点：{player.fate_points}"
             f"{jade_msg}\n"
             f"━━━━━━━━━━━━━━━\n"
-            f"💡 使用 `/仙缘商店` 可兑换永久加成，重新踏上仙途吧！"
+            f"💡 使用「/仙缘商店」可兑换永久加成，重新踏上仙途吧！"
         )
 
     async def unseal_heirloom(self, player: Player) -> tuple[bool, str]:

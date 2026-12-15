@@ -17,15 +17,15 @@ class TutorialManager:
         if step == 0 and action_type == "create":
             player.tutorial_step = 1
             gold_gain = 1000
-            msg = "\n\n🎓【新手引导】成功创建角色！奖励1000灵石。\n👉 下一步：发送 `/闭关` 体验修炼。"
+            msg = "\n\n🎓【新手引导】成功创建角色！奖励1000灵石。\n👉 下一步：发送「/闭关」体验修炼。"
         elif step == 1 and action_type == "cultivate":
             player.tutorial_step = 2
             exp_gain = 5000
-            msg = "\n\n🎓【新手引导】完成闭关！奖励5000修为。\n👉 下一步：发送 `/开始历练 巡山问道` 体验冒险。"
+            msg = "\n\n🎓【新手引导】完成闭关！奖励5000修为。\n👉 下一步：发送「/开始历练 巡山问道」体验冒险。"
         elif step == 2 and action_type == "adventure":
             player.tutorial_step = 3
             gold_gain = 5000
-            msg = "\n\n🎓【新手引导】历练归来！奖励5000灵石。\n👉 下一步：发送 `/突破` 突破境界。"
+            msg = "\n\n🎓【新手引导】历练归来！奖励5000灵石。\n👉 下一步：发送「/突破」突破境界。"
         elif step == 3 and action_type == "breakthrough":
             player.tutorial_step = 4
             # 赠送一些基础装备或丹药（这里给修为）

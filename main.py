@@ -5011,25 +5011,17 @@ def _known_commands() -> set:
         return set()
 
 
-_CMD_TOKEN_RE = re.compile(r'/([\u4e00-\u9fa5A-Za-z_][\u4e00-\u9fa5A-Za-z0-9_]*)')
-
-
 def _linkify_commands(text: str) -> str:
     """把正文里形如 /签到 的指令换成可点击蓝字。
 
     只转换「注册表里真实存在」的指令名，避免把「血量 100/200」这类误伤。
+    具体实现（含「反引号包住的指令先去掉反引号」）在 utils/markdown_cmds.py，
+    这样纯字符串逻辑可以脱离框架单测。
     """
     if not text or '/' not in text:
         return text
-    known = _known_commands()
-
-    def _repl(match):
-        name = match.group(1)
-        if name not in known:
-            return match.group(0)
-        return f'<qqbot-cmd-input text="/{name}" show="/{name}" />'
-
-    return _CMD_TOKEN_RE.sub(_repl, text)
+    from .utils.markdown_cmds import linkify_commands as _impl
+    return _impl(text, _known_commands())
 
 
 def _mention_prefix(raw_event) -> str:
