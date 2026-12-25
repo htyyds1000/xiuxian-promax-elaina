@@ -218,7 +218,7 @@ class StorageRingManager:
             if item_name not in items:
                 if not external_transaction:
                     await self.db.conn.rollback()
-                return False, f"储物戒中没有【{item_name}】"
+                return False, "储物戒中没有该物品"
 
             current_count = items[item_name]
             if count > current_count:
@@ -267,7 +267,7 @@ class StorageRingManager:
 
             if item_name not in items:
                 await self.db.conn.rollback()
-                return False, f"储物戒中没有【{item_name}】"
+                return False, "储物戒中没有该物品"
 
             current_count = items[item_name]
             if count > current_count:

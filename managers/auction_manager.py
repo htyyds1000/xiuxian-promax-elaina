@@ -26,7 +26,7 @@ class AuctionManager:
             
         # 检查物品是否真实存在于配置中（防止上架幽灵物品）
         if not self.storage_ring_mgr.has_item(player, item_name, count):
-            return False, f"❌ 你的储物戒中没有足够的【{item_name}】。"
+            return False, "❌ 你的储物戒中没有足够的该物品。"
    
          # ===== 修复点：检查物品是否绑定 =====
         items_data = player.get_storage_ring_items()

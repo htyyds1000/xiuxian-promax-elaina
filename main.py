@@ -4472,7 +4472,7 @@ class XiuXianPlugin(Star):
                     target_id = target.user_id
                     amount_str = arg2
                 else:
-                    yield event.plain_result(f"❌ 未找到玩家【{arg1}】。")
+                    yield event.plain_result("❌ 未找到该玩家。")
                     return
             
             if not target_id or not amount_str:
@@ -4520,7 +4520,7 @@ class XiuXianPlugin(Star):
                 return
             target = await self.db.get_player_by_id(tid)
             if not target:
-                yield event.plain_result(f"❌ 未找到玩家 {tid}。")
+                yield event.plain_result("❌ 未找到该玩家。")
                 return
             # grant_manual 返回提示文本（str），内部已自行落库
             tmsg = await self.title_hooks.grant_manual(target, title_name)

@@ -41,7 +41,7 @@ class ReincarnationManager:
             items = player.get_storage_ring_items()
             
             if heirloom_name not in items or items[heirloom_name] <= 0:
-                return False, f"❌ 你的储物戒中并没有【{heirloom_name}】，无法将其封印为传家宝。"
+                return False, "❌ 你的储物戒中并没有该物品，无法将其封印为传家宝。"
             
             items[heirloom_name] -= 1
             if items[heirloom_name] <= 0: 

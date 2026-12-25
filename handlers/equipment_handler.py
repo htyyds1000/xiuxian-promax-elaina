@@ -151,7 +151,7 @@ class EquipmentHandler:
             item_config = self.config_manager.weapons_data.get(item_name)
 
         if not item_config:
-            yield event.plain_result(f"未找到物品：{item_name}")
+            yield event.plain_result("未找到该物品。")
             return
 
         # 检查物品类型是否可装备
@@ -169,13 +169,13 @@ class EquipmentHandler:
             item_type = "technique"
         
         if item_type not in equippable_types:
-            yield event.plain_result(f"【{item_name}】不是可装备的物品类型")
+            yield event.plain_result("该物品不是可装备的类型")
             return
 
         # 检查储物戒中是否有该物品
         if not self.storage_ring_manager.has_item(player, item_name, 1):
             yield event.plain_result(
-                f"❌ 储物戒中没有【{item_name}】\n"
+                "❌ 储物戒中没有该物品\n"
                 f"请先通过购买或获得该装备"
             )
             return

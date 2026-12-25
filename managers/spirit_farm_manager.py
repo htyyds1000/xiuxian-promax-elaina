@@ -151,7 +151,7 @@ class SpiritFarmManager:
     async def buy_seed(self, player: Player, name: str, count: int = 1) -> Tuple[bool, str]:
         """种子商店购买：扣灵石 → 种子（即材料本体）进储物戒。"""
         if name not in self.herbs:
-            return False, f"❌ 种子商店没有【{name}】这种种子。发 /种子商店 查看可买清单。"
+            return False, "❌ 种子商店没有该种子。发 /种子商店 查看可买清单。"
         count = max(1, min(int(count or 1), 99))
         unit = self.seed_price(name)
         if not unit:
@@ -466,7 +466,7 @@ class SpiritFarmManager:
 
         for herb in key:
             if not self.storage_ring_manager.has_item(player, herb, 1):
-                return False, f"❌ 储物戒中没有【{herb}】（杂交每种需要1株）"
+                return False, "❌ 储物戒中没有对应灵草（杂交每种需要1株）"
 
         for herb in key:
             await self.storage_ring_manager.retrieve_item(player, herb, 1)

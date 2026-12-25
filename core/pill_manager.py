@@ -136,11 +136,11 @@ class PillManager:
         if pill_name not in inventory or inventory[pill_name] <= 0:
             ring = player.get_storage_ring_items()
             if ring.get(pill_name, 0) <= 0:
-                return False, f"你的背包中没有【{pill_name}】！"
+                return False, "你的背包中没有该丹药！"
 
         pill_data = self.get_pill_by_name(pill_name)
         if not pill_data:
-            return False, f"丹药【{pill_name}】配置不存在！"
+            return False, "该丹药配置不存在！"
 
         # ===== v7.4：取消服用丹药的境界限制 =====
         # 现在任何境界都能服任何丹药；丹药境界只影响"实得倍率"（见 _use_exp_pill）：
@@ -182,7 +182,7 @@ class PillManager:
                         logger.warning(f"【丹药】从储物戒取出失败: {e}")
                 else:
                     return False, (
-                        f"你的背包中没有【{pill_name}】！\n"
+                        "你的背包中没有该丹药！\n"
                         f"💡 /丹药背包 查看持有丹药；打怪掉落的丹药也可能在储物戒里（/储物戒 查看）")
 
             # v3.52.8：每日限用机制落地（daily_pill_usage 此前是死字段，无任何读写）。

@@ -216,7 +216,7 @@ class StorageRingHandler:
         inventory = player.get_pills_inventory()
         if item_name not in inventory or inventory[item_name] <= 0:
             yield event.plain_result(
-                f"❌ 丹药背包里没有【{item_name}】\n"
+                "❌ 丹药背包里没有该物品\n"
                 f"💡 /丹药背包 查看持有丹药；储物戒里的物品无需放入")
             return
         move = min(count, inventory[item_name])
@@ -270,7 +270,7 @@ class StorageRingHandler:
         #   · 其它  → 原样留在储物戒，提示直接用 /装备、/赠予
         items = player.get_storage_ring_items()
         if item_name not in items:
-            yield event.plain_result(f"❌ 储物戒中没有【{item_name}】")
+            yield event.plain_result("❌ 储物戒中没有该物品")
             return
         if count > items[item_name]:
             yield event.plain_result(
@@ -430,7 +430,7 @@ class StorageRingHandler:
             if pill_stock < count:
                 if pill_stock == 0:
                     yield event.plain_result(
-                        f"❌ 你的丹药背包和储物戒里都没有【{item_name}】\n"
+                        "❌ 你的丹药背包和储物戒里都没有该物品\n"
                         f"💡 /丹药背包 查看持有丹药")
                 else:
                     yield event.plain_result(
@@ -440,7 +440,7 @@ class StorageRingHandler:
             current = self.storage_ring_manager.get_item_count(player, item_name)
             if current == 0:
                 yield event.plain_result(
-                    f"❌ 储物戒中没有【{item_name}】\n"
+                    "❌ 储物戒中没有该物品\n"
                     f"💡 丹药在 /丹药背包 里；其它物品用 /搜索物品 关键词 查找")
             else:
                 yield event.plain_result(f"储物戒中【{item_name}】数量不足（当前：{current}个）")
@@ -672,7 +672,7 @@ class StorageRingHandler:
         # 检查是否为储物戒类型
         ring_config = self.storage_ring_manager.get_storage_ring_config(ring_name)
         if not ring_config:
-            yield event.plain_result(f"未找到储物戒：{ring_name}")
+            yield event.plain_result("未找到该储物戒。")
             return
 
         # 升级储物戒
@@ -741,10 +741,10 @@ class StorageRingHandler:
                 matched.append((item_name, count))
         
         if not matched:
-            yield event.plain_result(f"未找到包含「{keyword}」的物品")
+            yield event.plain_result("未找到包含该关键词的物品")
             return
         
-        lines = [f"=== 搜索结果：{keyword} ===\n"]
+        lines = ["=== 搜索结果 ===\n"]
         for item_name, count in matched:
             lines.append(f"  · {item_name}×{count}\n")
         lines.append(f"\n共找到 {len(matched)} 种物品")
@@ -779,7 +779,7 @@ class StorageRingHandler:
         
         category = category.strip()
         if category not in ITEM_CATEGORIES:
-            yield event.plain_result(f"未知分类：{category}\n可用分类：材料、装备、功法、其他")
+            yield event.plain_result("未知分类。\n可用分类：材料、装备、功法、其他")
             return
         
         items = player.get_storage_ring_items()

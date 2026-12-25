@@ -77,7 +77,7 @@ class GroupGardenManager:
             crop = GARDEN_CROPS.get(crop_id)
             if not crop:
                 names = " / ".join(GARDEN_CROPS.keys())
-                return False, f"❌ 没有名为【{crop_id}】的灵植。可选：{names}"
+                return False, f"❌ 没有该灵植。可选：{names}"
 
             garden = await self._load_garden(group_id)
             if garden and not garden.get("ready"):

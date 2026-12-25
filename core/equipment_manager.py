@@ -246,7 +246,7 @@ class EquipmentManager:
             player.set_techniques_list(techniques_list)
             await self.db.update_player_fields(player.user_id, techniques=player.techniques)
             return True, f"已卸下功法【{slot_or_name}】"
-        return False, f"未找到装备：{slot_or_name}"
+        return False, "未找到该装备。"
 
     async def _try_store_old_equipment(self, player: Player, item_name: str) -> tuple:
         """尝试将旧装备存入储物戒，返回 (是否成功, 失败消息)"""

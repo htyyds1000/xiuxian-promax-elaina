@@ -167,7 +167,7 @@ class BreakthroughManager:
                     pills_inventory=player.pills_inventory,
                 )
             else:
-                return False, f"❌ 你的背包中没有【{pill_name}】，无法使用！", False
+                return False, "❌ 你的背包中没有该丹药，无法使用！", False
         # =========================================
 
         # 2. 计算成功率（v3.55.1：天象/黄历乘数已纳入 calculate 口径）

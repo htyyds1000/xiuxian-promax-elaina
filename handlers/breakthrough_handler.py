@@ -248,7 +248,7 @@ class BreakthroughHandler:
                 ]
                 hint = "、".join(suitable) if suitable else "暂无（可直接空手突破）"
                 yield event.plain_result(
-                    f"❌ 未找到丹药：{pill_name}\n"
+                    "❌ 未找到该丹药。\n"
                     f"💡 适用于你本次突破的破境丹：{hint}\n"
                     f"💡 也可发送 /丹药背包 查看身上已有的丹药"
                 )
@@ -256,7 +256,7 @@ class BreakthroughHandler:
 
             if pill_data.get("subtype") != "breakthrough":
                 yield event.plain_result(
-                    f"❌ 【{pill_name}】不是破境丹（它是：{pill_data.get('subtype', '其他')}类丹药）。\n"
+                    f"❌ 该丹药不是破境丹（它是：{pill_data.get('subtype', '其他')}类丹药）。\n"
                     f"💡 请从 /丹药背包 中选择 subtype 为突破丹的丹药"
                 )
                 return

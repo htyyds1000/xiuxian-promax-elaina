@@ -190,7 +190,7 @@ class AchievementManager:
             ach_id = (ach_id or "").strip().lower()
             ach = next((a for a in ACHIEVEMENTS if a["id"] == ach_id), None)
             if not ach:
-                return False, f"❌ 未找到成就编号「{ach_id or '空'}」，/成就 查看编号列表。"
+                return False, "❌ 未找到该成就编号，/成就 查看编号列表。"
 
             uid = player.user_id
             claimed = await self._load_claimed(uid)

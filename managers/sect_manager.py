@@ -107,7 +107,7 @@ class SectManager:
                 f"  · {n}（{c['desc']}，满级{c['max_level']}级）" for n, c in SECT_BUILDINGS.items()
             )
             return False, (
-                f"❌ 未知建筑【{name}】。\n可升级的建筑：\n{listing}\n"
+                f"❌ 未知建筑。\n可升级的建筑：\n{listing}\n"
                 "💡 用法：/升级建筑 <建筑名>"
             )
 
@@ -185,7 +185,7 @@ class SectManager:
         if player.sect_id != 0: return False, "❌ 你已经加入了宗门！请先退出当前宗门。"
         
         sect = await self.db.ext.get_sect_by_name(sect_name)
-        if not sect: return False, f"❌ 未找到宗门『{sect_name}』！"
+        if not sect: return False, "❌ 未找到该宗门！"
         
         await self.db.ext.update_player_sect_info(user_id, sect.sect_id, 4)
         buff_info = await self.db.ext.get_buff_info(user_id)

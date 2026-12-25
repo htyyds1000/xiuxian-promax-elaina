@@ -86,7 +86,7 @@ class SectTechManager:
             tech_name = (tech_name or "").strip()
             if tech_name not in TECHS:
                 names = " / ".join(TECHS)
-                return False, f"❌ 未知科技「{tech_name or '???'}」。可选：{names}。"
+                return False, f"❌ 未知科技。可选：{names}。"
             try:
                 amount = int(amount)
             except (TypeError, ValueError):

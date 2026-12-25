@@ -88,7 +88,7 @@ class SocialManager:
         """结缘仙灵"""
         cfg = SPIRIT_COMPANIONS.get(name)
         if not cfg:
-            return False, f"❌ 没有名为【{name}】的仙灵。发送 /仙灵结缘 查看全部仙灵。"
+            return False, "❌ 没有该仙灵。发送 /仙灵结缘 查看全部仙灵。"
         if player.level_index < COMPANION_MIN_LEVEL:
             return False, f"❌ 结缘仙灵需要达到境界等级 {COMPANION_MIN_LEVEL}（当前 {player.level_index}）。"
         existing = await self.get_companion(player.user_id)

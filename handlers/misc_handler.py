@@ -203,7 +203,7 @@ class MiscHandler:
                 if kw.lower() in ln.lower() and ln.strip() and not ln.startswith("📖")
             ]
             if not hits:
-                yield event.plain_result(f"🔍 没找到包含「{kw}」的指令。试试：签到 / 历练 / 宗门 / 丹药 / Boss / 结婚 / 罗盘")
+                yield event.plain_result("🔍 没找到匹配的指令。试试：签到 / 历练 / 宗门 / 丹药 / Boss / 结婚 / 罗盘")
                 return
             out = [f"🔍 包含「{kw}」的指令（{len(hits)} 条，发 /修仙帮助 看全部）：", "━━━━━━━━━━━━━━━"]
             out.extend(hits[:40])

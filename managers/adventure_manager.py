@@ -216,7 +216,7 @@ class AdventureManager:
         if not route:
             valid = "、".join(r["name"] for r in self.routes.values())
             return False, (
-                f"❌ 未找到路线【{route_token}】。\n"
+                "❌ 未找到该路线。\n"
                 f"可选路线：{valid}\n"
                 f"💡 也可发送 /开始历练 查看路线详情"
             )

@@ -316,7 +316,7 @@ class MarriageManager:
         ok, msg = await storage_ring_mgr.retrieve_item(player, item_name, 1)
         if not ok:
             await self.db.ext.syscfg_adjust_number(self._gift_key(me), -1)
-            return False, f"❌ 赠送失败：你的储物戒里没有【{item_name}】x1。"
+            return False, "❌ 赠送失败：你的储物戒里没有该物品 x1。"
 
         ok2, msg2 = await storage_ring_mgr.store_item(partner, item_name, 1, silent=True)
         if not ok2:

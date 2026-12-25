@@ -414,7 +414,7 @@ class PetManager:
         target = self._resolve_pet(pets, token)
         if not target:
             names = "、".join(f"{i}.{p['pet_name']}" for i, p in enumerate(pets, 1))
-            return False, f"❌ 未找到【{token}】。你的灵兽：{names}"
+            return False, f"❌ 未找到该灵兽。你的灵兽：{names}"
         if target.get("active"):
             return False, f"✅ 【{target['pet_name']}】已经在出战中了。"
 

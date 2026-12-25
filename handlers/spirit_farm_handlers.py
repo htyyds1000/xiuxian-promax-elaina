@@ -139,7 +139,7 @@ class SpiritFarmHandlers:
         if not rows and arg:
             rows = self.mgr.list_seeds(keyword=arg)
         if not rows:
-            yield event.plain_result(f"❌ 没有找到与【{arg}】匹配的种子。发 /种子商店 看全部品阶。")
+            yield event.plain_result("❌ 没有找到匹配的种子。发 /种子商店 看全部品阶。")
             return
         lines = [f"🌰【种子商店】{('· ' + arg) if arg else '· 全部品阶'}", "━━━━━━━━━━━━━━━"]
         for r in rows[:24]:

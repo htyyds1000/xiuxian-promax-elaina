@@ -221,7 +221,7 @@ class TitleManager:
         if clean_name not in owned:
             matched = [k for k in owned if k == clean_name or k.strip() == clean_name]
             if not matched:
-                return False, f"❌ 你尚未拥有称号【{clean_name}】。发送 /称号图鉴 查看图鉴"
+                return False, "❌ 你尚未拥有该称号。发送 /称号图鉴 查看图鉴"
             clean_name = matched[0]
 
         player.title = clean_name

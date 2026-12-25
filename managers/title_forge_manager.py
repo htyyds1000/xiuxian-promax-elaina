@@ -67,7 +67,7 @@ class TitleForgeManager:
         for raw in (name1, name2, name3):
             key = match(raw)
             if not key:
-                return False, f"❌ 你尚未拥有称号【{(raw or '').strip().lstrip('@')}】，无法作为熔炼材料。"
+                return False, "❌ 你尚未拥有该称号，无法作为熔炼材料。"
             names.append(key)
 
         if len(set(names)) < 3:

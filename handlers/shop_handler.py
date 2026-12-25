@@ -285,7 +285,7 @@ class ShopHandler:
         pavilion_id, target_item = await self._find_item_in_pavilions(item_name, _buyer_uid)
         if not target_item:
             yield event.plain_result(
-                f"没有找到【{item_name}】。\n"
+                "没有找到该商品（货架上没有同名物品）。\n"
                 "💡 物品名需与货架完全一致，且该物品当前在售（每 1 小时刷新）：\n"
                 "  · 丹药 → /丹阁    武器 → /器阁    材料/符箓等 → /百宝阁\n"
                 "💡 也可先发 /物品信息 <名称> 查询物品详情与获取途径"
@@ -412,7 +412,7 @@ class ShopHandler:
                     return
             else:
                 await self.db.conn.rollback()
-                yield event.plain_result(f"未知的物品类型：{item_type}")
+                yield event.plain_result("未知的物品类型。")
                 return
 
             player.gold -= total_price
@@ -450,7 +450,7 @@ class ShopHandler:
 
         item = self.shop_manager.find_item_by_name(item_name.strip())
         if not item:
-            yield event.plain_result(f"未找到物品【{item_name}】，请检查名称或等待刷新。")
+            yield event.plain_result("未找到该物品，请检查名称或等待刷新。")
             return
 
         detail_text = self.shop_manager.get_item_details(item)
