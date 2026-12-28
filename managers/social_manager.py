@@ -574,9 +574,19 @@ class SocialManager:
         goods = shop.get(item_id)
         if not goods:
             return False, "❌ 无效的兑换编号。可选：1 引雷符(80) / 2 空间石x2(150) / 3 称号传道真人(300)"
+        # v7.5 修复：称号类的「已拥有」判断必须基于称号档案（permanent_bonus["titles"]），
+        # 并且在**扣点之前**判断——原实现扣完 300 师德才回「你已拥有该称号」，点数白扣。
+        # 放在余额判断之前：已拥有的人先看到"已拥有"，而不是"师德点不足"。
+        if goods["type"] == "title":
+            title_name = goods.get("title", "")
+            from .title_manager import TitleManager
+            if TitleManager(self.db).has_title(player, title_name):
+                return False, "❌ 你已拥有该称号，无需重复兑换。"
+
         vp = getattr(player, "virtue_points", 0)
         if vp < goods["cost"]:
             return False, f"❌ 师德点不足！需要 {goods['cost']}，当前 {vp}。\n💡 收徒并等弟子 /突破 即可累积师德。"
+
         # v3.25.5 修复：原代码从未扣减师德点，且 handler 失败路径"退还"反而凭空加点，
         # 可无限白嫖兑换。改为条件原子扣点（余额不足时 rowcount=0），失败路径由 handler 退还。
         cursor = await self.db.conn.execute(
@@ -587,15 +597,24 @@ class SocialManager:
             return False, f"❌ 师德点不足！需要 {goods['cost']}，当前 {vp}。\n💡 收徒并等弟子 /突破 即可累积师德。"
         await self.db.conn.commit()
         player.virtue_points = vp - goods["cost"]
-        # 扣点（handler 层存储失败时会退还）
+
         if goods["type"] == "title":
-            if player.title and "传道真人" in player.title:
-                return False, "❌ 你已拥有该称号。"
-            if player.title and player.title != "传道真人":
-                player.title = f"{player.title}·传道真人"  # 追加而非覆盖，保留原称号
-            else:
-                player.title = "传道真人"
-            # v3.25.5：只落 title 字段（师德点已原子扣减），不再整行覆写
-            await self.db.update_player_fields(player.user_id, title=player.title)
-            return True, f"🏅 兑换成功！获得称号【传道真人】（消耗师德 {goods['cost']}，剩余 {player.virtue_points}）"
+            title_name = goods.get("title", "传道真人")
+            # v7.5 修复：原实现只写 player.title（展示位），**不写称号档案**
+            # → /我的称号、/称号图鉴、/佩戴称号、称号加成都拿不到（用户反馈的 bug）。
+            # 现在：档案入册 + 展示位佩戴 + 一起落库。
+            from .title_manager import TitleManager
+            tm = TitleManager(self.db)
+            tm.grant(player, title_name)
+            if player.title and title_name not in str(player.title):
+                player.title = f"{player.title}·{title_name}"   # 追加而非覆盖，保留原称号
+            elif not player.title:
+                player.title = title_name
+            await self.db.update_player_fields(
+                player.user_id, title=player.title, permanent_bonus=player.permanent_bonus)
+            return True, (
+                f"🏅 兑换成功！获得称号【{title_name}】\n"
+                f"━━━━━━━━━━━━━━━\n"
+                f"消耗师德 {goods['cost']}，剩余 {player.virtue_points}\n"
+                f"📖 已录入称号图鉴并佩戴，/我的称号 可查看")
         return True, f"__NEED_STORE__{goods['item']}|{goods['count']}|兑换【{goods['name']}】成功（消耗师德 {goods['cost']}，剩余 {player.virtue_points}）"

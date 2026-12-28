@@ -718,3 +718,109 @@ class TestPvpRounds(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ============ 16. 称号商店入册（v7.5 修「买到的称号不在我的称号里」）============
+
+class TestTitleGrant(Base):
+    """v7.5：师德兑换【传道真人】/ 贡献商店【宗门栋梁】必须写入称号档案，
+    否则 /我的称号、/称号图鉴、/佩戴称号、称号加成全都拿不到。"""
+
+    def _tm(self):
+        import importlib
+        return importlib.import_module(f"{PKG}.managers.title_manager").TitleManager(self.db)
+
+    async def test_virtue_redeem_writes_title_archive(self):
+        import importlib
+        mod = importlib.import_module(f"{PKG}.managers.social_manager")
+        mgr = mod.SocialManager(self.db)
+        p = await self.save(make_player("t_tt1", level=20))
+        await self.db.conn.execute("UPDATE players SET virtue_points=500 WHERE user_id='t_tt1'")
+        await self.db.conn.commit()
+        p = await self.db.get_player_by_id("t_tt1")
+
+        ok, msg = await mgr.redeem_virtue(p, 3)
+        self.assertTrue(ok, msg)
+        fresh = await self.db.get_player_by_id("t_tt1")
+        bonus = json.loads(fresh.permanent_bonus or "{}")
+        self.assertIn("传道真人", (bonus.get("titles") or {}))
+        self.assertIn("传道真人", fresh.title or "")
+        # /我的称号 的渲染源就是档案
+        self.assertIn("传道真人", self._tm().my_titles_summary(fresh))
+        # 已入册 → 可以正常佩戴（原 bug 会报"你尚未拥有该称号"）
+        tm = self._tm()
+        ok2, msg2 = tm.equip_display(fresh, "传道真人")
+        self.assertTrue(ok2, msg2)
+
+    async def test_repeat_redeem_does_not_charge(self):
+        import importlib
+        mod = importlib.import_module(f"{PKG}.managers.social_manager")
+        mgr = mod.SocialManager(self.db)
+        p = await self.save(make_player("t_tt2", level=20))
+        await self.db.conn.execute("UPDATE players SET virtue_points=800 WHERE user_id='t_tt2'")
+        await self.db.conn.commit()
+        p = await self.db.get_player_by_id("t_tt2")
+        ok, _ = await mgr.redeem_virtue(p, 3)
+        self.assertTrue(ok)
+        before = (await self.db.get_player_by_id("t_tt2")).virtue_points
+        p2 = await self.db.get_player_by_id("t_tt2")
+        ok2, msg2 = await mgr.redeem_virtue(p2, 3)
+        self.assertFalse(ok2)
+        self.assertIn("已拥有", msg2)
+        after = (await self.db.get_player_by_id("t_tt2")).virtue_points
+        self.assertEqual(before, after)          # 不再白扣 300 师德
+
+    async def test_legacy_display_title_is_healed(self):
+        """老数据：只有 player.title、档案为空 → /我的称号 自动补录并落库。"""
+        import importlib
+        p = await self.save(make_player("t_tt3", level=20))
+        await self.db.conn.execute(
+            "UPDATE players SET permanent_bonus='{}', title='传道真人' WHERE user_id='t_tt3'")
+        await self.db.conn.commit()
+        p = await self.db.get_player_by_id("t_tt3")
+        tm = self._tm()
+        healed = tm.heal_display_titles(p)
+        self.assertEqual(healed, ["传道真人"])
+        msg = await tm.sync_missing_titles(p)      # 返回提示文本（不是元组）
+        fresh = await self.db.get_player_by_id("t_tt3")
+        bonus = json.loads(fresh.permanent_bonus or "{}")
+        self.assertIn("传道真人", (bonus.get("titles") or {}))
+
+    async def test_manual_titles_exist_in_catalog(self):
+        import importlib
+        data = importlib.import_module(f"{PKG}.managers.title_data")
+        names = {t["name"] for t in data.TITLES}
+        for n in ("传道真人", "宗门栋梁", "当代天骄"):
+            self.assertIn(n, names, f"{n} 必须在称号图鉴里有定义")
+
+    async def test_auction_title_shows_in_my_titles(self):
+        import importlib
+        p = await self.save(make_player("t_tt4", level=20))
+        bonus = {"titles": {"传道真人": 1.0}, "auction_title": "万剑之主"}
+        await self.db.conn.execute("UPDATE players SET permanent_bonus=? WHERE user_id='t_tt4'",
+                                   (json.dumps(bonus, ensure_ascii=False),))
+        await self.db.conn.commit()
+        p = await self.db.get_player_by_id("t_tt4")
+        text = self._tm().my_titles_summary(p)
+        self.assertIn("万剑之主", text)
+
+    async def test_sect_shop_title_writes_archive(self):
+        import importlib
+        mod = importlib.import_module(f"{PKG}.managers.sect_shop_manager")
+        mgr = mod.SectShopManager(self.db)
+        p = await self.save(make_player("t_tt5", level=20))
+        await self.db.conn.execute("DELETE FROM sects WHERE sect_id=9")
+        await self.db.conn.execute(
+            "INSERT OR REPLACE INTO sects (sect_id, sect_name, sect_owner, sect_scale, sect_used_stone, "
+            "sect_fairyland, sect_materials, mainbuff, secbuff, elixir_room_level, buildings) "
+            "VALUES (9,'测试宗','t_tt5',100,0,0,0,0,0,3,'{\"炼丹房\": 3}')")
+        await self.db.conn.execute(
+            "UPDATE players SET sect_id=9, sect_contribution=9000 WHERE user_id='t_tt5'")
+        await self.db.conn.commit()
+        p = await self.db.get_player_by_id("t_tt5")
+        sect = await self.db.ext.get_sect_by_id(9)
+        ok, msg = await mgr.redeem(p, sect, 9)
+        self.assertTrue(ok, msg)
+        fresh = await self.db.get_player_by_id("t_tt5")
+        bonus = json.loads(fresh.permanent_bonus or "{}")
+        self.assertIn("宗门栋梁", (bonus.get("titles") or {}))

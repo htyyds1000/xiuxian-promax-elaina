@@ -28,7 +28,11 @@ TIERS = {
     6: ("帝品", 6),
 }
 
+# v7.5 补齐：这两个称号原本被"发出去"但 TITLES 里没有定义，
+# 导致贡献商店买的【宗门栋梁】入不了图鉴、天骄榜榜一的【当代天骄】只能降级成灵石补偿。
 TITLES = [
+    T("宗门栋梁", 3, "manual", atk=80, phys_def=30, exp=0.06),
+    T("当代天骄", 4, "manual", atk=200, crit=4, exp=0.10),
     # ========== 凡品（入门/累积类，25）==========
     T("初入仙途", 1, "breakthrough", condition=1, exp=0.02),
     T("炼气小成", 1, "breakthrough", condition=4, exp=0.02),

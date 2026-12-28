@@ -151,10 +151,26 @@ class SectShopManager:
                 return True, f"🏪 兑换成功！服用【属性丹·防】，永久物防 +50（消耗 {cost:,} 贡献）"
 
             elif gtype == "title":
-                # 写入称号
-                player.title = f"{player.title}·宗门栋梁" if player.title and "宗门栋梁" not in player.title else "宗门栋梁"
-                await self.db.update_player_fields(player.user_id, title=player.title)
-                return True, f"🏪 兑换成功！获得称号【宗门栋梁】（消耗 {cost:,} 贡献）"
+                # v7.5 修复：原来只写展示位 player.title，不写称号档案
+                # → /我的称号、/称号图鉴、称号加成全都拿不到。现在档案入册 + 佩戴 + 一起落库。
+                title_name = "宗门栋梁"
+                from .title_manager import TitleManager
+                tm = TitleManager(self.db)
+                if tm.has_title(player, title_name):
+                    # 已拥有：退还本次扣除的贡献
+                    await self._refund_contribution(player.user_id, cost)
+                    player.sect_contribution += cost
+                    return False, f"🏪 你已经拥有称号【{title_name}】了，贡献已退还（当前 {player.sect_contribution}）。"
+                tm.grant(player, title_name)
+                if player.title and title_name not in str(player.title):
+                    player.title = f"{player.title}·{title_name}"
+                elif not player.title:
+                    player.title = title_name
+                await self.db.update_player_fields(
+                    player.user_id, title=player.title, permanent_bonus=player.permanent_bonus)
+                return True, (
+                    f"🏪 兑换成功！获得称号【{title_name}】（消耗 {cost:,} 贡献）\n"
+                    f"📖 已录入称号图鉴并佩戴，/我的称号 可查看")
 
         except Exception as e:
             logger.error(f"[贡献商店] 兑换异常: {e}")

@@ -38,6 +38,44 @@ class TitleManager:
         data["titles"] = owned
         player.permanent_bonus = json.dumps(data, ensure_ascii=False)
 
+    def has_title(self, player: Player, title_name: str) -> bool:
+        """是否已拥有该称号（查称号档案 permanent_bonus["titles"]）。"""
+        if not title_name:
+            return False
+        return title_name in self._load_owned(player)
+
+    def get_auction_title(self, player: Player) -> str:
+        """封号台竞得的月度封号（存 permanent_bonus["auction_title"]）。"""
+        try:
+            data = json.loads(player.permanent_bonus) if player.permanent_bonus else {}
+            if isinstance(data, dict):
+                return str(data.get("auction_title") or "")
+        except Exception:
+            pass
+        return ""
+
+    def heal_display_titles(self, player: Player) -> list:
+        """把「佩戴中但图鉴里没有」的称号补录进档案（v7.5 修数据）。
+
+        历史 bug：师德兑换 / 贡献商店 买称号时只写了展示位 `player.title`，没写称号档案，
+        于是 /我的称号、/称号图鉴、/佩戴称号、称号加成全都拿不到。
+        这里按 `player.title`（可能形如「旧称号·传道真人」）逐个拆分补录，幂等。
+        """
+        added = []
+        owned = self._load_owned(player)
+        raw = str(player.title or "")
+        for part in raw.split("·"):
+            name = part.strip()
+            if not name or name in owned:
+                continue
+            t = self.titles.get(name)
+            if not t:
+                continue
+            ok, _msg = self.grant(player, name)
+            if ok:
+                added.append(name)
+        return added
+
     def grant(self, player: Player, title_name: str) -> Tuple[bool, str]:
         """授予称号（幂等：已拥有则跳过）。返回 (是否新获得, 消息)"""
         t = self.titles.get(title_name)
@@ -79,11 +117,17 @@ class TitleManager:
     # ================= 新增：历史称号自动补齐 =================
     async def sync_missing_titles(self, player: Player) -> str:
         """玩家查询时自动校准历史数据，补发遗漏的称号"""
+        # v7.5：先把「已佩戴但图鉴缺失」的称号补录（商店买称号未入册的历史数据）
+        healed = self.heal_display_titles(player)
         owned = self._load_owned(player)
         if len(owned) >= len(TITLES):
+            if healed:
+                await self.db.update_player_fields(
+                    player.user_id, permanent_bonus=player.permanent_bonus)
+                return f"\n🔄 【天道纠察】已把 {len(healed)} 个此前未入册的称号补录进称号图鉴！"
             return ""  # 全都有了，无需校验
 
-        newly_granted = []
+        newly_granted = list(healed)
         
         # 1. 提前获取需要查外部表的属性
         pet_level = 0
@@ -161,6 +205,8 @@ class TitleManager:
             # v3.25.5：查询路径补发只落 permanent_bonus，不再整行覆写并发变更
             await self.db.update_player_fields(player.user_id, permanent_bonus=player.permanent_bonus)
             msg = f"\n🔄 【天道纠察】检测到你历史满足条件但遗漏的称号，已自动为你补发 {len(newly_granted)} 个！"
+            if healed:
+                msg += f"\n（其中 {len(healed)} 个是此前未入册的佩戴称号：{'、'.join(healed)}）"
             return msg
             
         return ""
@@ -218,7 +264,7 @@ class TitleManager:
             return True, "已摘下称号。"
 
         # 容错匹配
-        if clean_name not in owned:
+        if clean_name not in owned and clean_name != self.get_auction_title(player):
             matched = [k for k in owned if k == clean_name or k.strip() == clean_name]
             if not matched:
                 return False, "❌ 你尚未拥有该称号。发送 /称号图鉴 查看图鉴"
@@ -352,7 +398,8 @@ class TitleManager:
     def my_titles_summary(self, player: Player) -> str:
         """展示玩家已拥有的所有称号，按品阶降序排列"""
         owned = self._load_owned(player)
-        if not owned:
+        auction_title = self.get_auction_title(player)
+        if not owned and not auction_title:
             return "📜 你目前尚未获得任何称号，快去探索仙途吧！"
         
         owned_titles = []
@@ -366,6 +413,8 @@ class TitleManager:
         best_title = owned_titles[0][0] if owned_titles else None
         
         lines = [f"🏅 我的称号（已拥有 {len(owned_titles)} 个）", "━━━━━━━━━━━━━━━"]
+        if auction_title:
+            lines.append(f"🏛️ 封号台封号：【{auction_title}】（本月竞得 · 全服唯一）")
         for t, _ in owned_titles:
             tier_name = TIERS.get(t["tier"], ("未知",))[0]
             stats_desc = self._format_stats(t["stats"])
