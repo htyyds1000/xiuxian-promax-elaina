@@ -940,3 +940,139 @@ class TestAdminBulkGoldGuard(Base):
         nest = (ROOT / "managers" / "nest_defense_manager.py").read_text(encoding="utf-8")
         self.assertIn("CAST(gold * ? AS INTEGER)", nest)
         self.assertNotIn("gold - CAST(gold * ? AS INTEGER)", nest)
+
+
+# ============ 18. 灵石守卫（指令级全服灵石骤降回滚）============
+
+class TestGoldGuard(Base):
+    def _guard(self, cmd="测试指令", ratio=0.30):
+        import importlib
+        mod = importlib.import_module(f"{PKG}.managers.gold_guard")
+        cfg = {"VALUES": {"GOLD_GUARD_ENABLED": True, "GOLD_GUARD_DROP_RATIO": ratio}}
+        return mod.GoldGuard(self.db, cfg, cmd)
+
+    async def test_mass_wipe_is_rolled_back(self):
+        for uid, g in (("gg1", 150000), ("gg2", 80000), ("gg3", 30000), ("gg4", 20000)):
+            await self.save(make_player(uid, gold=g))
+        guard = self._guard("巢穴状态")
+        await guard.snapshot()
+        # 模拟"全服洗劫刷到底"：所有人被压到 1000
+        await self.db.conn.execute("UPDATE players SET gold = 1000")
+        await self.db.conn.commit()
+        tripped, alert = await guard.check_and_guard()
+        self.assertTrue(tripped)
+        self.assertIn("已自动回滚", alert)
+        for uid, g in (("gg1", 150000), ("gg2", 80000), ("gg3", 30000), ("gg4", 20000)):
+            self.assertEqual((await self.db.get_player_by_id(uid)).gold, g)
+
+    async def test_single_player_spend_not_tripped(self):
+        await self.save(make_player("gs1", gold=200000))
+        await self.save(make_player("gs2", gold=1000))
+        await self.save(make_player("gs3", gold=1000))
+        guard = self._guard("升级洞天")
+        await guard.snapshot()
+        await self.db.conn.execute("UPDATE players SET gold = 0 WHERE user_id='gs1'")
+        await self.db.conn.commit()
+        tripped, _alert = await guard.check_and_guard()
+        self.assertFalse(tripped)            # 只有 1 个人掉钱 → 属于正常消费
+        self.assertEqual((await self.db.get_player_by_id("gs1")).gold, 0)
+
+    async def test_small_raid_not_tripped(self):
+        for uid, g in (("gr1", 150000), ("gr2", 80000), ("gr3", 30000)):
+            await self.save(make_player(uid, gold=g))
+        guard = self._guard("巢穴状态")
+        await guard.snapshot()
+        # 合法洗劫：-5%
+        await self.db.conn.execute("UPDATE players SET gold = CAST(gold * 0.95 AS INTEGER)")
+        await self.db.conn.commit()
+        tripped, _ = await guard.check_and_guard()
+        self.assertFalse(tripped)            # 5% < 30% 阈值
+
+    async def test_disabled_guard_does_nothing(self):
+        import importlib
+        mod = importlib.import_module(f"{PKG}.managers.gold_guard")
+        for uid, g in (("gd1", 150000), ("gd2", 80000), ("gd3", 30000)):
+            await self.save(make_player(uid, gold=g))
+        g_obj = mod.GoldGuard(self.db, {"VALUES": {"GOLD_GUARD_ENABLED": False}}, "x")
+        await g_obj.snapshot()
+        await self.db.conn.execute("UPDATE players SET gold = 1000")
+        await self.db.conn.commit()
+        tripped, _ = await g_obj.check_and_guard()
+        self.assertFalse(tripped)
+
+
+# ============ 19. 轮回兑换支持数量 ============
+
+class TestSamsaraBuyQuantity(Base):
+    def _mgr(self):
+        import importlib
+        return importlib.import_module(f"{PKG}.managers.samsara_manager").SamsaraManager(self.db)
+
+    def test_parse_args(self):
+        mgr = self._mgr()
+        self.assertEqual(mgr.parse_buy_args("1"), (1, 1, False))
+        self.assertEqual(mgr.parse_buy_args("2 5"), (2, 5, False))
+        self.assertEqual(mgr.parse_buy_args("2x5"), (2, 5, False))
+        self.assertEqual(mgr.parse_buy_args("2×3"), (2, 3, False))
+        self.assertEqual(mgr.parse_buy_args("2*4"), (2, 4, False))
+        self.assertEqual(mgr.parse_buy_args("2 全部")[2], True)
+        self.assertEqual(mgr.parse_buy_args("")[0], None)
+
+    async def test_buy_multiple(self):
+        mgr = self._mgr()
+        p = await self.save(make_player("sb1", exp=0))
+        await self.db.conn.execute("UPDATE players SET reincarnation_count=1 WHERE user_id='sb1'")
+        await self.db.conn.commit()
+        await mgr._add_jade("sb1", 350)          # 1 号商品 100 玉/份 → 可换 3 份
+        p = await self.db.get_player_by_id("sb1")
+
+        class Ev:
+            def plain_result(self, t):
+                self.t = t
+                return t
+
+        ev = Ev()
+        async for _ in mgr.handle_buy(p, ev, "1 3"):
+            pass
+        self.assertIn("×3", ev.t)
+        self.assertEqual(await mgr.get_jade("sb1"), 50)
+        fresh = await self.db.get_player_by_id("sb1")
+        self.assertEqual(fresh.experience, 300_000)      # 100000 × 3
+
+    async def test_buy_all(self):
+        mgr = self._mgr()
+        p = await self.save(make_player("sb2", exp=0))
+        await self.db.conn.execute("UPDATE players SET reincarnation_count=1 WHERE user_id='sb2'")
+        await self.db.conn.commit()
+        await mgr._add_jade("sb2", 250)          # 100/份 → 全部 = 2 份
+        p = await self.db.get_player_by_id("sb2")
+        buf = []
+
+        class Ev:
+            def plain_result(self, t):
+                buf.append(t)
+                return t
+
+        async for _ in mgr.handle_buy(p, Ev(), "1 全部"):
+            pass
+        self.assertIn("×2", buf[0])
+        self.assertEqual(await mgr.get_jade("sb2"), 50)
+
+    async def test_insufficient_reports_max(self):
+        mgr = self._mgr()
+        p = await self.save(make_player("sb3", exp=0))
+        await self.db.conn.execute("UPDATE players SET reincarnation_count=1 WHERE user_id='sb3'")
+        await self.db.conn.commit()
+        await mgr._add_jade("sb3", 150)          # 只能换 1 份
+        p = await self.db.get_player_by_id("sb3")
+        buf = []
+
+        class Ev:
+            def plain_result(self, t):
+                buf.append(t)
+                return t
+
+        async for _ in mgr.handle_buy(p, Ev(), "1 5"):
+            pass
+        self.assertIn("最多可换", buf[0])
+        self.assertEqual(await mgr.get_jade("sb3"), 150)   # 一分没扣

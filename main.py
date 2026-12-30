@@ -83,6 +83,7 @@ from .managers import (
 )
 from .models_extended import UserStatus
 from .managers import state_actions as _state_actions
+from .managers.gold_guard import GoldGuard as _GoldGuard
 
 def require_whitelist(func):
     """装饰器：检查群聊白名单权限 + 强制指令前缀（/ 或 #）+ 指令参与度埋点"""
@@ -5486,11 +5487,30 @@ def _make_command(plugin, cmd, desc, func):
         remaining = match.group(1) if match and match.groups() else ""
         has_mention = bool(getattr(event, "mentions", None))
         kwargs = _parse_command_args(func, remaining, mention_offset=has_mention)
+
+        # v7.5 灵石守卫：指令执行前后各取一次全服灵石快照，异常骤降就回滚 + 告警
+        guard = None
+        try:
+            guard = _GoldGuard(_plugin.db, _plugin.config, cmd)
+            if guard.enabled():
+                await guard.snapshot()
+            else:
+                guard = None
+        except Exception:
+            guard = None
+
         try:
             async for r in func(plugin, shim, **kwargs):
                 await _send_result(shim, r)
         finally:
             _CURRENT_CMD.reset(_cmd_token)
+            if guard is not None:
+                try:
+                    tripped, alert = await guard.check_and_guard()
+                    if tripped and alert:
+                        await _reply_text(event, alert, cmd, first=False)
+                except Exception as e:
+                    _logger.warning(f"【灵石守卫】检查异常（不影响指令结果）: {e}")
 
     return _cmd
 

@@ -1,6 +1,7 @@
 # managers/samsara_manager.py
 """轮回周目 2.0 v6.18 - 基于 reincarnation_count 的周目体系与轮回宝阁"""
 import json
+from typing import Optional, Tuple
 
 from ..compat.api import logger
 from ..data.data_manager import DataBase
@@ -120,47 +121,94 @@ class SamsaraManager:
             logger.warning(f"[samsara] handle_shop 异常: {e}")
             yield event.plain_result("❌ 轮回宝阁暂时无法开启，请稍后再试。")
 
+    @staticmethod
+    def parse_buy_args(arg: str) -> Tuple[Optional[int], int, bool]:
+        """解析 `/轮回兑换 <编号> [数量]`。
+
+        支持写法：`1`、`1 5`、`1x5`、`1×5`、`1*5`、`1*5个`，数量写 `全部`/`all` 表示能换多少换多少。
+        返回 (编号, 数量, 是否"全部")。
+        """
+        import re as _re
+        raw = str(arg or "").strip().replace("　", " ")
+        if not raw:
+            return None, 1, False
+        want_all = any(k in raw for k in ("全部", "所有", "all", "ALL", "max", "MAX"))
+        nums = _re.findall(r"\d+", raw)
+        if not nums:
+            return None, 1, False
+        no = int(nums[0])
+        count = 1
+        if len(nums) >= 2:
+            count = int(nums[1])
+        else:
+            # 支持 1x5 / 1×5 / 1*5 这类写法（只有一个数字时上面已覆盖）
+            m = _re.search(r"[x×X*]\s*(\d+)", raw)
+            if m:
+                count = int(m.group(1))
+        return no, max(1, count), want_all
+
     async def handle_buy(self, player: Player, event, arg: str = ""):
-        """/轮回兑换 <编号> 指令：arg 为编号文本（主控解析后传入）。"""
+        """/轮回兑换 <编号> [数量]：支持一次换多份（`/轮回兑换 2 5`、`/轮回兑换 2x5`）。
+
+        v7.5：原实现一次只能换 1 份，攒了几千轮回玉要点几十次。现在可指定数量，
+        一次性原子扣玉 + 一次性发放；数量写「全部」表示把余额能换的都换掉。
+        """
         try:
             if player.reincarnation_count == 0:
                 yield event.plain_result("❌ 轮回玉仅轮回修士可获得，道友尚未经历轮回。")
                 return
 
-            no = None
-            try:
-                no = int(str(arg).strip())
-            except (ValueError, TypeError):
-                no = None
+            no, count, want_all = self.parse_buy_args(arg)
             if no is None:
-                yield event.plain_result("❌ 请输入正确的商品编号，例如：/轮回兑换 1")
+                yield event.plain_result(
+                    "❌ 请输入正确的商品编号，例如：/轮回兑换 1 或 /轮回兑换 1 5（一次换 5 份）")
                 return
             item = SHOP_ITEMS.get(no)
             if item is None:
-                yield event.plain_result("❌ 轮回宝阁没有该编号的商品。")
+                yield event.plain_result("❌ 轮回宝阁没有该编号的商品。发 /轮回宝阁 查看商品列表。")
                 return
 
-            # v3.23.0：原子扣玉（余额不足即失败，并发不可双兑），成功后发放
-            if not await self._spend_jade(player.user_id, item["price"]):
-                jade = await self.get_jade(player.user_id)
+            jade = await self.get_jade(player.user_id)
+            unit = int(item["price"])
+            if want_all:
+                count = jade // unit if unit > 0 else 0
+                if count <= 0:
+                    yield event.plain_result(
+                        f"❌ 轮回玉不足！兑换【{item['name']}】需要 💠{unit}，你只有 💠{jade:,}。")
+                    return
+            # 上限保护：一次最多 999 份（避免误输天文数字 + 溢出）
+            count = min(max(1, int(count)), 999)
+            total = unit * count
+            if total > jade:
                 yield event.plain_result(
-                    f"❌ 轮回玉不足！兑换【{item['name']}】需要 💠{item['price']}，你只有 💠{jade:,}。"
-                )
+                    f"❌ 轮回玉不足！{count} 份【{item['name']}】需要 💠{total:,}"
+                    f"（{unit}/份），你只有 💠{jade:,}。\n"
+                    f"💡 最多可换 💠{jade // unit if unit else 0} 份，可用「/轮回兑换 {no} 全部」一次换完。")
+                return
+
+            # 一次性原子扣玉（余额不足即失败，并发不可双兑），成功后按份数发放
+            if not await self._spend_jade(player.user_id, total):
+                now_jade = await self.get_jade(player.user_id)
+                yield event.plain_result(
+                    f"❌ 轮回玉不足！需要 💠{total:,}，你只有 💠{now_jade:,}。")
                 return
             rewards = []
             try:
                 if item.get("exp"):
-                    await self.db.add_player_exp(player.user_id, item["exp"])
-                    rewards.append(f"📖 修为 +{item['exp']:,}")
+                    gain = item["exp"] * count
+                    await self.db.add_player_exp(player.user_id, gain)
+                    rewards.append(f"📖 修为 +{gain:,}")
                 if item.get("gold"):
-                    await self.db.add_player_gold(player.user_id, item["gold"])
-                    rewards.append(f"💰 灵石 +{item['gold']:,}")
+                    gain = item["gold"] * count
+                    await self.db.add_player_gold(player.user_id, gain)
+                    rewards.append(f"💰 灵石 +{gain:,}")
             except Exception as e:
                 logger.warning(f"[samsara] 兑换发放异常 uid={player.user_id}: {e}")
 
             yield event.plain_result(
-                f"🪷 兑换成功！【{item['name']}】已入手\n"
+                f"🪷 兑换成功！【{item['name']}】×{count}\n"
                 f"  · {'　'.join(rewards)}\n"
+                f"  · 花费：💠{total:,}（{unit:,}/份）\n"
                 f"💠 剩余轮回玉：{await self.get_jade(player.user_id):,}"
             )
         except Exception as e:
