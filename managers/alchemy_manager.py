@@ -438,7 +438,9 @@ class AlchemyManager:
                     pill_name = recipe["name"]
 
                 # 原子扣灵石 + 字段级写回储物戒/丹药背包（commit=False，由外层事务统一提交）
-                await self.db.add_player_gold(player.user_id, -required_gold, commit=False)
+                # v7.5 修复：这里原先只扣 required_gold（配方自带的灵石），
+                # 自动代购的材料费 auto_buy_cost 只在内存里减了、没落库 → 代购等于白送。
+                await self.db.add_player_gold(player.user_id, -total_gold_need, commit=False)
                 await self.db.update_player_fields(
                     player.user_id,
                     storage_ring_items=player.storage_ring_items,
@@ -503,7 +505,8 @@ class AlchemyManager:
                 }
             else:
                 # 炼制失败 - 扣除材料（原子扣灵石 + 字段级写回储物戒）
-                await self.db.add_player_gold(player.user_id, -required_gold, commit=False)
+                # v7.5：同上，代购费用一并落库，避免失败时也白拿代购材料
+                await self.db.add_player_gold(player.user_id, -total_gold_need, commit=False)
                 await self.db.update_player_fields(
                     player.user_id,
                     storage_ring_items=player.storage_ring_items,

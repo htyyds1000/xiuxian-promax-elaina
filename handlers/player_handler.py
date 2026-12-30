@@ -190,8 +190,8 @@ class PlayerHandler:
 
         if cultivation_type not in VALID_CULTIVATIONS:
             yield event.plain_result(
-                f"❌ 职业选择错误！收到的是「{cultivation_type}」。\n"
-                f"请从 7 种职业中选择：灵修 / 体修 / 魔修 / 剑修 / 鬼修 / 佛修 / 御兽"
+                "❌ 职业选择错误！请从 7 种职业中选择：灵修 / 体修 / 魔修 / 剑修 / 鬼修 / 佛修 / 御兽\n"
+                "💡 写法：我要修仙 剑修 李逍遥（职业 + 道号）"
             )
             return
 

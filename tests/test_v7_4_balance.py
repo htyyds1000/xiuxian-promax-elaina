@@ -824,3 +824,32 @@ class TestTitleGrant(Base):
         fresh = await self.db.get_player_by_id("t_tt5")
         bonus = json.loads(fresh.permanent_bonus or "{}")
         self.assertIn("宗门栋梁", (bonus.get("titles") or {}))
+
+
+class TestAlchemyChargeV75(Base):
+    """v7.5：缺料自动代购的费用必须真的落库（原实现只在内存扣、DB 只扣配方灵石 → 代购白送）。"""
+
+    def _mgr(self, ring):
+        import importlib
+        mod = importlib.import_module(f"{PKG}.managers.alchemy_manager")
+        cm = importlib.import_module(f"{PKG}.config_manager").ConfigManager(ROOT)
+        cfg = {"VALUES": {"ALCHEMY_AUTO_BUY": True, "ALCHEMY_AUTO_BUY_MARKUP": 1.2}}
+        return mod.AlchemyManager(self.db, cm, ring, config=cfg)
+
+    async def test_auto_buy_cost_is_charged(self):
+        ring = FakeRing({})
+        mgr = self._mgr(ring)
+        rid, recipe = None, None
+        for i, r in mgr.recipes.items():
+            if any(k != "灵石" for k in (r.get("materials") or {})):
+                rid, recipe = i, r
+                break
+        self.assertIsNotNone(rid, "没有带材料的配方")
+        await self.save(make_player("ch1", level=40, gold=10 ** 9))
+        materials = recipe["materials"]
+        ok, msg, _ = await mgr.craft_pill("ch1", rid)
+        self.assertTrue(ok, msg)
+        fresh = await self.db.get_player_by_id("ch1")
+        spent = 10 ** 9 - fresh.gold
+        base = int(materials.get("灵石", 0))
+        self.assertGreater(spent, base)          # 必须比"配方灵石"多扣（代购费）
