@@ -166,11 +166,14 @@ class NestDefenseManager:
         if success:
             # 全服奖励
             try:
-                await self.db.conn.execute(
+                cur = await self.db.conn.execute(
                     "UPDATE players SET gold = gold + ?, experience = experience + ?",
                     (self.VICTORY_GOLD, self.VICTORY_EXP)
                 )
                 await self.db.conn.commit()
+                logger.info(
+                    f"[巢穴] 全服发放镇压奖励：事件 {event_id}，每人 +{self.VICTORY_GOLD} 灵石，"
+                    f"影响 {getattr(cur, 'rowcount', '?')} 名玩家")
             except Exception as e:
                 logger.error(f"[巢穴] 全服发奖失败: {e}")
             extra = []
@@ -197,12 +200,18 @@ class NestDefenseManager:
             return "\n".join(lines)
 
         # 失败：全服洗劫（灵石 -5%，保底 1000）
+        # v7.5：SQL 改成显式「保留比例」，并把比例夹在 (0, 0.5]，避免任何错算把全服洗成保底值；
+        # 同时写审计日志（人数 + 比例），出事能在日志里直接定位。
         try:
-            await self.db.conn.execute(
-                "UPDATE players SET gold = MAX(?, gold - CAST(gold * ? AS INTEGER))",
-                (self.MIN_KEEP, self.RAID_LOSS_RATE)
+            keep_rate = 1.0 - min(0.5, max(0.0, float(self.RAID_LOSS_RATE)))
+            cur = await self.db.conn.execute(
+                "UPDATE players SET gold = MAX(?, CAST(gold * ? AS INTEGER))",
+                (int(self.MIN_KEEP), keep_rate)
             )
             await self.db.conn.commit()
+            logger.info(
+                f"[巢穴] 全服洗劫结算：事件 {event_id}，保留比例 {keep_rate:.2f}，"
+                f"影响 {getattr(cur, 'rowcount', '?')} 名玩家（保底留存 {self.MIN_KEEP}）")
         except Exception as e:
             logger.error(f"[巢穴] 洗劫结算失败: {e}")
         for uid, _ in ranking:

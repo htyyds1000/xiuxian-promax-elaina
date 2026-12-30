@@ -926,3 +926,17 @@ class TestNestRaidOnceOnly(Base):
             ok, msg = await mgr.get_wealth_ranking()
             self.assertTrue(ok)
         self.assertEqual((await self.db.get_player_by_id("n4")).gold, 123456)
+
+
+class TestAdminBulkGoldGuard(Base):
+    """v7.5：/仙界管理 发灵石 全体 只允许正数（负数能一次抹平全服灵石）。"""
+
+    async def test_bulk_negative_rejected(self):
+        # 直接验证那条 SQL 语义：全体发放只走正数分支
+        src = (ROOT / "main.py").read_text(encoding="utf-8")
+        self.assertIn("「全体」只支持发放正数灵石", src)
+        self.assertIn("UPDATE players SET gold = MAX(0, gold + ?)", src)
+        # 巢穴洗劫必须仍然只按保留比例衰减（不再出现 gold - gold*rate 这种易错写法）
+        nest = (ROOT / "managers" / "nest_defense_manager.py").read_text(encoding="utf-8")
+        self.assertIn("CAST(gold * ? AS INTEGER)", nest)
+        self.assertNotIn("gold - CAST(gold * ? AS INTEGER)", nest)

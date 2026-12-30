@@ -4491,10 +4491,20 @@ class XiuXianPlugin(Star):
 
             # --- 全体发放逻辑 ---
             if target_id == "全体":
-                await self.db.conn.execute("UPDATE players SET gold = MAX(0, gold + ?)", (amount,))
+                # v7.5：全体只允许「发放」（正数）。负数会一次抹平全服身家（gold=MAX(0, gold-N)），
+                # 属于高危操作 —— 要扣全服请走后门脚本，不要让它成为一条误触指令。
+                if amount < 0:
+                    yield event.plain_result(
+                        "❌ 「全体」只支持发放正数灵石。\n"
+                        "💡 扣减请单独指定玩家（/仙界管理 发灵石 <ID/道号> -数量）。")
+                    return
+                cur = await self.db.conn.execute(
+                    "UPDATE players SET gold = MAX(0, gold + ?)", (amount,))
                 await self.db.conn.commit()
-                sign = "+" if amount >= 0 else ""
-                yield event.plain_result(f"✅ 已向 **全体玩家** 发放 {sign}{amount:,} 灵石。")
+                _logger.info(
+                    f"【修仙插件】管理员 {event.get_sender_id()} 向全体发放 {amount:,} 灵石，"
+                    f"影响 {getattr(cur, 'rowcount', '?')} 名玩家")
+                yield event.plain_result(f"✅ 已向 **全体玩家** 发放 +{amount:,} 灵石。")
                 return
                 
             # --- 单人发放逻辑 ---
@@ -4681,6 +4691,9 @@ class XiuXianPlugin(Star):
                     (c_gold, c_exp)
                 )
                 await self.db.conn.commit()
+                _logger.info(
+                    f"【修仙插件】管理员 {event.get_sender_id()} 全服补偿 {c_gold:,} 灵石 + {c_exp:,} 修为"
+                    f"（{len(ids)} 名玩家，理由：{reason}）")
                 yield event.plain_result(f"✅ 已向全服 {len(ids)} 名玩家补偿：{c_gold:,} 灵石 + {c_exp:,} 修为（理由：{reason}）。")
                 return
             if tgt.startswith("@"):

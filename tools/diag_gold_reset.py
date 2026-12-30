@@ -88,6 +88,28 @@ def main():
         print(f"[{r['user_name'] or '无名'}] uid={uid} 境界={r['level_index']} 修为={r['experience']:,} "
               f"灵石={gold:,} 周目={rc}{loan_note}{verdict}")
 
+    # ---- 巢穴（妖兽洗劫）线索：全服灵石被磨成 1000 的唯一机制 ----
+    print("\n【巢穴 / 全服洗劫线索】system_config 里 nest* 键：")
+    try:
+        cur.execute("SELECT key, value FROM system_config WHERE key LIKE 'nest%' ORDER BY key")
+        keys = cur.fetchall()
+        if not keys:
+            print("  （没有 nest* 键：说明开服以来没跑过巢穴活动，或不在这台机器上）")
+        for k in keys:
+            print(f"  {k['key']} = {str(k['value'])[:120]}")
+    except Exception as e:
+        print("  读取失败:", e)
+
+    print("\n【全服灵石总量】")
+    try:
+        cur.execute("SELECT COUNT(*) n, SUM(gold) s, MIN(gold) mn, MAX(gold) mx FROM players")
+        r = cur.fetchone()
+        print(f"  玩家 {r['n']} 人，灵石总量 {r['s'] or 0:,}，最少 {r['mn'] or 0:,}，最多 {r['mx'] or 0:,}")
+        if r["n"] and (r["s"] or 0) and (r["mx"] or 0) <= 1000:
+            print("  ⚠️ 所有人都不超过 1000 —— 典型的「全服洗劫刷到底」特征（见上面 nest_settled_* 键）")
+    except Exception as e:
+        print("  读取失败:", e)
+
     print("\n判定方法：")
     print("  · 周目>=1 且境界=0        → 走的是 /飞升（gold=1000 是写死的设计值）")
     print("  · 周目=0 且境界=0 修为=0  → 角色被删过（真死/贷款逾期/弃道重修），重建时按 INITIAL_GOLD 发钱")
