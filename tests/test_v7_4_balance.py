@@ -853,3 +853,76 @@ class TestAlchemyChargeV75(Base):
         spent = 10 ** 9 - fresh.gold
         base = int(materials.get("灵石", 0))
         self.assertGreater(spent, base)          # 必须比"配方灵石"多扣（代购费）
+
+
+# ============ 17. 妖兽巢穴「洗劫」只能结算一次（全服灵石被磨成 1000 的元凶）============
+
+class TestNestRaidOnceOnly(Base):
+    """v7.5：巢穴活动过期未达标时，`/巢穴状态`、`/驰援巢穴` 每调用一次就会再洗劫一次
+    （`_settle` 的 CAS 在第一次之后 expect_old == new_value，恒成立），
+    反复几十上百次就把全服玩家灵石按 MIN_KEEP(1000) 压平。"""
+
+    def _mgr(self):
+        import importlib
+        mod = importlib.import_module(f"{PKG}.managers.nest_defense_manager")
+        return mod.NestDefenseManager(self.db)
+
+    async def _expired_event(self, mgr):
+        import time as _t
+        await self.db.ext.delete_system_config("nest_state")
+        await self.db.ext.delete_system_config("nest_progress")
+        ok, _msg = await mgr.start()
+        self.assertTrue(ok, _msg)
+        state = await mgr.get_state()
+        state["end_ts"] = int(_t.time()) - 10
+        await self.db.ext.set_system_config(
+            mgr.STATE_KEY, json.dumps(state, ensure_ascii=False))
+        return state
+
+    async def test_raid_happens_only_once(self):
+        mgr = self._mgr()
+        p = await self.save(make_player("n1", gold=150000))
+        await self._expired_event(mgr)
+
+        first = await mgr.get_status()
+        self.assertIn("妖兽洗劫", first)
+        gold_after_first = (await self.db.get_player_by_id("n1")).gold
+        self.assertEqual(gold_after_first, 142500)          # 150000 × 0.95
+
+        # 再刷 50 次：一分钱都不该再少
+        for _ in range(50):
+            msg = await mgr.get_status()
+            self.assertNotIn("妖兽洗劫", msg)
+        self.assertEqual((await self.db.get_player_by_id("n1")).gold, gold_after_first)
+
+    async def test_contribute_after_settle_does_not_raid(self):
+        mgr = self._mgr()
+        p = await self.save(make_player("n2", gold=80000))
+        await self._expired_event(mgr)
+        await mgr.get_status()                              # 触发结算
+        before = (await self.db.get_player_by_id("n2")).gold
+        ok, msg = await mgr.contribute(p)
+        self.assertFalse(ok)
+        self.assertIn("已经结束", msg)
+        self.assertEqual((await self.db.get_player_by_id("n2")).gold, before)
+
+    async def test_can_start_new_event_after_settle(self):
+        mgr = self._mgr()
+        await self.save(make_player("n3", gold=50000))
+        await self._expired_event(mgr)
+        await mgr.get_status()                              # 结算并留下 settled 状态
+        ok, msg = await mgr.start()
+        self.assertTrue(ok, msg)                            # 原来这里永远失败（残留 state 被当成进行中）
+
+    async def test_wealth_ranking_is_read_only(self):
+        """灵石排行本身只读：跑多少次都不该动任何人的灵石。"""
+        import importlib
+        rm = importlib.import_module(f"{PKG}.managers.ranking_manager")
+        cm = importlib.import_module(f"{PKG}.config_manager").ConfigManager(ROOT)
+        combat = importlib.import_module(f"{PKG}.managers.combat_manager")
+        mgr = rm.RankingManager(self.db, combat.CombatManager(), cm)
+        await self.save(make_player("n4", gold=123456))
+        for _ in range(3):
+            ok, msg = await mgr.get_wealth_ranking()
+            self.assertTrue(ok)
+        self.assertEqual((await self.db.get_player_by_id("n4")).gold, 123456)

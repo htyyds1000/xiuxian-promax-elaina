@@ -57,8 +57,22 @@ class NestDefenseManager:
 
     async def start(self) -> Tuple[bool, str]:
         """管理员开启（CAS 防重复开启）"""
-        if await self.get_state():
-            return False, "❌ 妖兽巢穴入侵已在进行中！/巢穴状态 查看。"
+        existing = await self.get_state()
+        if existing:
+            # v7.5 修复：结算后 state 键不会被清掉（只写 open=False/settled=True），
+            # 旧代码把残留 state 一律当成"进行中" → 一场结束后管理员再也开不了新一场。
+            # 已结束/已过期/已结算的一律清掉再来。
+            ended = (
+                existing.get("settled")
+                or existing.get("open") is False
+                or time.time() > int(existing.get("end_ts", 0) or 0)
+            )
+            if not ended:
+                return False, "❌ 妖兽巢穴入侵已在进行中！/巢穴状态 查看。"
+            await self._cleanup_event(existing)
+            if await self.get_state():
+                return False, "❌ 上一场妖兽巢穴正在结算，请稍后再开启。"
+
         players = await self.db.get_all_players()
         target = max(self.MIN_TARGET, len(players) * self.PER_CAPITA)
         state = {
@@ -85,15 +99,51 @@ class NestDefenseManager:
             "💀 镇压失败：妖兽洗劫，全服灵石 -5%！"
         )
 
+    @staticmethod
+    def _settled_key(event_id) -> str:
+        return f"nest_settled_{event_id}"
+
+    async def _cleanup_event(self, state: dict):
+        """清掉一场已结束活动的全部残留键（state / progress / 贡献分 / 次数）。"""
+        event_id = state.get("event_id", "")
+        for key in (self.STATE_KEY, self.PROGRESS_KEY):
+            try:
+                await self.db.ext.delete_system_config(key)
+            except Exception:
+                pass
+        if event_id:
+            try:
+                await self.db.conn.execute(
+                    "DELETE FROM system_config WHERE key LIKE ? OR key LIKE ?",
+                    (f"{self._dmg_prefix(event_id)}%", f"nest_cnt_{event_id}_%"))
+                await self.db.conn.commit()
+            except Exception as e:
+                logger.warning(f"[巢穴] 清理残留键失败: {e}")
+
     async def _settle(self, state: dict, success: bool) -> str:
-        """CAS 抢占结算权后一次性结算（胜利发奖 / 失败洗劫）"""
-        claimed = await self.db.ext.syscfg_cas(
-            self.STATE_KEY, json.dumps({**state, "open": False}, ensure_ascii=False),
-            json.dumps(state, ensure_ascii=False),
-        )
+        """一次性结算（胜利发奖 / 失败洗劫）。
+
+        v7.5 修复（**全服灵石被磨成 1000 的元凶**）：
+        原实现用 `STATE_KEY` 做 CAS —— `expect_old = json.dumps(state)`、
+        `new_value = json.dumps({**state, "open": False})`。
+        第一次结算后库里存的是带 `"open": false` 的 JSON；之后 `get_state()` 读到的 state
+        本身就带 `open: false`，于是**新值与期望旧值完全相同**，`UPDATE ... WHERE value = ?`
+        永远命中 → 每调用一次 `/巢穴状态` 或 `/驰援巢穴` 就再洗劫一次（全服 -5%），
+        反复上百次就把所有人的灵石按 `MIN_KEEP` 压到 1000。
+        现在改成用一次性的结算标记键做原子占位，天然幂等。
+        """
+        event_id = state.get("event_id", "")
+        if state.get("settled") or state.get("open") is False:
+            return ""                                  # 已经结算过，直接跳过
+        claimed = await self.db.ext.syscfg_cas(self._settled_key(event_id), "1", None)
         if not claimed:
-            return ""
-        event_id = state["event_id"]
+            return ""                                  # 并发/重复调用，只有第一个生效
+        state = {**state, "open": False, "settled": True}
+        try:
+            await self.db.ext.set_system_config(
+                self.STATE_KEY, json.dumps(state, ensure_ascii=False))
+        except Exception:
+            pass
         prefix = self._dmg_prefix(event_id)
 
         # 读取贡献榜（同时收集贡献者）
@@ -165,7 +215,9 @@ class NestDefenseManager:
         )
 
     async def _check_expire(self, state: dict) -> Optional[str]:
-        """惰性过期结算"""
+        """惰性过期结算（幂等：已结算过的活动不会再触发任何效果）"""
+        if state.get("settled") or state.get("open") is False:
+            return None
         if time.time() <= int(state.get("end_ts", 0)):
             return None
         progress = await self.db.ext.syscfg_get_number(self.PROGRESS_KEY)
@@ -181,6 +233,9 @@ class NestDefenseManager:
         if expire_msg:
             return True, expire_msg
         state = await self.get_state() or state
+        if state.get("settled") or state.get("open") is False:
+            return False, ("🌫 这场【妖兽巢穴入侵】已经结束了。\n"
+                           "💡 等管理员开启新的一场再来驰援吧。")
 
         event_id = state["event_id"]
         if not await self.db.ext.syscfg_claim_slot(f"nest_cnt_{event_id}_{uid}", self.DAILY_HUNTS):
@@ -255,6 +310,10 @@ class NestDefenseManager:
         expire_msg = await self._check_expire(state)
         if expire_msg:
             return expire_msg
+        if state.get("settled") or state.get("open") is False:
+            # v7.5：上一场已结算——只提示结束，绝不再洗劫
+            return ("🌫 上一场【妖兽巢穴入侵】已结束并完成结算，当前没有进行中的入侵。\n"
+                    "💡 管理员可 /开启巢穴入侵 开启新的一场。")
         state = await self.get_state() or state
         progress = await self.db.ext.syscfg_get_number(self.PROGRESS_KEY)
         target = int(state.get("target", 1))
